@@ -1,0 +1,427 @@
+{
+  "paper": {
+    "paper_id": "arxiv_2612_16887",
+    "title": "A Short Combinatorial Proof of the Eventown Theorem",
+    "authors": [
+      "Abisek Dewan"
+    ],
+    "source_type": "arxiv",
+    "source_ref": "https://arxiv.org/abs/2612.16887v1",
+    "arxiv_id": "2612.16887",
+    "arxiv_version": "v1",
+    "source_files": [
+      "main.tex"
+    ],
+    "char_count": 8129,
+    "outline_count": 4
+  },
+  "model": "MiniMax-M4",
+  "passed": true,
+  "converged_iteration": 6,
+  "iterations": [
+    {
+      "iteration": 1,
+      "stage": "lake_build",
+      "ok": false,
+      "duration_sec": 3.47,
+      "diagnostic_count": 21,
+      "first_error": "expected token"
+    },
+    {
+      "iteration": 2,
+      "stage": "lake_build",
+      "ok": false,
+      "duration_sec": 1.62,
+      "diagnostic_count": 19,
+      "first_error": "Unknown constant `Finset.symmDiff`"
+    },
+    {
+      "iteration": 3,
+      "stage": "lake_build",
+      "ok": false,
+      "duration_sec": 1.62,
+      "diagnostic_count": 16,
+      "first_error": "No goals to be solved"
+    },
+    {
+      "iteration": 4,
+      "stage": "lake_build",
+      "ok": false,
+      "duration_sec": 1.62,
+      "diagnostic_count": 5,
+      "first_error": "Application type mismatch: The argument\n  Finset.mem_compl.mp (Finset.mem_inter.mp hxcB).right\nhas type\n  x ∉ S\nbut is expected to have type\n  x ∈ S\nin the application\n  hxS (Finset.mem_compl.mp (Finset.mem_inter.mp hxcB).right)"
+    },
+    {
+      "iteration": 5,
+      "stage": "lake_build",
+      "ok": false,
+      "duration_sec": 1.47,
+      "diagnostic_count": 2,
+      "first_error": "No goals to be solved"
+    },
+    {
+      "iteration": 6,
+      "stage": "audit",
+      "ok": false,
+      "duration_sec": 4.75,
+      "checked_declarations": 0
+    },
+    {
+      "iteration": 7,
+      "stage": "audit",
+      "ok": false,
+      "duration_sec": 3.5,
+      "checked_declarations": 0
+    },
+    {
+      "iteration": 8,
+      "stage": "audit",
+      "ok": false,
+      "duration_sec": 3.75,
+      "checked_declarations": 0
+    }
+  ],
+  "usage": {
+    "calls": 2,
+    "prompt_tokens": 18566,
+    "completion_tokens": 10783,
+    "total_tokens": 29349
+  },
+  "plan": {
+    "paper_title": "A Short Combinatorial Proof of the Eventown Theorem",
+    "paper_summary": "The paper proves that a family of subsets of an n-element set whose pairwise intersections, including self-intersections, all have even cardinality has size at most 2^⌊n/2⌋. Its combinatorial proof chooses an inclusion-minimal distinguishing coordinate set, proves that its complement also distinguishes the family, and counts traces on the smaller part; sharpness follows by taking unions of disjoint pairs.",
+    "mathlib_queries": [
+      "Finset.symmDiff",
+      "Finset.mem_symmDiff",
+      "Finset.card_union_add_card_inter",
+      "Finset.exists_min_image",
+      "Finset.card_le_card_of_injOn",
+      "Finset.card_powerset",
+      "Finset.card_compl",
+      "Finset.card_erase_of_mem",
+      "Finset.card_biUnion",
+      "Even",
+      "Fin",
+      "Nat.pow_le_pow_right"
+    ],
+    "items": [
+      {
+        "id": "def_1",
+        "kind": "definition",
+        "source_ref": "Eventown theorem: “|A ∩ B| is even for all A,B ∈ F, including A=B.”",
+        "lean_name": "IsEventown",
+        "informal_statement": "For n : ℕ and F : Finset (Finset (Fin n)), IsEventown F means that for every A ∈ F and B ∈ F, the cardinality of A ∩ B is even.",
+        "depends_on": []
+      },
+      {
+        "id": "def_2",
+        "kind": "definition",
+        "source_ref": "Section 2: “We say that S distinguishes a family F of subsets of [n] if distinct members of F have distinct traces on S.”",
+        "lean_name": "Distinguishes",
+        "informal_statement": "For F : Finset (Finset (Fin n)) and S : Finset (Fin n), Distinguishes F S means that whenever A,B ∈ F satisfy A ∩ S = B ∩ S, then A = B.",
+        "depends_on": []
+      },
+      {
+        "id": "def_3",
+        "kind": "definition",
+        "source_ref": "Section 2: “Such an S is inclusion-minimal if no proper subset of S distinguishes F.”",
+        "lean_name": "InclusionMinimalDistinguishes",
+        "informal_statement": "InclusionMinimalDistinguishes F S means that S distinguishes F and every proper subset S' ⊂ S fails to distinguish F.",
+        "depends_on": [
+          "def_2"
+        ]
+      },
+      {
+        "id": "lem_1",
+        "kind": "lemma",
+        "source_ref": "Proof of the Eventown theorem: “Since [n] distinguishes F, we may choose an inclusion-minimal set S ⊆ [n] that distinguishes F.”",
+        "lean_name": "exists_inclusionMinimalDistinguishes",
+        "informal_statement": "For every finite family F of subsets of Fin n, there exists S : Finset (Fin n) that is an inclusion-minimal distinguishing set for F.",
+        "depends_on": [
+          "def_2",
+          "def_3"
+        ]
+      },
+      {
+        "id": "lem_2",
+        "kind": "lemma",
+        "source_ref": "Proof of the Eventown theorem: “|C ∩ D| = |C ∩ A| + |C ∩ B| - 2|C ∩ A ∩ B| ≡ 0 mod 2.”",
+        "lean_name": "isEventown_even_card_inter_symmDiff",
+        "informal_statement": "If IsEventown F, A,B,C ∈ F, and D = A ∆ B, then (C ∩ D).card is even. Equivalently, (C ∩ (A ∆ B)).card + 2 * (C ∩ A ∩ B).card = (C ∩ A).card + (C ∩ B).card.",
+        "depends_on": [
+          "def_1"
+        ]
+      },
+      {
+        "id": "lem_3",
+        "kind": "lemma",
+        "source_ref": "Proof of the Eventown theorem: “We claim that T = [n] \\ S also distinguishes F.”",
+        "lean_name": "isEventown_compl_distinguishes",
+        "informal_statement": "If F is Eventown and S is an inclusion-minimal distinguishing set for F, then the complement Sᶜ also distinguishes F.",
+        "depends_on": [
+          "def_1",
+          "def_2",
+          "def_3",
+          "lem_2"
+        ]
+      },
+      {
+        "id": "lem_4",
+        "kind": "lemma",
+        "source_ref": "Proof of the Eventown theorem: “Since both S and T distinguish F, counting traces on the smaller of the two parts gives |F| ≤ 2^min{|S|, n-|S|}.”",
+        "lean_name": "card_le_two_pow_card_of_distinguishes",
+        "informal_statement": "If S distinguishes a finite family F of subsets of Fin n, then F.card ≤ 2 ^ S.card.",
+        "depends_on": [
+          "def_2"
+        ]
+      },
+      {
+        "id": "thm_1",
+        "kind": "theorem",
+        "source_ref": "Eventown theorem: “Then |F| ≤ 2^⌊n/2⌋.”",
+        "lean_name": "eventown_card_le",
+        "informal_statement": "For every n : ℕ and every F : Finset (Finset (Fin n)), if IsEventown F, then F.card ≤ 2 ^ (n / 2).",
+        "depends_on": [
+          "def_1",
+          "lem_1",
+          "lem_3",
+          "lem_4"
+        ]
+      },
+      {
+        "id": "def_4",
+        "kind": "definition",
+        "source_ref": "Introduction: “choose ⌊n/2⌋ disjoint pairs in [n] and take all possible unions of these pairs.”",
+        "lean_name": "pairedUnionFamily",
+        "informal_statement": "Let m = n / 2. For i : Fin m, let P_i be the two-element subset of Fin n with coordinates 2i and 2i+1. Define pairedUnionFamily n to be the family {⋃_{i ∈ I} P_i | I : Finset (Fin m)}.",
+        "depends_on": []
+      },
+      {
+        "id": "thm_2",
+        "kind": "theorem",
+        "source_ref": "Eventown theorem: “and this bound is sharp”; Introduction: “take all possible unions of these pairs to get an Eventown family with exactly 2^⌊n/2⌋ members.”",
+        "lean_name": "eventown_bound_sharp",
+        "informal_statement": "For every n : ℕ, there exists F : Finset (Finset (Fin n)) such that IsEventown F and F.card = 2 ^ (n / 2). In particular, pairedUnionFamily n witnesses sharpness.",
+        "depends_on": [
+          "def_1",
+          "def_4"
+        ]
+      }
+    ],
+    "formalization_strategy": "Represent [n] by Fin n and families by Finset (Finset (Fin n)). Prove existence of an inclusion-minimal distinguishing set by choosing, among all distinguishing sets, one with minimum cardinality; a proper subset would have smaller cardinality. For the complement lemma, assume A ≠ B have equal traces on Sᶜ, set D = A ∆ B, prove D is nonempty and contained in S, and apply the symmetric-difference cardinality identity to obtain evenness of C ∩ D for every C ∈ F. If C and C' agree on S.erase x for x ∈ D, they agree on D.erase x; parity of their intersections with D forces agreement at x, so S.erase x still distinguishes F, contradicting minimality. Count traces via an injection from F into S.powerset and Finset.card_powerset, apply the same argument to Sᶜ, and finish with S.card + Sᶜ.card = n and elementary arithmetic. For sharpness, prove that intersections of two paired unions equal the union of their common blocks, that every block has cardinality two, and that the union construction is injective because the blocks are pairwise disjoint; image cardinality then gives 2^(n/2)."
+  },
+  "audit": {
+    "project_dir": "papers/arxiv_2612_16887",
+    "config": {
+      "ok": true,
+      "config_file": "lakefile.toml",
+      "toolchain": "leanprover/lean4:v4.36.0",
+      "errors": []
+    },
+    "static_scan": {
+      "ok": true,
+      "violations": []
+    },
+    "lake_build": {
+      "ok": true,
+      "skipped": true
+    },
+    "axiom_audit": {
+      "ok": true,
+      "checked_count": 9,
+      "disallowed": {},
+      "results": {
+        "Paper.pairedUnionFamily_isEventown": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "Paper.isEventown_compl_distinguishes": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "Paper.card_le_two_pow_card_of_distinguishes": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "Paper.eventown_card_le": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "Paper.pairedUnionFamily_card": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "Paper.card_inter_symmDiff_add_two_mul_card_inter": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "Paper.exists_inclusionMinimalDistinguishes": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "Paper.eventown_bound_sharp": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "Paper.isEventown_even_card_inter_symmDiff": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ]
+      },
+      "note": null
+    },
+    "submission": null,
+    "passed": true
+  },
+  "alignment": {
+    "overall_verdict": "aligned",
+    "summary": "The formalization faithfully captures the paper's definitions, parity identity, minimal-coordinate argument, trace counting, upper bound, and sharpness construction. The minimal-distinguishing-set existence lemma is proved for arbitrary finite families rather than only in the Eventown context, which is a harmless strengthening. The use of `Fin n`, `Finset`, and natural-number division is semantically faithful, including the boundary cases n = 0 and n = 1.",
+    "entries": [
+      {
+        "paper_item": "Section 2 — Eventown hypothesis",
+        "paper_quote": "Let F be a family of subsets of [n] such that |A ∩ B| is even for all A,B in F, including A=B.",
+        "lean_declaration": "Paper.IsEventown",
+        "hypotheses_match": "exact",
+        "conclusion_match": "exact",
+        "status": "aligned",
+        "notes": "The Lean definition requires `Even (A ∩ B).card` for every ordered pair of members, including `A = B`, exactly as in the theorem statement. This is also equivalent to the introduction's formulation combining even member sizes with even intersections of distinct members."
+      },
+      {
+        "paper_item": "Section 2 — trace and distinguishing set",
+        "paper_quote": "The trace of A on S is A ∩ S. We say that S distinguishes a family F if distinct members of F have distinct traces on S.",
+        "lean_declaration": "Paper.Distinguishes",
+        "hypotheses_match": "exact",
+        "conclusion_match": "exact",
+        "status": "aligned",
+        "notes": "Equality of traces is expressed as `A ∩ S = B ∩ S → A = B` for members of `F`, which is logically equivalent to injectivity of the trace map on the family."
+      },
+      {
+        "paper_item": "Section 2 — inclusion-minimal distinguishing set",
+        "paper_quote": "Such an S is inclusion-minimal if no proper subset of S distinguishes F.",
+        "lean_declaration": "Paper.InclusionMinimalDistinguishes",
+        "hypotheses_match": "exact",
+        "conclusion_match": "exact",
+        "status": "aligned",
+        "notes": "The definition is the conjunction that `S` distinguishes `F` and every strict subset `S' ⊂ S` fails to distinguish it."
+      },
+      {
+        "paper_item": "Proof — existence of an inclusion-minimal distinguishing set",
+        "paper_quote": "Since [n] distinguishes F, we may choose an inclusion-minimal set S ⊆ [n] that distinguishes F.",
+        "lean_declaration": "Paper.exists_inclusionMinimalDistinguishes",
+        "hypotheses_match": "weaker",
+        "conclusion_match": "exact",
+        "status": "aligned",
+        "notes": "The paper invokes this inside the Eventown proof, whereas Lean proves it for every `F`, without requiring `IsEventown F`. This is a valid harmless generalization; the proof correctly descends through proper distinguishing subsets."
+      },
+      {
+        "paper_item": "Proof — cardinality identity for a symmetric difference",
+        "paper_quote": "|C ∩ D| = |C ∩ A| + |C ∩ B| - 2|C ∩ A ∩ B| for D = A triangle B.",
+        "lean_declaration": "Paper.card_inter_symmDiff_add_two_mul_card_inter",
+        "hypotheses_match": "exact",
+        "conclusion_match": "exact",
+        "status": "aligned",
+        "notes": "The Lean theorem gives the additive rearrangement `#(C ∩ (A ∆ B)) + 2 #(C ∩ A ∩ B) = #(C ∩ A) + #(C ∩ B)`. This is equivalent to the paper's displayed identity and avoids truncated natural-number subtraction."
+      },
+      {
+        "paper_item": "Proof — parity of intersection with a symmetric difference",
+        "paper_quote": "For every C in F, we have |C ∩ D| = |C ∩ A| + |C ∩ B| - 2|C ∩ A ∩ B| ≡ 0 mod 2.",
+        "lean_declaration": "Paper.isEventown_even_card_inter_symmDiff",
+        "hypotheses_match": "exact",
+        "conclusion_match": "exact",
+        "status": "aligned",
+        "notes": "For members `A`, `B`, and `C` of an Eventown family, Lean proves that `C ∩ (A ∆ B)` has even cardinality, using the two even intersection cardinalities supplied by `IsEventown`."
+      },
+      {
+        "paper_item": "Proof — complement of a minimal distinguishing set",
+        "paper_quote": "We claim that T = [n] \\ S also distinguishes F.",
+        "lean_declaration": "Paper.isEventown_compl_distinguishes",
+        "hypotheses_match": "exact",
+        "conclusion_match": "exact",
+        "status": "aligned",
+        "notes": "The theorem assumes exactly that `F` is Eventown and `S` is inclusion-minimal distinguishing. It proves that the finite-universe complement `Sᶜ` distinguishes `F`; the formal proof faithfully formalizes the symmetric-difference, parity, and minimality contradiction."
+      },
+      {
+        "paper_item": "Proof — counting traces",
+        "paper_quote": "Since both S and T = [n] \\ S distinguish F, counting traces on the smaller of the two parts gives |F| ≤ 2^{min{|S|,n-|S|}}.",
+        "lean_declaration": "Paper.card_le_two_pow_card_of_distinguishes",
+        "hypotheses_match": "exact",
+        "conclusion_match": "exact",
+        "status": "aligned",
+        "notes": "The trace map `A ↦ A ∩ S` is shown injective into `S.powerset`, whose cardinality is `2 ^ S.card`. Applying this to `S` and `Sᶜ` yields the paper's two counting bounds."
+      },
+      {
+        "paper_item": "Eventown theorem — upper bound",
+        "paper_quote": "Then |F| ≤ 2^{floor(n/2)}.",
+        "lean_declaration": "Paper.eventown_card_le",
+        "hypotheses_match": "exact",
+        "conclusion_match": "exact",
+        "status": "aligned",
+        "notes": "Lean uses `n / 2` on `ℕ`, which is exactly `floor(n/2)`. The complement-cardinality identity and the pigeonhole split between `S.card` and `Sᶜ.card` correctly produce the stated bound without linear algebra."
+      },
+      {
+        "paper_item": "Introduction — choice of disjoint pairs",
+        "paper_quote": "Choose floor(n/2) disjoint pairs in [n].",
+        "lean_declaration": "Paper.pairBlock",
+        "hypotheses_match": "exact",
+        "conclusion_match": "exact",
+        "status": "aligned",
+        "notes": "The concrete blocks are `{2i, 2i+1}` for `i : Fin (n/2)`. They are pairwise disjoint and each has cardinality two. This is the 0-indexed `Fin n` version of the paper's 1-indexed construction."
+      },
+      {
+        "paper_item": "Introduction — extremal family",
+        "paper_quote": "Take all possible unions of these pairs to get an Eventown family.",
+        "lean_declaration": "Paper.pairedUnionFamily",
+        "hypotheses_match": "exact",
+        "conclusion_match": "exact",
+        "status": "aligned",
+        "notes": "The family is the image of all subsets `I` of `Fin (n/2)` under `I ↦ I.biUnion (pairBlock n)`, exactly representing all unions of the selected disjoint pairs."
+      },
+      {
+        "paper_item": "Introduction — extremal family is Eventown",
+        "paper_quote": "All possible unions of these pairs form an Eventown family.",
+        "lean_declaration": "Paper.pairedUnionFamily_isEventown",
+        "hypotheses_match": "exact",
+        "conclusion_match": "exact",
+        "status": "aligned",
+        "notes": "The intersection of unions indexed by `I` and `J` is the union of the common blocks indexed by `I ∩ J`, and hence has cardinality `2 * (I ∩ J).card`, which is even. The proof also covers self-intersections."
+      },
+      {
+        "paper_item": "Introduction — size of the extremal family",
+        "paper_quote": "An Eventown family with exactly 2^{floor(n/2)} members.",
+        "lean_declaration": "Paper.pairedUnionFamily_card",
+        "hypotheses_match": "exact",
+        "conclusion_match": "exact",
+        "status": "aligned",
+        "notes": "Injectivity of the block-union map is proved, so imaging all `2^(n/2)` subsets of `Fin (n/2)` produces exactly `2^(n/2)` distinct members."
+      },
+      {
+        "paper_item": "Eventown theorem — sharpness",
+        "paper_quote": "And this bound is sharp.",
+        "lean_declaration": "Paper.eventown_bound_sharp",
+        "hypotheses_match": "exact",
+        "conclusion_match": "exact",
+        "status": "aligned",
+        "notes": "For every `n`, Lean exhibits an Eventown family of subsets of `Fin n` with cardinality exactly `2^(n/2)`. Together with `eventown_card_le`, this fully formalizes sharpness."
+      }
+    ],
+    "formalization_notes": [
+      "The paper's `[n] = {1,...,n}` is represented by `Fin n = {0,...,n-1}`; this is a cardinality-preserving relabeling, and the sharpness construction is translated accordingly.",
+      "A family is represented as a `Finset` rather than a general set. This loses no generality because the power set of a finite ground set is finite, and mathematical families are duplicate-free.",
+      "Natural-number division `n / 2` is precisely floor division, so the exponent matches the paper.",
+      "The all-pairs Eventown definition exactly follows the formal theorem statement and is equivalent to the introduction's separate even-size and distinct-intersection formulation.",
+      "The symmetric-difference identity is expressed additively to avoid natural-number subtraction; it is mathematically equivalent to the paper's displayed identity.",
+      "The finite-set complement `Sᶜ` is taken relative to all of `Fin n`, so it is exactly the paper's complement `[n] \\ S`.",
+      "The cases n = 0 and n = 1 are covered: the construction consists of the single empty set and has size `1 = 2^0`.",
+      "The listed declarations depend only on the standard Lean axioms `propext`, `Classical.choice`, and `Quot.sound`; no custom axiom or unresolved proof placeholder is indicated."
+    ]
+  }
+}

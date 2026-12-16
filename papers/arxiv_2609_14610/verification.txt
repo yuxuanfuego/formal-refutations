@@ -1,0 +1,29 @@
+=== Lean 4 Compliance Audit: PASS ===
+Project: papers/arxiv_2609_14610
+[1/4] Config & Toolchain : OK (leanprover/lean4:v4.36.0)
+[2/4] Source Policy Scan : OK (0 violations)
+[3/4] lake build         : OK
+[4/4] Kernel & Axioms    : OK (checked 22 decls, hygiene=OK)
+      - Paper.rank_decomposition_compatibility_iff: ['propext', 'Classical.choice', 'Quot.sound']
+      - Paper.uniformLaw_moments: ['propext', 'Classical.choice', 'Quot.sound']
+      - Paper.RandomVariable.isProbability: ['propext', 'Classical.choice', 'Quot.sound']
+      - Paper.uniformLawStandardized: ['propext', 'Classical.choice', 'Quot.sound']
+      - Paper.standardizedLaw_nonvacuity_witness: ['propext', 'Classical.choice', 'Quot.sound']
+      - Paper.RandomVariable.mk.inj: ['propext', 'Classical.choice', 'Quot.sound']
+      - Paper.StandardizedLaw.mean_eq_zero: ['propext', 'Classical.choice', 'Quot.sound']
+      - Paper.reznick11_quartic_identity: ['propext', 'Classical.choice', 'Quot.sound']
+      - Paper.RandomVariable.measurable: ['propext', 'Classical.choice', 'Quot.sound']
+      - Paper.spearman_incompatibility_of_dim_ge_eleven: ['propext', 'Classical.choice', 'Quot.sound']
+      - Paper.quartic_identity_incompatibility: ['propext', 'Classical.choice', 'Quot.sound']
+      - Paper.RandomVariable.mk.injEq: ['propext', 'Classical.choice', 'Quot.sound']
+      - Paper.correlationMatrix_padding_incompatibility: ['propext', 'Classical.choice', 'Quot.sound']
+      - Paper.StandardizedLaw.second_eq_one: ['propext', 'Classical.choice', 'Quot.sound']
+      - Paper.arcsineLawStandardized: ['propext', 'Classical.choice', 'Quot.sound']
+      - Paper.arcsine_compatibility_iff_dim_le_five: ['propext', 'Classical.choice', 'Quot.sound']
+      - Paper.icosahedron_quartic_identity: ['propext', 'Classical.choice', 'Quot.sound']
+      - Paper.arcsineLaw_moments: ['propext', 'Classical.choice', 'Quot.sound']
+      - Paper.StandardizedLaw.isProbability: ['propext', 'Classical.choice', 'Quot.sound']
+      - Paper.RandomVariable.mk.sizeOf_spec: ['propext', 'Classical.choice', 'Quot.sound']
+      - Paper.StandardizedLaw.second_integrable: ['propext', 'Classical.choice', 'Quot.sound']
+      - Paper.StandardizedLaw.mean_integrable: ['propext', 'Classical.choice', 'Quot.sound']
+      Non-vacuity witnesses: ['Paper.standardizedLaw_nonvacuity_witness']

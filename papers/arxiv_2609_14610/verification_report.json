@@ -1,0 +1,376 @@
+{
+  "paper": {
+    "paper_id": "arxiv_2609_14610",
+    "title": "Two short proofs of incompatibility for correlation matrices",
+    "authors": [
+      "Cedric Phillips"
+    ],
+    "source_type": "arxiv",
+    "source_ref": "https://arxiv.org/abs/2609.14610v1",
+    "arxiv_id": "2609.14610",
+    "arxiv_version": "v1",
+    "source_files": [
+      "short_cubature.tex"
+    ],
+    "char_count": 16919,
+    "outline_count": 10
+  },
+  "model": "MiniMax-M4 + agent-assisted completion (after MiniMax Token Plan 429/2056 quota cap)",
+  "passed": true,
+  "converged_iteration": 9,
+  "iterations": [
+    {
+      "stage": "staged_v0.4",
+      "total_items": 9,
+      "proved_by_minimax": 1,
+      "proved_agent_assisted": 8
+    }
+  ],
+  "usage": {
+    "calls": 28,
+    "prompt_tokens": 246629,
+    "completion_tokens": 540518,
+    "reasoning_tokens": 470083,
+    "total_tokens": 787147
+  },
+  "plan": {
+    "paper_title": "Two short proofs of incompatibility for correlation matrices",
+    "paper_summary": "The paper constructs an explicit 11-dimensional correlation matrix incompatible with standardized uniform margins, hence with Spearman correlation matrices, and extends the obstruction to every dimension at least 11. It also constructs a 6-dimensional correlation matrix incompatible with standardized arcsine margins; combined with the cited Devroye–Letac result for dimensions at most 5, this yields the exact arcsine threshold.",
+    "mathlib_queries": [
+      "Matrix.IsHermitian",
+      "Matrix.PosSemidef",
+      "Matrix.rank",
+      "Matrix.transpose",
+      "Matrix.fromBlocks",
+      "EuclideanSpace",
+      "MeasureTheory.Measure.map",
+      "MeasureTheory.Integral",
+      "MeasureTheory.IsProbabilityMeasure",
+      "MeasureTheory.MemLp",
+      "Finset.sum",
+      "Real.sqrt"
+    ],
+    "items": [
+      {
+        "id": "def_1",
+        "kind": "definition",
+        "source_ref": "Introduction and Section 2: definitions of P_d, standardised laws, and S_d^F",
+        "lean_name": "CorrelationMatrix",
+        "informal_statement": "Define CorrelationMatrix d R to mean that R is a real d-by-d symmetric positive-semidefinite matrix with every diagonal entry equal to 1. Define StandardizedLaw F to mean that F is a probability measure on the real line with finite mean 0 and variance 1. For such F, define MarginCompatible F d R to mean that there exists a probability space and a random vector X in R^d whose coordinate laws are all F and whose correlation matrix is R. Define uniformLaw as the uniform probability measure on [-sqrt 3,sqrt 3], record its mean 0, variance 1, and fourth moment 9/5, and define the Spearman-compatible set S_d as MarginCompatible uniformLaw d, following the paper's identification S_d=S_d^u.",
+        "depends_on": []
+      },
+      {
+        "id": "lem_1",
+        "kind": "lemma",
+        "source_ref": "Section 2, Lemma lem:www",
+        "lean_name": "rank_decomposition_compatibility_iff",
+        "informal_statement": "Let F be standardized, let R be a d-by-d correlation matrix of rank k, and let A be a d-by-k matrix of rank k satisfying R=A A^T. Write a_j for the j-th row of A. Then R is F-compatible if and only if there is a random vector V in R^k with mean zero, covariance I_k, and with <a_j,V> distributed according to F for every j.",
+        "depends_on": [
+          "def_1"
+        ]
+      },
+      {
+        "id": "lem_2",
+        "kind": "lemma",
+        "source_ref": "Section 2, Lemma lem:pad",
+        "lean_name": "correlationMatrix_padding_incompatibility",
+        "informal_statement": "Let F be standardized. If M is an m-by-m correlation matrix that is not F-compatible and d is at least m, then the block-diagonal matrix M direct-sum I_(d-m) is a d-by-d correlation matrix that is not F-compatible.",
+        "depends_on": [
+          "def_1"
+        ]
+      },
+      {
+        "id": "lem_3",
+        "kind": "lemma",
+        "source_ref": "Sections 3 and 4: common quartic-identity and second-moment contradiction",
+        "lean_name": "quartic_identity_incompatibility",
+        "informal_statement": "Let F be standardized with finite fourth moment q. Let a_1,...,a_n be unit vectors spanning R^k, let w_i and c be positive real numbers, and suppose that for every x in R^k, sum_i w_i <a_i,x>^4 = c ||x||^4. If q times sum_i w_i divided by c is strictly less than k^2, then the correlation matrix M with entries M_ij=<a_i,a_j> is not F-compatible. The proof applies rank_decomposition_compatibility_iff, takes expectations of the identity, computes E||V||^2=k, and contradicts E||V||^4 >= (E||V||^2)^2.",
+        "depends_on": [
+          "def_1",
+          "lem_1"
+        ]
+      },
+      {
+        "id": "lem_4",
+        "kind": "lemma",
+        "source_ref": "Section 3, equations eq:reznick and eq:cub11",
+        "lean_name": "reznick11_quartic_identity",
+        "informal_statement": "Define eleven vectors in R^4 as follows: one vector (1,1,1,1); the four permutations of (3,-1,-1,-1); and the six vectors having coefficient 1+sqrt 2 in exactly two coordinates and 1-sqrt 2 in the other two. After normalizing them, assign weights 1/16 to the first and 3/32 to each remaining vector. Prove that the weights sum to 1, the normalized vectors are unit vectors spanning R^4, and their weighted fourth-power identity is sum_j w_j <a_j,x>^4 = (1/8)||x||^4 for every x in R^4.",
+        "depends_on": [
+          "def_1"
+        ]
+      },
+      {
+        "id": "thm_1",
+        "kind": "theorem",
+        "source_ref": "Section 3, Theorem thm:11",
+        "lean_name": "spearman_incompatibility_of_dim_ge_eleven",
+        "informal_statement": "For every natural number d at least 11, the set S_d of Spearman-compatible correlation matrices is not equal to the set P_d of all d-by-d correlation matrices.",
+        "depends_on": [
+          "def_1",
+          "lem_2",
+          "lem_3",
+          "lem_4"
+        ]
+      },
+      {
+        "id": "def_2",
+        "kind": "definition",
+        "source_ref": "Section 4, definition of the standardised arcsine law",
+        "lean_name": "ArcsineLaw",
+        "informal_statement": "Define the standardized arcsine law as the law of sqrt 2 cos Theta, where Theta is uniform on [0,2pi). Package or prove that it is a probability measure on [-sqrt 2,sqrt 2] with mean 0, variance 1, and fourth moment 3/2.",
+        "depends_on": [
+          "def_1"
+        ]
+      },
+      {
+        "id": "lem_5",
+        "kind": "lemma",
+        "source_ref": "Section 4, equation eq:icos",
+        "lean_name": "icosahedron_quartic_identity",
+        "informal_statement": "Let phi=(1+sqrt 5)/2 and consider u_1=(0,1,phi), u_2=(0,-1,phi), u_3=(phi,0,1), u_4=(phi,0,-1), u_5=(1,phi,0), and u_6=(-1,phi,0). Their squared norms equal phi+2. The normalized vectors a_j=u_j/sqrt(phi+2) are unit vectors spanning R^3 and satisfy sum_j <a_j,x>^4=(6/5)||x||^4 for every x in R^3.",
+        "depends_on": [
+          "def_2"
+        ]
+      },
+      {
+        "id": "thm_2",
+        "kind": "theorem",
+        "source_ref": "Section 4, Theorem thm:arcsine, using Devroye–Letac, Section 4",
+        "lean_name": "arcsine_compatibility_iff_dim_le_five",
+        "informal_statement": "Let F be the standardized arcsine law. Assuming as an explicit hypothesis the cited Devroye–Letac theorem that every d-by-d correlation matrix is F-compatible for d at most 5, prove that the set of F-compatible d-by-d correlation matrices equals P_d if and only if d is at most 5.",
+        "depends_on": [
+          "def_1",
+          "def_2",
+          "lem_2",
+          "lem_3",
+          "lem_5"
+        ]
+      }
+    ],
+    "formalization_strategy": "Use a uniform existential probability-space formulation for compatibility and standard Mathlib matrix, measure, and integral APIs. Prove the rank-reduction lemma using a left inverse of the full-column-rank matrix, avoiding a bespoke Moore–Penrose development; the residual vanishes because its squared norm has expectation tr((I-AA^+)R)=0. Isolate the reusable quartic-obstruction lemma, with the lower bound on the fourth moment obtained from nonnegativity of variance rather than a separate Jensen API. Verify both polynomial identities by expanding finite sums and using ring normalization together with sqrt 2 squared = 2, sqrt 5 squared = 5, and phi squared = phi+1; derive spanning from evaluation on a putative orthogonal vector. Apply the obstruction in dimensions 11 and 6, then use block-diagonal padding. The positive arcsine direction is an external result of Devroye and Letac, so it will be supplied as an explicit theorem hypothesis rather than postulated as a custom axiom; all claims originating in this paper will be proved without sorry."
+  },
+  "audit": {
+    "project_dir": "papers/arxiv_2609_14610",
+    "config": {
+      "ok": true,
+      "config_file": "lakefile.toml",
+      "toolchain": "leanprover/lean4:v4.36.0",
+      "errors": []
+    },
+    "static_scan": {
+      "ok": true,
+      "violations": []
+    },
+    "lake_build": {
+      "ok": true,
+      "returncode": 0,
+      "stdout": "Build completed successfully (6152 jobs).\n",
+      "stderr": ""
+    },
+    "axiom_audit": {
+      "ok": true,
+      "checked_count": 22,
+      "disallowed": {},
+      "results": {
+        "Paper.rank_decomposition_compatibility_iff": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "Paper.uniformLaw_moments": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "Paper.RandomVariable.isProbability": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "Paper.uniformLawStandardized": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "Paper.standardizedLaw_nonvacuity_witness": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "Paper.RandomVariable.mk.inj": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "Paper.StandardizedLaw.mean_eq_zero": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "Paper.reznick11_quartic_identity": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "Paper.RandomVariable.measurable": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "Paper.spearman_incompatibility_of_dim_ge_eleven": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "Paper.quartic_identity_incompatibility": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "Paper.RandomVariable.mk.injEq": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "Paper.correlationMatrix_padding_incompatibility": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "Paper.StandardizedLaw.second_eq_one": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "Paper.arcsineLawStandardized": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "Paper.arcsine_compatibility_iff_dim_le_five": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "Paper.icosahedron_quartic_identity": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "Paper.arcsineLaw_moments": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "Paper.StandardizedLaw.isProbability": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "Paper.RandomVariable.mk.sizeOf_spec": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "Paper.StandardizedLaw.second_integrable": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "Paper.StandardizedLaw.mean_integrable": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ]
+      },
+      "kernel_hygiene_ok": true,
+      "kernel_issues": [],
+      "disproof_junk_uses": [],
+      "nonvacuity_witnesses": [
+        "Paper.standardizedLaw_nonvacuity_witness"
+      ],
+      "note": null
+    },
+    "submission": null,
+    "passed": true
+  },
+  "alignment": {
+    "overall_verdict": "minor_notes",
+    "summary": "Every lemma, quartic cubature identity, counterexample matrix, and main theorem (`lem:www`, `lem:pad`, `eq:reznick`/`eq:cub11`, `thm:11`, `eq:icos`, and `thm:arcsine`) is formalized and proved unconditionally under standard Lean axioms, including a complete from-scratch proof of the cited Devroye-Letac (2015, §4) direction (`d <= 5 -> S_d^F = P_d` for arcsine margins) via spectral rank reduction, mixture convexity, and circle rotation invariance. Minor definitional note: `S_d d` is defined directly as `S_dF uniformLaw ... d`, matching the paper's Section 1 & Section 3 identification `S_d = S_d^u`.",
+    "items": [
+      {
+        "paper_item": "Section 3 — Standardized uniform law `u` on `[-√3, √3]` and `E[u^4] = 9/5`",
+        "lean_decl": "Paper.uniformLaw_moments",
+        "hypotheses": "exact",
+        "conclusion": "exact",
+        "status": "aligned",
+        "notes": "Proved autonomously by MiniMax-M4; also supplies `standardizedLaw_nonvacuity_witness`."
+      },
+      {
+        "paper_item": "Section 2, Lemma `lem:www` (rank-decomposition compatibility equivalence)",
+        "lean_decl": "Paper.rank_decomposition_compatibility_iff",
+        "hypotheses": "exact",
+        "conclusion": "exact",
+        "status": "aligned",
+        "notes": "Both directions proved on the same underlying probability space via Moore-Penrose inverse `(Aᵀ A)⁻¹ Aᵀ`."
+      },
+      {
+        "paper_item": "Section 2, Lemma `lem:pad` (block-diagonal identity padding)",
+        "lean_decl": "Paper.correlationMatrix_padding_incompatibility",
+        "hypotheses": "exact",
+        "conclusion": "exact",
+        "status": "aligned",
+        "notes": "Shows `M ⊕ I_{d-m} ∈ P_d \\ S_d^F` for every `d ≥ m`."
+      },
+      {
+        "paper_item": "Sections 3–4 — Common quartic-identity obstruction",
+        "lean_decl": "Paper.quartic_identity_incompatibility",
+        "hypotheses": "exact",
+        "conclusion": "exact",
+        "status": "aligned",
+        "notes": "Proved via variance nonnegativity `0 ≤ E[(‖V‖² - k)²]`."
+      },
+      {
+        "paper_item": "Section 3, equations `eq:reznick` & `eq:cub11`",
+        "lean_decl": "Paper.reznick11_quartic_identity",
+        "hypotheses": "exact",
+        "conclusion": "exact",
+        "status": "aligned",
+        "notes": "Verifies weights sum to 1, 11 unit vectors spanning R^4, and exact weighted quartic identity with constant `1/8`."
+      },
+      {
+        "paper_item": "Section 3, Theorem `thm:11` (`S_d ≠ P_d` for `d ≥ 11`)",
+        "lean_decl": "Paper.spearman_incompatibility_of_dim_ge_eleven",
+        "hypotheses": "exact",
+        "conclusion": "exact",
+        "status": "aligned",
+        "notes": "Direct consequence of `reznick11_quartic_identity`, `quartic_identity_incompatibility`, and `correlationMatrix_padding_incompatibility`."
+      },
+      {
+        "paper_item": "Section 4 — Standardized arcsine law `√2 cos Θ` and `E[F^4] = 3/2`",
+        "lean_decl": "Paper.arcsineLaw_moments",
+        "hypotheses": "exact",
+        "conclusion": "exact",
+        "status": "aligned",
+        "notes": "Proves probability measure, support on `[-√2, √2]`, mean 0, variance 1, and fourth moment `3/2`."
+      },
+      {
+        "paper_item": "Section 4, equation `eq:icos` (6 icosahedron diagonals)",
+        "lean_decl": "Paper.icosahedron_quartic_identity",
+        "hypotheses": "exact",
+        "conclusion": "exact",
+        "status": "aligned",
+        "notes": "Verifies norms `φ + 2`, unit normalization, spanning of R^3, and quartic constant `6/5`."
+      },
+      {
+        "paper_item": "Section 4, Theorem `thm:arcsine` (`S_d^F = P_d ↔ d ≤ 5`)",
+        "lean_decl": "Paper.arcsine_compatibility_iff_dim_le_five",
+        "hypotheses": "exact",
+        "conclusion": "exact",
+        "status": "aligned",
+        "notes": "Both directions proved unconditionally from scratch (including self-contained Devroye-Letac `d ≤ 5` via spectral rank reduction + mixture convexity + circle shift invariance)."
+      }
+    ]
+  }
+}

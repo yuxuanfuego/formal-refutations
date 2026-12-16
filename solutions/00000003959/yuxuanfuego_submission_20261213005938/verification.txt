@@ -1,0 +1,47 @@
+=== Conjecture 00000003959 Verification Report ===
+Toolchain: leanprover/lean4:v4.36.0
+
+=== 1. Lean 4 Full Build & Compliance Audit ===
+=== Lean 4 Compliance Audit: PASS ===
+Project: ./lean
+[1/4] Config & Toolchain : OK (leanprover/lean4:v4.36.0)
+[2/4] Forbidden Tokens   : OK (0 violations)
+[3/4] lake build         : OK
+[4/4] Kernel Axiom Audit : OK (checked 6 declarations)
+      - Solution.erdos_1959_ge: ['propext', 'Classical.choice', 'Quot.sound']
+      - Solution.conjecture_00000003959_false_asymptotic_exact: ['propext', 'Classical.choice', 'Quot.sound']
+      - Solution.conjecture_00000003959_false_no_bound_ge: ['propext', 'Classical.choice', 'Quot.sound']
+      - Solution.erdos_1959_exact: ['propext', 'Classical.choice', 'Quot.sound']
+      - Solution.conjecture_00000003959_false_no_bound_exact: ['propext', 'Classical.choice', 'Quot.sound']
+      - Solution.conjecture_00000003959_false_asymptotic_ge: ['propext', 'Classical.choice', 'Quot.sound']
+[5/5] Submission Package : OK
+
+=== 2. Strict Direct Compilation Check (-DwarningAsError=true) ===
+STRICT DIRECT COMPILE: PASS (0 warnings, 0 errors)
+
+=== 3. Independent Python Verification (verify.py) ===
+=== 1. Concrete High-Girth High-Chromatic Mycielski Graphs ===
+  M_3: |V| =  5, |E| =  5, exact girth = 5, exact chi = 3  (g / log g = 3.1067)
+  M_4: |V| = 11, |E| = 20, exact girth = 4, exact chi = 4  (g / log g = 2.8854)
+  M_5: |V| = 23, |E| = 71, exact girth = 4, exact chi = 5  (g / log g = 2.8854)
+
+=== 2. Exact Erdos (1959) Probabilistic Inequalities (All Exact Integers) ===
+  g = 3, k = 1..6: cycle expectation < n/4 AND 2n <= 2^r verified (exact integer bounds).
+  g = 4, k = 1..6: cycle expectation < n/4 AND 2n <= 2^r verified (exact integer bounds).
+  g = 5, k = 1..6: cycle expectation < n/4 AND 2n <= 2^r verified (exact integer bounds).
+  g = 6, k = 1..6: cycle expectation < n/4 AND 2n <= 2^r verified (exact integer bounds).
+  g = 7, k = 1..6: cycle expectation < n/4 AND 2n <= 2^r verified (exact integer bounds).
+  g = 8, k = 1..6: cycle expectation < n/4 AND 2n <= 2^r verified (exact integer bounds).
+  Exhaustive check of m^d <= descFactorial(2m, d) = d! * C(2m, d) <= d! * 2^(2m) for 1 <= d <= m <= 24: PASS
+
+ALL COMPUTATIONAL CHECKS PASSED.
+
+=== 4. SHA-256 Checksums ===
+59163eeccc3c611038aebd2dd896ec0fe3739dd62da585c7820ff21c2933a965  README.md
+ec86e4f789f2e38d0ad8f1e20fed2d76c1403fc0b1503e6acc695fee9cd01987  proof.tex
+13390fe716e34d57f4b6094740d723d99c7448dc36ad72a7648c095e7be3ef1b  proof.pdf
+989e16e7cb32424d60167a2f3ab73ff8a45745562bb577ef2f577bf48d317778  verify.py
+582a63f8f9c5128067b688778c1051cf1464c3ca9d57b9325025c051c29b774a  lean/lean-toolchain
+44e7358de7862714053700767ebba1010f4583a72cca4bbc1ce9c31fc9b2c487  lean/lakefile.toml
+8ed30a086236b2f777329ce360919b94075d4d3218db1c67cf24444e259abe49  lean/Solution.lean
+041512ac4f16d2fc0fe27fea3fc251bbd8e1be9ed21ccd309fb7153db8124659  lean/Solution/Main.lean

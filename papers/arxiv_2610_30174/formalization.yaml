@@ -1,0 +1,48 @@
+# Machine-stamped formalization metadata (v0.4 schema, aligned with formal-papers)
+version: "v0.4"
+
+project:
+  name: "arxiv_2610_30174"
+  library: "Paper"
+  toolchain: "leanprover/lean4:v4.36.0"
+  description: "Elementary potential-function proof that every finite simple graph admits an additive coloring with vertex labels in prescribed degree intervals {a_v, ..., a_v + d(v)}, yielding the tight bound eta(G) <= Delta(G) + 1, a bounded arc-reversal process of at most |E(G)|((Delta(G)+1)^2 - 1) steps (both existential reachability and universal step bound), and sharpness eta(K_{Delta+1}) = Delta + 1."
+
+sources:
+  - title: "An elementary proof of a tight Delta+1 bound for the additive chromatic number"
+    type: "arxiv"
+    ref: "https://arxiv.org/abs/2610.30174v1"
+    arxiv_id: "2610.30174"
+    arxiv_version: "v1"
+    authors:
+      - "Alex Koutsoutis"
+      - "Joseph Koutsoutis"
+
+automation:
+  pipeline: "lean4-math-agent/pipeline/verify_paper.py"
+  mode: "staged"
+  timestamp_utc: "2026-12-13T17:46:40Z"
+  methods:
+    - method: "autonomous"
+      models:
+        - "MiniMax-M4"
+    - method: "agent-assisted"
+      models:
+        - "Antigravity"
+
+status:
+  audit_passed: true
+  sorry_count: 0
+  checked_declarations: 18
+  staged_items_proved: 7
+  staged_items_total: 7
+  axioms:
+    - "Classical.choice"
+    - "Quot.sound"
+    - "propext"
+
+fidelity:
+  overall_verdict: "minor_notes"
+  summary: "All core definitions, signed arc-reversal potential identity (eqs. 1-4), global minimizer lemma, interval additive coloring theorem (Theorem 1), eta(G) <= Delta(G)+1 bound, unit-base potential bounds, both existential and universal bounded reversal termination theorems (Corollary), and tightness eta(K_{Delta+1}) = Delta+1 are faithfully formalized with K_2 non-vacuity witness. Minor note: polynomial-time computability is backed by the exact reversal count bound |E(G)|((Delta(G)+1)^2 - 1) rather than a formal complexity-class machine model."
+
+review:
+  status: "agent-reviewed"

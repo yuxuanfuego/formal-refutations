@@ -1,0 +1,187 @@
+<div align="center">
+
+# lean4-math-agent
+
+**Dual-track Lean 4 formal paper verification, counterexample falsification, and compliance auditing.**
+
+[![CI](https://github.com/yuxuanfuego/lean4-math-agent/actions/workflows/ci.yml/badge.svg)](https://github.com/yuxuanfuego/lean4-math-agent/actions/workflows/ci.yml)
+[![License](https://img.shields.io/badge/license-Apache--2.0-141414?style=flat-square)](LICENSE)
+[![Lean 4](https://img.shields.io/badge/Lean-4.36.0-FF4D00?style=flat-square)](templates/lean4-mathlib/lean-toolchain)
+[![Mathlib](https://img.shields.io/badge/Mathlib-Pure-141414?style=flat-square)](templates/lean4-mathlib/lakefile.toml)
+[![Python](https://img.shields.io/badge/Python-3.10%2B-141414?style=flat-square)](pyproject.toml)
+
+English · [简体中文](README_ZH.md)
+
+</div>
+
+<p align="center">
+  <img src="assets/architecture.svg" alt="lean4-math-agent dual-track verification architecture" width="100%" />
+</p>
+
+`lean4-math-agent` verifies research mathematics in pure **Lean 4 + Mathlib** with zero external helper libraries. Instead of blindly turning unproved assumptions into vacuous conditional theorems (`False → B`), its dual-track engine actively hunts for counterexamples to unproved premises or stalled claims, flips refuted claims into kernel-checked `¬ Claim` proofs, and enforces a 5-layer kernel & semantic audit.
+
+---
+
+## Key Result: Machine-Checked Counterexample to `arXiv:2601.19775v1`
+
+In Section 4 of Bjorkman, English & Koch (*Cost-Benefit Analysis for PMU Placement in Power Grids*, [`arXiv:2601.19775v1`](https://arxiv.org/abs/2601.19775v1)), the authors conjecture a marginal observation lower bound for graphs with $\underline{f}(G) \ge 4$ and derive a $\beta$-best threshold for minimum power dominating sets. In `google-deepmind/formal-papers-2026` (`arxiv/2601.19775`), that conjecture is assumed as an unproved hypothesis `LargeMinFortMarginalObsConjecture` to prove two conditional theorems.
+
+In [`papers/arxiv_2601_19775/`](papers/arxiv_2601_19775/), we construct a **24-vertex connected graph `G24`** (`Hub + AG(2, 3) + 2 parallel-class guards`, 56 edges, $\delta(G_{24}) = 4$) and verify three results in pure Mathlib (`0 sorry`, `0 native_decide`, `0 bv_decide`, standard 3 axioms, 15 official linters with `0` issues):
+
+- **Premise refuted** (`not_largeMinFortMarginalObsConjecture`): `G24` satisfies $\underline{f} = 6 \ge 4$ and $\gamma_P = 3 \ge 2$ with $\mathrm{maxObs} = [0, 15, 18, 24]$, so $\mathrm{MObs}(2) = 3 < 4$.
+- **Upstream conditional theorems proved vacuous** ([`BridgeCheck.lean`](papers/arxiv_2601_19775/Paper/BridgeCheck.lean)): 12 definitional `rfl`/`Iff.rfl` bridges confirm verbatim equivalence with `formal-papers-2026` and establish `False → ...`.
+- **Downstream $\beta$-best threshold refuted directly** (`not_section_4_beta_threshold_unconditional`): at the Section 4 threshold $\beta = 1/5$ (and all $\beta \in [1/5, 2/9)$), the single-PMU hub $\{0\}$ achieves cost $2.8 < 3$, strictly beating every minimum power dominating set.
+
+| Aspect | `formal-papers-2026` (`arxiv/2601.19775`) | `lean4-math-agent` ([`papers/arxiv_2601_19775/`](papers/arxiv_2601_19775/)) |
+|---|---|---|
+| Section 4 conjecture | Assumed as unproved hypothesis `hconj` | **Refuted** via 24-vertex connected graph `G24` |
+| Downstream $\beta$-threshold | Conditional proof (`False → ...`) | **Unconditionally refuted** ($C(\{0\}) = 2.8 < 3$ at $\beta = 1/5$) |
+| Footprint & dependencies | 42 files · 24,504 lines (`PaperLib` + `TauCeti`) | **4 modules · 2,129 lines pure Mathlib** + `BridgeCheck.lean` |
+| Kernel & linter audit | `0 sorry`, standard axioms | `0 sorry`, `0 native_decide`, 59 decls `KernelCheck=OK`, 15 linters `0` issues |
+
+Verify locally:
+
+```bash
+cd papers/arxiv_2601_19775 && lake exe cache get && lake build
+cd ../.. && python scripts/audit_lean.py papers/arxiv_2601_19775
+```
+
+---
+
+## 5-Layer Audit Gate
+
+Every Lean 4 artifact passes [`scripts/audit_lean.py`](scripts/audit_lean.py) and GitHub Actions CI:
+
+1. **Static Source Policy** — blocks `sorry`, `admit`, `native_decide`, `bv_decide`, custom `axiom`, `set_option` relaxations, `import all`, `@[csimp|extern|init]`, `opaque`, `partial`, Trojan bidi chars, and stray `#check`.
+2. **Strict Compilation** — full `lake build` plus direct compile under `-DwarningAsError=true`.
+3. **KernelCheck & Non-Vacuity** — Lean 4 kernel reflection (`Lean.collectAxioms`) restricts declarations to `{propext, Classical.choice, Quot.sound}`, walks proof terms to reject 32 totalization junk-value lemmas (e.g., `Nat.div_zero`, `Nat.sub_self`), and records non-vacuity witnesses.
+4. **Official Linter** — 15 `Batteries.Tactic.Lint` (`runLinter`) checks with `0` issues required.
+5. **Blind Back-Translation** — strips comments, docstrings, and proof bodies before translating Lean statements back to natural language to detect specification drift.
+
+---
+
+## Quickstart
+
+**Prerequisites**: Python `3.10+` and [`elan`](https://github.com/leanprover/elan) (optional: `poppler-utils` for PDF ingestion, TeX Live for TLMC LaTeX audits).
+
+```bash
+git clone https://github.com/yuxuanfuego/lean4-math-agent.git
+cd lean4-math-agent
+
+# 1. Install package & dependencies
+python3 -m venv .venv && source .venv/bin/activate
+pip install -e .
+
+# 2. Fetch prebuilt Mathlib cache once (avoids compiling Mathlib from scratch)
+cd templates/lean4-mathlib && lake exe cache get && cd ../..
+
+# 3. Verify offline metadata, audit a paper, and run the test suite
+python scripts/validate_formalization_yaml.py --all
+python scripts/audit_lean.py papers/arxiv_2602_13663
+python -m unittest discover -s tests -v
+```
+
+To run automated proving or counterexample search, configure any **OpenAI-compatible** endpoint (OpenAI, DeepSeek, OpenRouter, MiniMax, local vLLM, etc.):
+
+```bash
+cp .env.example .env
+# Set LLM_BASE_URL, LLM_API_KEY, LLM_MODEL
+```
+
+---
+
+## Usage
+
+```bash
+# Dual-track paper verification (scan unproved premises -> hunt counterexamples -> prove or refute)
+python -m pipeline paper --paper-id arxiv_2612_16887 --arxiv 2612.16887 --max-explore-rounds 4
+
+# Fast premise triage only (screen papers for false conjectures / unproved hypotheses)
+python -m pipeline paper --paper-id screen_2601_19775 --arxiv 2601.19775 --triage-only
+
+# Multi-file modular proving (Defs.lean -> Lemmas.lean -> Main.lean with incremental .olean cache)
+python -m pipeline paper --paper-id my_paper --arxiv 2606.10331 --layout modular
+
+# Resume from checkpoint or run audit-only on a local manuscript
+python -m pipeline paper --paper-id my_paper --input /path/to/paper.tex --resume
+
+# TLMC 8-gate compliance audit & automated solver
+python -m pipeline tlmc verify --all --skip-build
+python -m pipeline tlmc solve --conjecture-id 00000009493 --github-id <your_github_username> --check-remote
+```
+
+---
+
+## Verified Benchmarks
+
+### Research Papers (`papers/` — 8 Papers Across 7 Fields, Pure Mathlib)
+
+Every paper below passes `scripts/audit_lean.py` (`KernelCheck=OK`, `0 sorry`, standard 3 axioms, 15 official linters `0` issues) and `scripts/validate_formalization_yaml.py --all`. Full provenance is logged in each paper's `formalization.yaml`.
+
+| Paper | Area | Scope (Pure Mathlib) | Highlight |
+|---|---|---|---|
+| [`arXiv:2601.19775v1`](papers/arxiv_2601_19775/) | Combinatorics | 4 modules · 2,129 lines · 59 decls | **Refutes Section 4 conjecture & $\beta$-threshold** via `G24` + 12 `rfl` `BridgeCheck` proofs |
+| [`arXiv:2602.13663v2`](papers/arxiv_2602_13663/) | Set / Graph Theory | 1 file · 206 lines · 10 decls | **100% zero-assist autonomous (9/9)**; <1/4 code size of `formal-papers-2026` (8.4 vs 36.7 KB) |
+| [`arXiv:2606.10331v4`](papers/arxiv_2606_10331/) | Number Theory | 3 files · 1,864 lines · 63 decls | Full 166 Appendix A solutions + **20 compiler-checked `BridgeCheck` theorems** |
+| [`arXiv:2601.12599v1`](papers/arxiv_2601_12599/) | Ring Theory | 1 file · 2,003 lines · 19 decls | Elementary ring commutativity (`n ∈ {2,3,4,5,7}`, `2^i+2^j`, Herstein `n=2,4,8`) |
+| [`arXiv:2609.14610v1`](papers/arxiv_2609_14610/) | Statistics | 1 file · 2,470 lines · 22 decls | Both directions of $S_d^F = P_d \iff d \le 5$ from first principles |
+| [`arXiv:2610.30174v1`](papers/arxiv_2610_30174/) | Graph Theory | 1 file · 845 lines · 18 decls | Potential-function proof of additive chromatic number $\eta(G) \le \Delta(G)+1$ |
+| [`arXiv:2612.05052v1`](papers/arxiv_2612_05052/) | Functional Analysis | 1 file · 1,275 lines · 13 decls | Real Hilbert space Friedrichs angle duality $c(M,N)=c(M^\perp,N^\perp)$ |
+| [`arXiv:2612.16887v1`](papers/arxiv_2612_16887/) | Combinatorics | 1 file · 9 decls | End-to-end automated Eventown theorem formalization |
+
+<details>
+<summary><strong>TLMC Reference Submissions (<code>solutions/</code> — 6 PRs, 48/48 Compliance Gates Passing)</strong></summary>
+
+| Conjecture ID | Verdict | Result | Upstream PR |
+|---|---|---|---|
+| `00000007716` | **Disproved** | $2\mathbb{Z}^n$-periodic dyadic $\{1, 1/2\}$-cube tiling beating upper bound for all $n \ge 2$ | [PR #1354](https://github.com/RSI-Labs/The-Last-Math-Competition/pull/1354) |
+| `00000008664` | **Disproved** | Arnold cat map semidirect product $\mathbb{Z}^2 \rtimes_\phi \mathbb{Z}$ (non-virtually nilpotent) | [PR #1355](https://github.com/RSI-Labs/The-Last-Math-Competition/pull/1355) |
+| `00000003959` | **Disproved** | From-scratch formalization of Erdős (1959) high-girth unbounded chromatic number | [PR #1356](https://github.com/RSI-Labs/The-Last-Math-Competition/pull/1356) |
+| `00000009494` | **Proven** | Schwartz–Zippel lemma over arbitrary integral domains + tightness | [PR #1357](https://github.com/RSI-Labs/The-Last-Math-Competition/pull/1357) |
+| `00000009491` | **Proven** | From-scratch Alon Combinatorial Nullstellensatz (Theorems 1.1 & 1.2) | [PR #1358](https://github.com/RSI-Labs/The-Last-Math-Competition/pull/1358) |
+| `00000009493` | **Proven** | From-scratch DeMillo–Lipton polynomial zero-set bound (fully automated) | [PR #1359](https://github.com/RSI-Labs/The-Last-Math-Competition/pull/1359) |
+
+</details>
+
+---
+
+## Repository Structure
+
+```text
+lean4-math-agent/
+├── assets/          # Architecture schematics
+├── pipeline/        # Dual-track counterexample explorer, modular prover & TLMC CLI
+├── scripts/         # KernelCheck / linter auditor, schema validator, scaffolder & Google target filter
+├── papers/          # Standalone pure-Mathlib paper formalizations & refutations
+├── solutions/       # Verified TLMC reference submission packages
+├── templates/       # Shared Lean 4.36 + Mathlib & TLMC submission templates
+└── tests/           # 43 unit and real Lean 4 integration tests
+```
+
+---
+
+## Contributors
+
+`lean4-math-agent` is developed through collaboration between academic and industry researchers, aiming to build open, verifiable, and practically useful infrastructure for formal mathematics and reasoning.
+
+### Core Team
+
+- **Yuxuan Fu** ([Homepage](https://yuxuanfuego.github.io/) · [GitHub](https://github.com/yuxuanfuego)) – Project Lead, Architecture & Formal Verification  
+  *AI researcher based in Shanghai focusing on AI agents, reinforcement learning, and formal mathematical verification.*
+
+- **Xiaoyu Tan** ([Google Scholar](https://scholar.google.com/citations?user=ftq5rBYAAAAJ&hl=en) · [GitHub](https://github.com/WilliamBUG)) – Research Advisor  
+  *AI researcher at MiniMax specializing in large language models, post-training, and agentic reinforcement learning.*
+
+---
+
+## Acknowledgments
+
+This project is supported by **MiniMax** via the **[MiniMax Fellow](https://platform.minimax.cn/activity/minimax-fellow-cn)** program.
+
+---
+
+## Contributing & License
+
+Contributions are welcome — see [`CONTRIBUTING.md`](CONTRIBUTING.md) and [`AGENTS.md`](AGENTS.md).
+
+Code, tooling, templates, and tests are licensed under the **Apache License 2.0** ([`LICENSE`](LICENSE)). Individual paper formalizations under `papers/` retain attribution and license metadata from their source manuscripts (e.g., CC-BY-4.0, recorded in each `formalization.yaml`).

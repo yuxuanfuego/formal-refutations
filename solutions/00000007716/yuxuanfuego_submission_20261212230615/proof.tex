@@ -1,0 +1,211 @@
+\documentclass[11pt]{article}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amssymb,amsthm,booktabs,geometry}
+\geometry{margin=1in}
+
+\newtheorem{theorem}{Theorem}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\newtheorem{definition}[theorem]{Definition}
+
+\title{Disproof of Conjecture 00000007716\\
+\large Contact Numbers of Mixed $\{1, 1/2\}$-Cube Tilings in $\mathbb{R}^n$}
+\author{yuxuanfuego}
+\date{December 12, 2026}
+
+\begin{document}
+\maketitle
+
+\section{Official Conjecture Statement and Scope}
+
+Conjecture \texttt{00000007716} (English statement) reads:
+\begin{quote}
+\emph{Definition:} For a mixed tiling by cubes of two edge lengths $\{1, s\}$, the contact number $N(n, s)$ is the maximum number of adjacent (face-sharing) pairs.
+
+\emph{Conjecture:} For $s = 1/2$ in $\mathbb{R}^n$,
+\[
+  N(n, 1/2) = 3 \cdot 2^{n-1} + n - 2;
+\]
+and for irrational $s$ the contact number of any mixed tiling is at most two thirds of the same-dimensional Keller-type bound.
+\end{quote}
+The companion Chinese statement asserts the identical formula $N(n, 1/2) = 3 \cdot 2^{n-1} + n - 2$ for mixed tilings of $\mathbb{R}^n$ by unit cubes and half-side cubes.
+
+\paragraph{Scope of the disproof.}
+The conjecture is a conjunction whose first clause asserts the exact value
+\[
+  N(n, 1/2) = 3 \cdot 2^{n-1} + n - 2
+\]
+for mixed tilings of $\mathbb{R}^n$ by cubes of side lengths $\{1, 1/2\}$.
+We disprove this first clause for \textbf{every dimension $n \ge 2$}, which refutes the conjecture as stated (the irrational-$s$ clause need not be decided).
+In particular, at $n = 2$ the formula predicts $N(2, 1/2) = 6$, whereas our explicit $2\mathbb{Z}^2$-periodic mixed tiling exhibits a unit square $[0,1]^2$ sharing a full side of length $1/2$ with \textbf{8} half-squares; at $n = 3$, it predicts $13$ while our tiling yields \textbf{24}; and in every dimension $n \ge 2$, our tiling yields $n \cdot 2^n > 3 \cdot 2^{n-1} + n - 2$.
+To rule out any ambiguity in the definition of ``contact number for an infinite tiling, we establish the refutation under all three natural interpretations:
+\begin{enumerate}
+  \item \textbf{Per-tile contact number} (standard in discrete geometry): the maximum number of tiles sharing a codimension-$1$ face of positive $(n-1)$-volume with a single tile exceeds $3 \cdot 2^{n-1} + n - 2$ for every $n \ge 2$ ($8 > 6$ at $n = 2$).
+  \item \textbf{Global count of adjacent pairs}: the total number of unordered face-sharing pairs in the tiling is at least $n \cdot 2^n$ (from $[0,1]^n$ alone, and in fact infinite by $2\mathbb{Z}^n$-periodicity), contradicting $3 \cdot 2^{n-1} + n - 2$ for every $n \ge 2$.
+  \item \textbf{Strict full-facet-to-full-facet adjacency}: if adjacency were artificially restricted to pairs sharing an \emph{entire} facet of \emph{both} cubes (which forces equal side lengths), then every cube in $\mathbb{R}^n$ has only $2n$ facets and hence at most $2n$ such neighbors; at $n = 2$, $2n = 4 < 6$, so $N(2, 1/2) = 6$ is still impossible.
+\end{enumerate}
+
+\section{Definitions}
+
+Let $n \ge 1$. An axis-aligned closed cube of origin $a \in \mathbb{R}^n$ and edge length $\ell > 0$ is
+\[
+  Q(a, \ell) = \prod_{i=1}^{n} [a_i, a_i + \ell] \subset \mathbb{R}^n,
+\]
+whose topological interior in $\mathbb{R}^n$ is $\operatorname{int} Q(a, \ell) = \prod_{i=1}^{n} (a_i, a_i + \ell)$.
+
+\begin{definition}[Mixed $\{1, s\}$-cube tiling]
+A collection $\mathcal{T}$ of axis-aligned closed cubes in $\mathbb{R}^n$ is a \emph{mixed cube tiling} of edge lengths $\{1, s\}$ ($s > 0$) if:
+\begin{enumerate}
+  \item every $Q \in \mathcal{T}$ has edge length $1$ or $s$;
+  \item $\mathcal{T}$ contains at least one cube of edge length $1$ and at least one cube of edge length $s$;
+  \item $\bigcup_{Q \in \mathcal{T}} Q = \mathbb{R}^n$;
+  \item for all distinct $Q_1, Q_2 \in \mathcal{T}$, $\operatorname{int}(Q_1) \cap \operatorname{int}(Q_2) = \emptyset$.
+\end{enumerate}
+\end{definition}
+
+\begin{definition}[Face-sharing adjacency]
+Two axis-aligned cubes $Q_1 = Q(a, \ell_1)$ and $Q_2 = Q(b, \ell_2)$ in $\mathbb{R}^n$ are \emph{face-sharing} if there exists a coordinate $j \in \{1, \dots, n\}$ such that
+\[
+  a_j + \ell_1 = b_j \quad \text{or} \quad b_j + \ell_2 = a_j,
+\]
+and for every $i \neq j$,
+\[
+  \max(a_i, b_i) < \min(a_i + \ell_1, b_i + \ell_2).
+\]
+Equivalently, $Q_1 \cap Q_2$ is a nonempty $(n-1)$-dimensional axis-aligned box of strictly positive $(n-1)$-dimensional volume contained in a common boundary hyperplane $x_j = c$.
+\end{definition}
+
+\section{Construction of the Counterexample Tiling $\mathcal{T}_n$}
+
+For every $m \in \mathbb{Z}^n$, define the unit cube
+\[
+  U_m := \prod_{i=1}^{n} [2m_i, 2m_i + 1]
+\]
+of edge length $1$. For every $k \in \mathbb{Z}^n$, define the half-cube
+\[
+  H_k := \prod_{i=1}^{n} \left[\frac{k_i}{2}, \frac{k_i + 1}{2}\right]
+\]
+of edge length $1/2$. Let $k_i \bmod 4 \in \{0, 1, 2, 3\}$ denote the Euclidean remainder modulo $4$. Define
+\[
+  \mathcal{K}_n := \{ k \in \mathbb{Z}^n : \exists i \in \{1, \dots, n\},\ k_i \bmod 4 \in \{2, 3\} \},
+\]
+and set
+\[
+  \mathcal{T}_n := \{ U_m : m \in \mathbb{Z}^n \} \cup \{ H_k : k \in \mathcal{K}_n \}.
+\]
+
+\begin{proposition}[Valid $2\mathbb{Z}^n$-periodic mixed tiling]
+For every $n \ge 1$, $\mathcal{T}_n$ is a $2\mathbb{Z}^n$-periodic mixed cube tiling of $\mathbb{R}^n$ with edge lengths $\{1, 1/2\}$.
+\end{proposition}
+
+\begin{proof}
+Every $U_m$ has side $1$ and every $H_k$ has side $1/2$. Both sizes occur: $U_0 = [0,1]^n \in \mathcal{T}_n$, and $H_{(2,\dots,2)} \in \mathcal{T}_n$ since $2 \bmod 4 = 2 \in \{2,3\}$.
+
+\emph{Covering.} Given any $x \in \mathbb{R}^n$, set $k_i := \lfloor 2x_i \rfloor \in \mathbb{Z}$, so $k_i \le 2x_i < k_i + 1$ and hence $x \in H_k$. If $k \in \mathcal{K}_n$, then $H_k \in \mathcal{T}_n$ covers $x$. Otherwise, $k_i \bmod 4 \in \{0, 1\}$ for every $i$. Putting $m_i := \lfloor k_i / 4 \rfloor$, we have $4m_i \le k_i$ and $k_i + 1 \le 4m_i + 2$, whence $2m_i \le k_i/2 \le x_i \le (k_i + 1)/2 \le 2m_i + 1$, so $x \in U_m \in \mathcal{T}_n$.
+
+\emph{Interior disjointness.}
+Two distinct unit cubes $U_{m_1}, U_{m_2}$ differ in some coordinate $i$, where $(2m_{1,i}, 2m_{1,i}+1)$ and $(2m_{2,i}, 2m_{2,i}+1)$ are disjoint because $|2m_{1,i} - 2m_{2,i}| \ge 2$.
+Two distinct half-cubes $H_{k_1}, H_{k_2}$ differ in some coordinate $i$, where $(k_{1,i}/2, (k_{1,i}+1)/2)$ and $(k_{2,i}/2, (k_{2,i}+1)/2)$ are disjoint.
+Finally, for $U_m$ and $H_k$ with $k \in \mathcal{K}_n$, choose $i$ with $k_i = 4q + r$ and $r \in \{2, 3\}$. Then $(k_i/2, (k_i+1)/2) \subseteq (2q + 1, 2q + 2)$, which is disjoint from $(2m_i, 2m_i + 1)$ for every integer $m_i$.
+
+\emph{Periodicity.} Translation by $2t$ ($t \in \mathbb{Z}^n$) maps $U_m \mapsto U_{m+t}$ and $H_k \mapsto H_{k+4t}$, preserving $k_i \bmod 4$ identically.
+\end{proof}
+
+\section{Counting Face-Sharing Neighbors and Disproof}
+
+Consider the unit cube $Q_0 := U_0 = [0, 1]^n \in \mathcal{T}_n$. For each pair $(j, b) \in \{1, \dots, n\} \times \{0, 1\}^n$, define $k(j, b) \in \mathbb{Z}^n$ by
+\[
+  k(j, b)_i := \begin{cases}
+    2 & \text{if } i = j \text{ and } b_j = 1, \\
+    -1 & \text{if } i = j \text{ and } b_j = 0, \\
+    b_i & \text{if } i \neq j.
+  \end{cases}
+\]
+
+\begin{theorem}[Disproof for all $n \ge 2$]
+For every $n \ge 2$, the $n \cdot 2^n$ cubes $\{ H_{k(j,b)} : (j, b) \in \{1, \dots, n\} \times \{0, 1\}^n \}$ are pairwise distinct members of $\mathcal{T}_n$, each of edge length $1/2$, and each shares a full $(n-1)$-facet of side length $1/2$ with $Q_0 = [0,1]^n$. Moreover,
+\[
+  n \cdot 2^n > 3 \cdot 2^{n-1} + n - 2 \qquad \forall\, n \ge 2.
+\]
+\end{theorem}
+
+\begin{proof}
+For every $(j, b)$, coordinate $j$ satisfies $k(j, b)_j \in \{-1, 2\}$, so $k(j, b)_j \bmod 4 \in \{3, 2\}$; hence $k(j, b) \in \mathcal{K}_n$ and $H_{k(j,b)} \in \mathcal{T}_n$.
+The map $(j, b) \mapsto H_{k(j,b)}$ is injective because $j$ is the unique coordinate with $k(j, b)_j \notin \{0, 1\}$, after which $b_j$ is determined by $2 \neq -1$ and each $b_i$ ($i \neq j$) is determined by $1 \neq 0$. Thus there are exactly $|\{1, \dots, n\} \times \{0, 1\}^n| = n \cdot 2^n$ distinct half-cubes.
+
+Each $H_{k(j,b)}$ is face-sharing with $Q_0 = [0,1]^n$: along coordinate $j$, either $b_j = 0$ and $[-1/2, 0]$ meets $[0, 1]$ at $x_j = 0$, or $b_j = 1$ and $[1, 3/2]$ meets $[0, 1]$ at $x_j = 1$; along every $i \neq j$, the interval $[b_i/2, (b_i+1)/2] \subset [0, 1]$ has overlap length $1/2 > 0$ with $[0, 1]$.
+
+Finally, we verify $3 \cdot 2^{n-1} + n - 2 < n \cdot 2^n$ for all $n \ge 2$ by induction: at $n = 2$, $6 < 8$; for the step $k \to k+1$ ($k \ge 2$),
+\[
+  3 \cdot 2^k + (k + 1) - 2 = 2(3 \cdot 2^{k-1}) + k - 1 < 2(k \cdot 2^k) + 2^{k+1} = (k + 1) \cdot 2^{k+1}.
+\]
+\end{proof}
+
+\begin{table}[ht]
+\centering
+\caption{Face-sharing half-cube neighbors of $Q_0 = [0,1]^n$ in $\mathcal{T}_n$ versus the conjectured value $3 \cdot 2^{n-1} + n - 2$, and the 8 explicit neighbors in $\mathbb{R}^2$.}
+\label{tab:comparison}
+\begin{tabular}{@{}rrrr@{}}
+\toprule
+Dimension $n$ & Actual neighbors of $Q_0$ ($n \cdot 2^n$) & Claimed $3 \cdot 2^{n-1} + n - 2$ & Excess \\
+\midrule
+2 & 8 & 6 & $+2$ \\
+3 & 24 & 13 & $+11$ \\
+4 & 64 & 26 & $+38$ \\
+5 & 160 & 51 & $+109$ \\
+\bottomrule
+\end{tabular}
+
+\vspace{0.8em}
+
+\begin{tabular}{@{}ll@{}}
+\toprule
+Key $k \in \mathcal{K}_2$ & Half-square $H_k \subset \mathbb{R}^2$ \\
+\midrule
+$(-1, 0),\ (-1, 1)$ & $[-1/2, 0] \times [0, 1/2],\quad [-1/2, 0] \times [1/2, 1]$ \\
+$(2, 0),\ (2, 1)$   & $[1, 3/2] \times [0, 1/2],\quad [1, 3/2] \times [1/2, 1]$ \\
+$(0, -1),\ (1, -1)$ & $[0, 1/2] \times [-1/2, 0],\quad [1/2, 1] \times [-1/2, 0]$ \\
+$(0, 2),\ (1, 2)$   & $[0, 1/2] \times [1, 3/2],\quad [1/2, 1] \times [1, 3/2]$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{corollary}[All interpretations of $N(n, 1/2)$ are refuted]
+\begin{enumerate}
+  \item Under the per-tile contact number reading, $N(n, 1/2) \ge n \cdot 2^n > 3 \cdot 2^{n-1} + n - 2$ for all $n \ge 2$ ($8 > 6$ at $n = 2$).
+  \item Under the global unordered-pair count reading, the pairs $\{\{Q_0, H_{k(j,b)}\}\}$ already form $n \cdot 2^n > 3 \cdot 2^{n-1} + n - 2$ distinct unordered face-sharing pairs in $\mathcal{T}_n$.
+  \item Under the strict full-facet-to-full-facet reading, any cube in $\mathbb{R}^n$ can have at most $2n$ full-facet neighbors (injecting into $\{1, \dots, n\} \times \{-, +\}$), so at $n = 2$ at most $4 < 6$ neighbors are possible.
+\end{enumerate}
+\end{corollary}
+
+\section{Formal Verification and Semantic Alignment}
+
+In \texttt{lean/Solution/Main.lean}, the complete proof is machine-checked in Lean~4 (\texttt{v4.36.0} with Mathlib \texttt{v4.36.0}) with strict warning checking enabled. It uses zero \texttt{sorry}, zero \texttt{admit}, and zero \texttt{native\_decide}, depending solely on Lean's standard axioms (\texttt{propext}, \texttt{Classical.choice}, and \texttt{Quot.sound}).
+
+\begin{table}[ht]
+\centering
+\footnotesize
+\caption{Semantic alignment between Conjecture \texttt{00000007716} and Lean 4 declarations in \texttt{lean/Solution/Main.lean}.}
+\begin{tabular}{@{}p{0.44\textwidth}p{0.52\textwidth}@{}}
+\toprule
+Lean 4 declaration & Meaning and alignment with conjecture \\
+\midrule
+\texttt{Cube}, \texttt{Cube.toSet},\\ \texttt{Cube.openInterior\_eq\_interior} & Actual closed cube $\prod_i [a_i, a_i + \ell] \subset \mathbb{R}^n$ and proof that its open box equals topological \texttt{interior Q.toSet}. \\
+\texttt{IsMixedCubeTiling n (1 / 2) T} & Genuine mixed tiling of $\mathbb{R}^n$ by cubes of side lengths $\{1, 1/2\}$: both sizes present, covers $\mathbb{R}^n$, pairwise disjoint topological interiors. \\
+\texttt{FaceSharing Q\_1 Q\_2} & Codimension-$1$ face-sharing adjacency along a boundary hyperplane with strictly positive overlap on all remaining $n-1$ coordinates. \\
+\texttt{claimedContactNumber n} & Exact formula $3 \cdot 2^{n-1} + n - 2$ asserted for $N(n, 1/2)$. \\
+\texttt{dyadicMixedTiling\_isMixedCubeTiling},\\ \texttt{dyadicMixedTiling\_periodic} & Proves $\mathcal{T}_n$ is a valid $2\mathbb{Z}^n$-periodic mixed $\{1, 1/2\}$-cube tiling of $\mathbb{R}^n$ for every $n \ge 1$. \\
+\texttt{conjecture\_00000007716\_counterexample} & Exhibits $\mathcal{T}_n$, $Q_0 = [0,1]^n$, and $S$ with $|S| = n \cdot 2^n > 3 \cdot 2^{n-1} + n - 2$ for every $n \ge 2$. \\
+\texttt{conjecture\_00000007716\_false\_per\_tile},\\ \texttt{conjecture\_00000007716\_false\_n2} & Exact negation under the per-tile contact number reading (all $n \ge 2$, and concrete $n = 2$: $8 > 6$). \\
+\texttt{conjecture\_00000007716\_false\_global\_pairs} & Exact negation under the global unordered face-sharing pairs reading (all $n \ge 2$). \\
+\texttt{fullFacetAdjacent\_card\_le},\\ \texttt{strict\_full\_facet\_cannot\_reach\_six} & Upper bound $\le 2n$ under strict full-facet adjacency ($4 < 6$ at $n = 2$). \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Reproducibility.}
+\begin{verbatim}
+cd lean && lake exe cache get && lake build
+python3 verify.py
+\end{verbatim}
+\end{document}

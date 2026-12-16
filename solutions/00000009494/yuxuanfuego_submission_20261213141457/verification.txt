@@ -1,0 +1,71 @@
+=== Conjecture 00000009494 Verification Report ===
+Toolchain: leanprover/lean4:v4.36.0
+
+=== 1. Lean 4 Full Build & Compliance Audit ===
+=== Lean 4 Compliance Audit: PASS ===
+Project: ./lean
+[1/4] Config & Toolchain : OK (leanprover/lean4:v4.36.0)
+[2/4] Forbidden Tokens   : OK (0 violations)
+[3/4] lake build         : OK
+[4/4] Kernel Axiom Audit : OK (checked 14 declarations)
+      - Solution.schwartz_zippel_grid_nonvanishingProb_ge: ['propext', 'Classical.choice', 'Quot.sound']
+      - NNRat.castHom.congr_simp: ['propext', 'Classical.choice', 'Quot.sound']
+      - Solution.schwartz_zippel_grid_zeroProb_le: ['propext', 'Classical.choice', 'Quot.sound']
+      - Solution.schwartz_zippel_nonvanishing_pos_and_exists: ['propext', 'Classical.choice', 'Quot.sound']
+      - Solution.schwartz_zippel_nonvanishingProb_real_ge: ['propext', 'Classical.choice', 'Quot.sound']
+      - Solution.zeroProb_add_nonvanishingProb: ['propext', 'Classical.choice', 'Quot.sound']
+      - Solution.gridZeroProb.congr_simp: ['propext', 'Classical.choice', 'Quot.sound']
+      - Solution.gridNonvanishingProb.congr_simp: ['propext', 'Classical.choice', 'Quot.sound']
+      - Solution.schwartz_zippel_zeroProb_le: ['propext', 'Classical.choice', 'Quot.sound']
+      - Solution.zeroProb.congr_simp: ['propext', 'Classical.choice', 'Quot.sound']
+      - Solution.schwartz_zippel_tight: ['propext', 'Classical.choice', 'Quot.sound']
+      - Solution.schwartz_zippel_nonvanishingProb_ge: ['propext', 'Classical.choice', 'Quot.sound']
+      - Solution.nonvanishingProb.congr_simp: ['propext', 'Classical.choice', 'Quot.sound']
+      - Solution.gridZeroProb_add_gridNonvanishingProb: ['propext', 'Classical.choice', 'Quot.sound']
+[5/5] Submission Package : OK
+
+=== 2. Strict Direct Compilation Check (-DwarningAsError=true) ===
+STRICT DIRECT COMPILE: PASS (0 warnings, 0 errors)
+
+=== 3. Independent Python Verification (verify.py) ===
+=== 1. Exact Schwartz-Zippel Nonvanishing Probability Checks ===
+  x0*x1 - x2 (Z, S={0..6})           | n=3, d=2, |S|= 7 | P[p!=0]=316/343 >= 1-d/|S|=5/7    
+  x0^2 + x1^2 - 1 (F_7)              | n=2, d=2, |S|= 7 | P[p!=0]=41/49   >= 1-d/|S|=5/7    
+  x0*x1*x2 + x0 - x1 (F_5)           | n=3, d=3, |S|= 5 | P[p!=0]=104/125 >= 1-d/|S|=2/5    
+  det 2x2: x0*x3 - x1*x2 (F_5)       | n=4, d=2, |S|= 5 | P[p!=0]=96/125  >= 1-d/|S|=3/5    
+  x0^3 - x1*x2 + 2 (F_7)             | n=3, d=3, |S|= 7 | P[p!=0]=43/49   >= 1-d/|S|=4/7    
+
+=== 2. Exact Tightness Witness p_T(x) = prod_{t in T} (x_0 - t) ===
+  tightnessPoly(n=1, d=0)            | n=1, d=0, |S|= 6 | P[p!=0]=1       >= 1-d/|S|=1      
+  tightnessPoly(n=1, d=1)            | n=1, d=1, |S|= 6 | P[p!=0]=5/6     >= 1-d/|S|=5/6    
+  tightnessPoly(n=1, d=2)            | n=1, d=2, |S|= 6 | P[p!=0]=2/3     >= 1-d/|S|=2/3    
+  tightnessPoly(n=1, d=3)            | n=1, d=3, |S|= 6 | P[p!=0]=1/2     >= 1-d/|S|=1/2    
+  tightnessPoly(n=1, d=4)            | n=1, d=4, |S|= 6 | P[p!=0]=1/3     >= 1-d/|S|=1/3    
+  tightnessPoly(n=1, d=5)            | n=1, d=5, |S|= 6 | P[p!=0]=1/6     >= 1-d/|S|=1/6    
+  tightnessPoly(n=1, d=6)            | n=1, d=6, |S|= 6 | P[p!=0]=0       >= 1-d/|S|=0      
+  tightnessPoly(n=2, d=0)            | n=2, d=0, |S|= 6 | P[p!=0]=1       >= 1-d/|S|=1      
+  tightnessPoly(n=2, d=1)            | n=2, d=1, |S|= 6 | P[p!=0]=5/6     >= 1-d/|S|=5/6    
+  tightnessPoly(n=2, d=2)            | n=2, d=2, |S|= 6 | P[p!=0]=2/3     >= 1-d/|S|=2/3    
+  tightnessPoly(n=2, d=3)            | n=2, d=3, |S|= 6 | P[p!=0]=1/2     >= 1-d/|S|=1/2    
+  tightnessPoly(n=2, d=4)            | n=2, d=4, |S|= 6 | P[p!=0]=1/3     >= 1-d/|S|=1/3    
+  tightnessPoly(n=2, d=5)            | n=2, d=5, |S|= 6 | P[p!=0]=1/6     >= 1-d/|S|=1/6    
+  tightnessPoly(n=2, d=6)            | n=2, d=6, |S|= 6 | P[p!=0]=0       >= 1-d/|S|=0      
+  tightnessPoly(n=3, d=0)            | n=3, d=0, |S|= 6 | P[p!=0]=1       >= 1-d/|S|=1      
+  tightnessPoly(n=3, d=1)            | n=3, d=1, |S|= 6 | P[p!=0]=5/6     >= 1-d/|S|=5/6    
+  tightnessPoly(n=3, d=2)            | n=3, d=2, |S|= 6 | P[p!=0]=2/3     >= 1-d/|S|=2/3    
+  tightnessPoly(n=3, d=3)            | n=3, d=3, |S|= 6 | P[p!=0]=1/2     >= 1-d/|S|=1/2    
+  tightnessPoly(n=3, d=4)            | n=3, d=4, |S|= 6 | P[p!=0]=1/3     >= 1-d/|S|=1/3    
+  tightnessPoly(n=3, d=5)            | n=3, d=5, |S|= 6 | P[p!=0]=1/6     >= 1-d/|S|=1/6    
+  tightnessPoly(n=3, d=6)            | n=3, d=6, |S|= 6 | P[p!=0]=0       >= 1-d/|S|=0      
+
+ALL COMPUTATIONAL CHECKS PASSED.
+
+=== 4. SHA-256 Checksums ===
+bdae472d4313274ad3f5b29eca64ce0d0a114db92e8576839bd4e4b14009dee2  README.md
+d79f11c86c5a7f81321128845983b73dcd15f3fb429a98a5bfc0964ea8b224a5  proof.tex
+4990ff5afd670c961fa61feecb3d26c14a71fee0f4b38b395df6f5f9ec64ec42  proof.pdf
+1f47fd9a54b3788fae0d33d94cc5054e4991b5f951a8f704c81c4b0e2a214a50  verify.py
+582a63f8f9c5128067b688778c1051cf1464c3ca9d57b9325025c051c29b774a  lean/lean-toolchain
+a498648f84ec9149bc11bd2178a79ce14f2e6a150455e73b22724a057625ce41  lean/lakefile.toml
+8ed30a086236b2f777329ce360919b94075d4d3218db1c67cf24444e259abe49  lean/Solution.lean
+5aac13bd1f8fd2dc5210737879045df824ddf36d97f7abce42018a7e86d26d07  lean/Solution/Main.lean

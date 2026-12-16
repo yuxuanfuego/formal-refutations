@@ -1,0 +1,875 @@
+"""Unit and real-Lean-4 integration tests for v0.6 Dual-Track Exploration & Refutation Engine."""
+
+from __future__ import annotations
+
+import json
+import tempfile
+import unittest
+from pathlib import Path
+from typing import Any
+
+from pipeline.explorer import (
+    ExplorationRound,
+    build_paper_explore_round_messages,
+    build_paper_scan_context,
+    decide_explore_round_mode,
+    detect_exploration_signal,
+    extract_defective_near_miss_signature,
+    is_negative_remark_target,
+    rank_premise_targets,
+    run_iterative_exploration,
+    run_python_script,
+    triage_paper_target,
+)
+from pipeline.ingest import IngestedPaper
+from pipeline.verify_paper import verify_paper
+from scripts.validate_formalization_yaml import validate_formalization_yaml
+
+
+class _ScriptedMockClient:
+    """Deterministic mock MiniMaxClient matching `client.chat(...)` for offline dual-track tests."""
+
+    def __init__(self, responses: list[str]) -> None:
+        self.model = "mock-minimax-m4"
+        self.reasoning_effort = None
+        self._responses = list(responses)
+        self.calls: list[dict[str, Any]] = []
+
+    def chat(
+        self,
+        messages: list[dict[str, str]],
+        *,
+        temperature: float | None = 0.2,
+        max_tokens: int = 8192,
+        reasoning_effort: str | None = None,
+        progress_label: str = "",
+    ) -> dict[str, Any]:
+        if not self._responses:
+            raise AssertionError(
+                f"Mock client ran out of scripted responses at label={progress_label!r} "
+                f"(previous labels={[c['progress_label'] for c in self.calls]})"
+            )
+        content = self._responses.pop(0)
+        self.calls.append(
+            {
+                "progress_label": progress_label,
+                "reasoning_effort": reasoning_effort,
+                "user_content": messages[-1]["content"],
+            }
+        )
+        return {"content": content, "call_tokens": 100}
+
+    def usage_summary(self) -> dict[str, int]:
+        n = len(self.calls)
+        return {
+            "calls": n,
+            "prompt_tokens": n * 50,
+            "completion_tokens": n * 50,
+            "reasoning_tokens": 0,
+            "total_tokens": n * 100,
+        }
+
+    def restore_usage(self, usage: dict[str, int] | None) -> None:
+        pass
+
+
+class TestDualTrackExplorerUnit(unittest.TestCase):
+    def test_build_paper_scan_context_preserves_middle_conjectures(self) -> None:
+        head = "Section 1. Introduction.\n" + ("Background text. " * 1500)
+        middle = (
+            "\n\\section{Section 4}\n"
+            "\\begin{conjecture}\\label{conj:mid}\n"
+            "Every widget of rank >= 4 has marginal gain >= 4.\n"
+            "\\end{conjecture}\n"
+            "Assuming Conjecture~\\ref{conj:mid}, Theorem 4.2 follows.\n"
+        )
+        tail = ("Appendix tables. " * 2500) + "\nSection 6. Conclusion.\n"
+        raw = head + middle + tail
+        self.assertGreater(len(raw), 60000)
+
+        paper = IngestedPaper(
+            paper_id="long_paper",
+            title="Long Paper",
+            authors=["A"],
+            source_type="tex",
+            source_ref="long.tex",
+            arxiv_id=None,
+            arxiv_version=None,
+            source_dir=Path("."),
+            source_files=["long.tex"],
+            raw_text=raw,
+            outline_items=[],
+            outline_markdown="",
+        )
+        ctx = build_paper_scan_context(paper, max_chars=40000)
+        self.assertIn("Every widget of rank >= 4 has marginal gain >= 4.", ctx)
+        self.assertIn("Theorem 4.2 follows", ctx)
+        self.assertIn("Section 6. Conclusion.", ctx)
+
+    def test_iterative_exploration_multi_round_repair_and_guardrail(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="test_dt_iter_") as tmp:
+            wdir = Path(tmp)
+            # Round 1: buggy script -> repaired script prints NO_COUNTEREXAMPLE_YET
+            # Round 2: finds counterexample -> prints STATUS: COUNTEREXAMPLE_FOUND -> stops before Round 3!
+            r1_buggy = "```python\nprint(1 / 0)\n```"
+            r1_fixed = "```python\nprint('Tested n<=20: tightest margin 0')\nprint('STATUS: NO_COUNTEREXAMPLE_YET')\n```"
+            r2_found = "```python\nassert 40*40 + 40 + 41 == 41*41\nprint('Witness: n=40, val=1681=41*41')\nprint('STATUS: COUNTEREXAMPLE_FOUND')\n```"
+            client = _ScriptedMockClient([r1_buggy, r1_fixed, r2_found])
+
+            res = run_iterative_exploration(
+                target_id="euler_poly",
+                work_dir=wdir,
+                client=client,
+                round_prompt_builder=lambda r, prior: [
+                    {"role": "user", "content": f"round={r} prior={len(prior)}"}
+                ],
+                repair_prompt_builder=lambda r, code, err: [
+                    {"role": "user", "content": f"fix round={r} err={err}"}
+                ],
+                max_rounds=4,
+                max_repairs_per_round=1,
+                timeout_sec=15,
+            )
+            self.assertTrue(res.counterexample_signaled)
+            self.assertEqual(len(res.rounds), 2)
+            self.assertEqual(res.rounds[0].repairs_used, 1)
+            self.assertTrue(res.rounds[0].ok)
+            self.assertEqual(res.rounds[1].signal, "counterexample_found")
+            self.assertEqual(detect_exploration_signal(True, "foo\nSTATUS: LIKELY_TRUE\n"), "likely_true")
+
+            # Anti-hallucination guardrail: if triage says Disproved with witness_verified_in_output=False -> downgrade!
+            client_guard = _ScriptedMockClient(
+                [
+                    "```python\nprint('STATUS: NO_COUNTEREXAMPLE_YET')\n```",
+                    json.dumps(
+                        {
+                            "target_id": "t_guard",
+                            "verdict": "Disproved",
+                            "confidence": "low",
+                            "witness_verified_in_output": False,
+                            "downstream_refuted": False,
+                            "short_title": "Hallucinated CE",
+                            "triage_rationale": "Guessed without witness.",
+                            "witness_summary": "",
+                            "items": [],
+                        }
+                    ),
+                ]
+            )
+            tri = triage_paper_target(
+                target={
+                    "id": "t_guard",
+                    "title": "Guardrail Claim",
+                    "statement": "P(n) holds",
+                    "definitions": "P(n) := True",
+                },
+                work_dir=wdir / "guard",
+                client=client_guard,
+                max_rounds=1,
+                timeout_sec=15,
+            )
+            self.assertEqual(tri["verdict"], "Inconclusive")
+            self.assertIn("Guardrail", tri["triage_rationale"])
+
+    def test_polarity_lock_blocks_negative_remark_false_disproof(self) -> None:
+        """Polarity Lock must catch negative remarks in scanner/filter AND block false flips to Disproved."""
+        self.assertTrue(
+            is_negative_remark_target(
+                {"paper_polarity": "negative_remark", "title": "Reduction X", "statement": "X fails."}
+            )
+        )
+        self.assertTrue(
+            is_negative_remark_target(
+                {
+                    "title": "Failure of two-leaf reduction",
+                    "statement": "The reduction need not remain valid for general cost weights.",
+                }
+            )
+        )
+        self.assertFalse(
+            is_negative_remark_target(
+                {
+                    "paper_polarity": "universal_claim",
+                    "title": "Universal lower bound",
+                    "statement": "For all objects G with f(G) >= 4, gain >= 4.",
+                }
+            )
+        )
+
+        with tempfile.TemporaryDirectory(prefix="test_dt_pol_") as tmp:
+            root = Path(tmp)
+            # Case A: triage_paper_target downgrades Disproved -> Confirmed_Negative_Remark when refutes_paper_polarity=False
+            client_pol = _ScriptedMockClient(
+                [
+                    "```python\nprint('Witness tree n=8 where reduction fails')\nprint('STATUS: COUNTEREXAMPLE_FOUND')\n```",
+                    json.dumps(
+                        {
+                            "target_id": "rem_neg",
+                            "verdict": "Disproved",
+                            "confidence": "high",
+                            "witness_verified_in_output": True,
+                            "refutes_paper_polarity": False,
+                            "downstream_refuted": False,
+                            "short_title": "Reduction failure witness",
+                            "triage_rationale": "Tree n=8 witnesses that the reduction fails (confirming paper remark).",
+                            "witness_summary": "n=8 tree",
+                            "items": [],
+                        }
+                    ),
+                ]
+            )
+            tri = triage_paper_target(
+                target={
+                    "id": "rem_neg",
+                    "paper_polarity": "universal_claim",
+                    "title": "Ambiguous remark",
+                    "statement": "Paper says reduction fails.",
+                    "definitions": "Tree defs.",
+                },
+                work_dir=root / "pol_triage",
+                client=client_pol,
+                max_rounds=1,
+                timeout_sec=15,
+            )
+            self.assertEqual(tri["verdict"], "Confirmed_Negative_Remark")
+            self.assertIn("Polarity Guardrail", tri["triage_rationale"])
+
+            # Case B: verify_paper Trigger 1 skips paper_polarity=negative_remark without exploring it!
+            paper_md = root / "neg_remark.md"
+            paper_md.write_text("# Note\nRemark: Reduction R need not hold in general.\n", encoding="utf-8")
+            scan_neg_only = json.dumps(
+                {
+                    "has_unproved_premises": True,
+                    "scan_summary": "Contains one unproved negative remark.",
+                    "targets": [
+                        {
+                            "id": "neg_1",
+                            "kind": "negative_remark",
+                            "paper_polarity": "negative_remark",
+                            "source_ref": "Section 5",
+                            "title": "Failure of reduction R",
+                            "definitions": "Standard.",
+                            "statement": "Reduction R need not hold in general.",
+                            "downstream_dependents": [],
+                            "downstream_statement": "",
+                            "paper_examples": "",
+                            "testability": "high",
+                            "rationale": "Negative remark.",
+                        }
+                    ],
+                }
+            )
+            client_vp = _ScriptedMockClient([scan_neg_only])
+            rep = verify_paper(
+                paper_id="test_skip_neg",
+                input_path=paper_md,
+                out_root=root / "papers",
+                triage_only=True,
+                dual_track=True,
+                client_override=client_vp,
+            )
+            self.assertFalse(rep["dual_track"]["flipped_to_refutation"])
+            self.assertEqual(len(rep["dual_track"]["triage_results"]), 0)
+            self.assertEqual(len(client_vp.calls), 1)
+
+    def test_targeted_defect_repair_prompt_escalation_and_one_round_pivot_cap(self) -> None:
+        """Brand-new DEFECTIVE_NEAR_MISS triggers a 1-round Targeted Defect Repair banner; if the
+        same seed reappears in the next round, Round 3 must emit MANDATORY PIVOT to abandon it."""
+        r1_defective = ExplorationRound(
+            round_idx=1,
+            script_path="explore_r1.py",
+            code="print('seed')",
+            ok=True,
+            output=(
+                "DEFECTIVE_NEAR_MISS: n=12, edges=[(0,1),(1,2)], defects=1, "
+                "remaining_defects=[(0,2,5)], conclusion_margin=-1\n"
+                "STATUS: NO_COUNTEREXAMPLE_YET"
+            ),
+            duration_sec=1.2,
+            repairs_used=0,
+            signal="continue",
+        )
+        self.assertIsNotNone(extract_defective_near_miss_signature(r1_defective.output))
+
+        # Round 2: brand-new near-miss -> 1-round repair budget!
+        msgs_repair = build_paper_explore_round_messages(
+            target_title="Test Bound",
+            target_statement="For all X with H(X), C(X) >= 4.",
+            definitions="H(X), C(X) exact.",
+            round_idx=2,
+            max_rounds=4,
+            prior_rounds=[r1_defective],
+        )
+        user_r2 = msgs_repair[-1]["content"]
+        self.assertIn("BRAND-NEW LOW-DEFECT NEAR-MISS (1-ROUND REPAIR BUDGET)", user_r2)
+        self.assertIn("remaining_defects=[(0,2,5)]", user_r2)
+        self.assertNotIn("MANDATORY PIVOT", user_r2)
+
+        # Round 3: Even if Round 2 completely reformatted dict keys/punctuation (v4 scenario!),
+        # `last_round_was_repair` hard alternation MUST force MANDATORY PIVOT!
+        r2_reformatted = ExplorationRound(
+            round_idx=2,
+            script_path="explore_r2.py",
+            code="print('repair')",
+            ok=True,
+            output=(
+                "DEFECTIVE_NEAR_MISS {'n': 12, 'edges': [(1, 2), (0, 1)], 'defect_count': 1, "
+                "'exact_defects': [[0, 2, 5]]}\n"
+                "STATUS: NO_COUNTEREXAMPLE_YET"
+            ),
+            duration_sec=2.0,
+            repairs_used=0,
+            signal="continue",
+        )
+        self.assertEqual(decide_explore_round_mode([r1_defective]), "repair")
+        self.assertEqual(decide_explore_round_mode([r1_defective, r2_reformatted]), "pivot")
+        msgs_pivot = build_paper_explore_round_messages(
+            target_title="Test Bound",
+            target_statement="For all X with H(X), C(X) >= 4.",
+            definitions="H(X), C(X) exact.",
+            round_idx=3,
+            max_rounds=4,
+            prior_rounds=[r1_defective, r2_reformatted],
+        )
+        user_r3 = msgs_pivot[-1]["content"]
+        self.assertIn("MANDATORY PIVOT — ABANDON STALE SEED", user_r3)
+        self.assertNotIn("BRAND-NEW LOW-DEFECT NEAR-MISS", user_r3)
+        self.assertIn("Fresh Scale-Up Construction", user_r3)
+
+        # Round 4: After Round 3 pivoted to a brand-new larger seed, Round 4 gets 1 repair budget again!
+        r3_new_large_seed = ExplorationRound(
+            round_idx=3,
+            script_path="explore_r3.py",
+            code="print('pivot')",
+            ok=True,
+            output=(
+                "DEFECTIVE_NEAR_MISS: {'n': 28, 'edges': [(0, 10), (1, 11)], 'defects': 1}\n"
+                "STATUS: NO_COUNTEREXAMPLE_YET"
+            ),
+            duration_sec=3.0,
+            repairs_used=0,
+            signal="continue",
+        )
+        self.assertEqual(decide_explore_round_mode([r1_defective, r2_reformatted, r3_new_large_seed]), "repair")
+
+        # Clean tight-equality round (defects=0, no DEFECTIVE_NEAR_MISS) should trigger NEITHER banner
+        r1_clean = ExplorationRound(
+            round_idx=1,
+            script_path="explore_r1.py",
+            code="print('clean')",
+            ok=True,
+            output="best feasible tight example: margin=4, defects=0\nSTATUS: NO_COUNTEREXAMPLE_YET",
+            duration_sec=0.8,
+            repairs_used=0,
+            signal="continue",
+        )
+        msgs_clean = build_paper_explore_round_messages(
+            target_title="Test Bound",
+            target_statement="For all X with H(X), C(X) >= 4.",
+            definitions="H(X), C(X) exact.",
+            round_idx=2,
+            max_rounds=4,
+            prior_rounds=[r1_clean],
+        )
+        self.assertNotIn("BRAND-NEW LOW-DEFECT NEAR-MISS", msgs_clean[-1]["content"])
+        self.assertNotIn("MANDATORY PIVOT", msgs_clean[-1]["content"])
+
+    def test_v062_unbuffered_timeout_nonexistence_ranking_and_downstream_flip(self) -> None:
+        """v0.6.2 upgrades:
+        1. `run_python_script` preserves unbuffered stdout even when a script omits `flush=True` and times out.
+        2. Polarity Lock exempts concrete falsifiable nonexistence claims while still skipping true negative remarks.
+        3. `rank_premise_targets` prioritizes downstream-used premises & core conjectures over Intro background.
+        4. `Downstream_Disproved` flips `verify_paper` cleanly when a premise holds but its downstream corollary fails.
+        """
+        # 1. Unbuffered stdout preserved on timeout without flush=True
+        with tempfile.TemporaryDirectory(prefix="test_v062_unbuf_") as tmp:
+            sp = Path(tmp) / "slow_probe.py"
+            sp.write_text(
+                "import time\nprint('PROGRESS_BATCH_Q5_DONE')\ntime.sleep(5)\n",
+                encoding="utf-8",
+            )
+            ok, out = run_python_script(sp, timeout_sec=1)
+            self.assertFalse(ok)
+            self.assertIn("PROGRESS_BATCH_Q5_DONE", out)
+            self.assertIn("TIMEOUT after 1s", out)
+
+        # 2. Concrete nonexistence claim exemption vs true negative remarks
+        nonexist_target = {
+            "id": "premise_6",
+            "kind": "unproved_claim",
+            "paper_polarity": "negative_remark",  # even if LLM mislabels polarity!
+            "source_ref": "Proof of Proposition starprop",
+            "title": "Asserted nonexistence of a 3-uniform 3-regular linear hypergraph on 10 vertices",
+            "statement": "When (n,k,r)=(10,4,3), no 3-regular linear 3-uniform hypergraph exists.",
+            "downstream_dependents": ["Proposition starprop"],
+            "testability": "high",
+        }
+        self.assertFalse(is_negative_remark_target(nonexist_target))
+        self.assertTrue(
+            is_negative_remark_target(
+                {
+                    "id": "premise_13",
+                    "kind": "negative_remark",
+                    "paper_polarity": "negative_remark",
+                    "title": "Open characterization of regular linear uniform hypergraphs",
+                    "statement": "Characterizing regular linear hypergraphs remains open.",
+                    "testability": "low",
+                }
+            )
+        )
+        self.assertTrue(
+            is_negative_remark_target(
+                {
+                    "id": "premise_7",
+                    "kind": "unproved_claim",
+                    "paper_polarity": "negative_remark",
+                    "title": "Regularity conditions are not sufficient",
+                    "statement": "The two stated regularity conditions are not sufficient in general.",
+                    "testability": "high",
+                }
+            )
+        )
+
+        # 3. Smart target prioritization
+        raw_targets = [
+            {
+                "id": "premise_1",
+                "kind": "unproved_conjecture",
+                "paper_polarity": "universal_claim",
+                "source_ref": "Introduction, background paragraph",
+                "title": "Erdős–Sós tree conjecture mentioned as background",
+                "statement": "Every graph with average degree > k-2 contains every tree on k vertices.",
+                "downstream_dependents": [],
+                "testability": "high",
+            },
+            {
+                "id": "premise_2",
+                "kind": "unproved_claim",
+                "paper_polarity": "universal_claim",
+                "source_ref": "Introduction, paragraph discussing small paths",
+                "title": "Exact linear Turan number for P_2",
+                "statement": "ex_lin(n, P_2^r) = floor(n/r).",
+                "downstream_dependents": [],
+                "testability": "high",
+            },
+            nonexist_target,
+            {
+                "id": "premise_10",
+                "kind": "conditional_hypothesis",
+                "paper_polarity": "existential_claim",
+                "source_ref": "Theorem b4thm and Theorem P4thm",
+                "title": "Existence of Steiner system S(2,r,r^2)",
+                "statement": "A Steiner system S(2,r,r^2) exists.",
+                "downstream_dependents": ["Theorem b4thm", "Theorem P4thm", "Cor 1", "Cor 2"],
+                "testability": "high",
+            },
+            {
+                "id": "premise_11",
+                "kind": "unproved_conjecture",
+                "paper_polarity": "universal_claim",
+                "source_ref": "Conclusion and Future Directions",
+                "title": "Sharp upper bound for linear P_4^r",
+                "statement": "ex_lin(n, P_4^r) <= ...",
+                "downstream_dependents": [],
+                "testability": "high",
+            },
+            {
+                "id": "premise_13",
+                "kind": "negative_remark",
+                "paper_polarity": "negative_remark",
+                "title": "Open characterization",
+                "statement": "Open characterization.",
+                "testability": "high",
+            },
+        ]
+        ranked_ids = [t["id"] for t in rank_premise_targets(raw_targets)]
+        # Universal falsifiable claims (`premise_6` with deps, `premise_11` paper conjecture)
+        # MUST outrank non-falsifiable existential preconditions (`premise_10`) and Intro background!
+        self.assertEqual(
+            ranked_ids,
+            ["premise_6", "premise_11", "premise_10", "premise_1", "premise_2"],
+        )
+
+        # 4. Downstream_Disproved auto-flip in verify_paper(--triage-only)
+        with tempfile.TemporaryDirectory(prefix="test_v062_down_") as tmp:
+            root = Path(tmp)
+            tex = root / "paper.tex"
+            tex.write_text(
+                "\\title{Palette Stability}\n\\begin{corollary}Edit distance <= O(sqrt(delta)) m^2.\\end{corollary}\n",
+                encoding="utf-8",
+            )
+            client_down = _ScriptedMockClient(
+                [
+                    json.dumps(
+                        {
+                            "has_unproved_premises": True,
+                            "scan_summary": "Auxiliary digraph claim with downstream stability corollary.",
+                            "targets": [
+                                {
+                                    "id": "premise_1",
+                                    "kind": "unproved_claim",
+                                    "paper_polarity": "universal_claim",
+                                    "source_ref": "Proof of Corollary 3.5",
+                                    "title": "Auxiliary digraphs are loopless C3-free",
+                                    "definitions": "Palette P=(C,A), G_L, G_R.",
+                                    "statement": "G_L and G_R are loopless C3-free.",
+                                    "downstream_dependents": ["Corollary 3.5"],
+                                    "downstream_statement": "editDist(G_L, F_{m,2}) <= O(sqrt(delta)) m^2 for delta >= 0.",
+                                    "testability": "high",
+                                    "rationale": "Test premise and downstream bound.",
+                                }
+                            ],
+                        }
+                    ),
+                    "```python\nprint('m=17 witness: G_L = rev(F_{17,2}), density = 1/3 - 1/(3*289), editDist > 0')\nprint('STATUS: COUNTEREXAMPLE_FOUND')\n```",
+                    json.dumps(
+                        {
+                            "target_id": "premise_1",
+                            "verdict": "Confirmed",
+                            "confidence": "high",
+                            "witness_verified_in_output": True,
+                            "refutes_paper_polarity": True,
+                            "downstream_refuted": True,
+                            "short_title": "Odd-m reversal refutes Corollary 3.5 at delta=0",
+                            "triage_rationale": "Premise holds, but explicit m=17 palette refutes downstream stability at delta=0.",
+                            "witness_summary": "m=17 palette with G_L = rev(F_{17,2}), density = 96/289.",
+                            "refutation_target_statement": "There exists a 17-color palette avoiding P_L, P_R with delta=0 and editDist(G_L, F_{17,2}) > 0.",
+                            "formalization_strategy": "Construct Fin 17 palette and evaluate editDist.",
+                            "mathlib_queries": ["Fintype.card"],
+                            "items": [],
+                        }
+                    ),
+                ]
+            )
+            rep = verify_paper(
+                paper_id="test_downstream_flip",
+                input_path=tex,
+                out_root=root / "papers",
+                triage_only=True,
+                max_explore_rounds=2,
+                explore_timeout=10,
+                client_override=client_down,
+                force=True,
+            )
+            self.assertTrue(rep["passed"])
+            dt = rep["dual_track"]
+            self.assertTrue(dt["flipped_to_refutation"])
+            self.assertEqual(dt["trigger"], "downstream_refutation")
+            self.assertTrue(dt["downstream_refuted"])
+            self.assertEqual(dt["triage_results"][0]["verdict"], "Downstream_Disproved")
+
+
+class TestDualTrackEndToEndLean(unittest.TestCase):
+    def test_trigger1_unproved_premise_flips_to_lean_refutation_and_passes_audit(self) -> None:
+        """Trigger 1: Premise scanner spots unproved conjecture -> 2-round Python explore finds
+        counterexample n=40 -> flips to `¬ Claim` -> `run_staged_prover` proves it cleanly through
+        KernelCheck + 15 official runLinter!"""
+        with tempfile.TemporaryDirectory(prefix="test_dt_trig1_") as tmp:
+            root = Path(tmp)
+            paper_md = root / "euler_paper.md"
+            paper_md.write_text(
+                "# On Quadratic Prime Generators\n\n"
+                "## Section 4. An Open Conjecture\n\n"
+                "Conjecture 4.1 (Unproved): For every natural number n, n^2 + n + 41 is prime.\n"
+                "Conditional Corollary 4.2: Assuming Conjecture 4.1, 40^2 + 40 + 41 is prime.\n",
+                encoding="utf-8",
+            )
+
+            scan_json = json.dumps(
+                {
+                    "has_unproved_premises": True,
+                    "scan_summary": "Conjecture 4.1 is stated without proof and used by Corollary 4.2.",
+                    "targets": [
+                        {
+                            "id": "conj_4_1",
+                            "kind": "unproved_conjecture",
+                            "source_ref": "Section 4, Conjecture 4.1",
+                            "title": "Euler Quadratic Prime Conjecture",
+                            "definitions": "Prime means a natural number >= 2 with no nontrivial divisors.",
+                            "statement": "For all n : Nat, Nat.Prime (n * n + n + 41).",
+                            "downstream_dependents": ["Conditional Corollary 4.2"],
+                            "downstream_statement": "Nat.Prime (40 * 40 + 40 + 41).",
+                            "paper_examples": "n=0 gives 41 (prime), n=1 gives 43 (prime).",
+                            "testability": "high",
+                            "rationale": "Directly testable in Python over small n.",
+                        }
+                    ],
+                }
+            )
+            exp_r1 = (
+                "```python\n"
+                "def is_prime(k):\n"
+                "    return k >= 2 and all(k % d != 0 for d in range(2, int(k**0.5) + 1))\n"
+                "assert all(is_prime(n*n + n + 41) for n in range(20))\n"
+                "print('All n < 20 are prime')\n"
+                "print('STATUS: NO_COUNTEREXAMPLE_YET')\n"
+                "```"
+            )
+            exp_r2 = (
+                "```python\n"
+                "val = 40 * 40 + 40 + 41\n"
+                "assert val == 41 * 41\n"
+                "print(f'Verified counterexample: n=40, 40^2+40+41={val}=41*41 (composite!)')\n"
+                "print('STATUS: COUNTEREXAMPLE_FOUND')\n"
+                "```"
+            )
+            triage_json = json.dumps(
+                {
+                    "target_id": "conj_4_1",
+                    "verdict": "Disproved",
+                    "confidence": "high",
+                    "witness_verified_in_output": True,
+                    "downstream_refuted": True,
+                    "short_title": "Refutation of Euler Quadratic Prime Conjecture",
+                    "triage_rationale": "Round 2 verified n=40 gives 40^2+40+41 = 1681 = 41*41, which is composite.",
+                    "witness_summary": "n = 40 gives 1681 = 41 * 41, refuting both Conjecture 4.1 and Corollary 4.2.",
+                    "refutation_target_statement": "¬ (∀ n : Nat, Nat.Prime (n * n + n + 41))",
+                    "formalization_strategy": "Use Mathlib Nat.Prime and witness n = 40 with 41 ∣ 1681.",
+                    "mathlib_queries": [],
+                    "items": [
+                        {
+                            "id": "refute_euler",
+                            "kind": "theorem",
+                            "lean_name": "not_euler_quadratic_prime",
+                            "informal_statement": "Not every n^2 + n + 41 is prime (witness n = 40).",
+                            "depends_on": [],
+                        }
+                    ],
+                }
+            )
+            ref_skeleton = (
+                "```lean\n"
+                "module\n\n"
+                "public import Mathlib.Data.Nat.Prime.Basic\n\n"
+                "@[expose] public section\n\n"
+                "namespace Paper\n\n"
+                "-- <<ITEM:refute_euler>>\n"
+                "/-- Refutation of Conjecture 4.1 via the counterexample `n = 40` (`40^2 + 40 + 41 = 41 * 41`). -/\n"
+                "theorem not_euler_quadratic_prime : ¬ (∀ n : Nat, Nat.Prime (n * n + n + 41)) := by\n"
+                "  sorry\n"
+                "-- <</ITEM:refute_euler>>\n\n"
+                "end Paper\n"
+                "```"
+            )
+            ref_proof = (
+                "```lean\n"
+                "/-- Refutation of Conjecture 4.1 via the counterexample `n = 40` (`40^2 + 40 + 41 = 41 * 41`). -/\n"
+                "theorem not_euler_quadratic_prime : ¬ (∀ n : Nat, Nat.Prime (n * n + n + 41)) := by\n"
+                "  intro h\n"
+                "  have hp : Nat.Prime (41 * 41) := by simpa using h 40\n"
+                "  have h1 : 41 = 1 ∨ 41 = 1 := (Nat.prime_mul_iff.mp hp).elim (fun a ↦ Or.inr a.2) (fun b ↦ Or.inl b.2)\n"
+                "  omega\n"
+                "```"
+            )
+            align_json = json.dumps(
+                {
+                    "overall_verdict": "aligned",
+                    "summary": "Refutation faithfully disproves Conjecture 4.1 via n = 40.",
+                    "entries": [
+                        {
+                            "paper_item": "Conjecture 4.1 (negated)",
+                            "lean_declaration": "Paper.not_euler_quadratic_prime",
+                            "hypotheses_match": "exact",
+                            "conclusion_match": "exact",
+                            "status": "aligned",
+                            "notes": "Exact negation proved.",
+                        }
+                    ],
+                    "formalization_notes": [],
+                }
+            )
+
+            client = _ScriptedMockClient(
+                [scan_json, exp_r1, exp_r2, triage_json, ref_skeleton, ref_proof, align_json]
+            )
+            report = verify_paper(
+                paper_id="test_euler_refute",
+                input_path=paper_md,
+                out_root=root / "papers",
+                mode="staged",
+                max_skeleton_iters=2,
+                max_item_iters=2,
+                max_explore_rounds=3,
+                explore_timeout=15,
+                skip_skeleton_audit=True,
+                blind_audit=False,
+                dual_track=True,
+                client_override=client,
+            )
+            self.assertTrue(report["passed"], f"Refutation audit failed: {report['audit']}")
+            self.assertEqual(report["mode"], "staged_refutation")
+            self.assertTrue(report["dual_track"]["flipped_to_refutation"])
+            self.assertEqual(report["dual_track"]["trigger"], "unproved_premise")
+            self.assertTrue(report["dual_track"]["downstream_refuted"])
+            self.assertTrue(report["audit"]["linter_audit"]["ok"])
+            self.assertEqual(len(report["audit"]["linter_audit"]["issues"]), 0)
+            yval = validate_formalization_yaml(root / "papers" / "test_euler_refute" / "formalization.yaml")
+            self.assertTrue(yval["ok"], f"formalization.yaml failed: {yval}")
+
+    def test_trigger2_forward_stall_flips_to_lean_refutation_and_passes_audit(self) -> None:
+        """Trigger 2: Premise scan sees no explicit conjecture -> forward proving stalls on a false
+        claim -> fallback explore.py finds counterexample n=5 -> flips to `¬ Claim` -> `run_staged_prover`
+        proves `¬ Claim` cleanly through KernelCheck + 15 official runLinter!"""
+        with tempfile.TemporaryDirectory(prefix="test_dt_trig2_") as tmp:
+            root = Path(tmp)
+            paper_md = root / "false_claim.md"
+            paper_md.write_text(
+                "# A Flawed Linear Bound\n\n"
+                "Theorem 1: For every natural number n, 2 * n + 1 < 10.\n",
+                encoding="utf-8",
+            )
+
+            scan_none = json.dumps(
+                {
+                    "has_unproved_premises": False,
+                    "scan_summary": "Paper states Theorem 1 unconditionally.",
+                    "targets": [],
+                }
+            )
+            fwd_plan = json.dumps(
+                {
+                    "paper_title": "A Flawed Linear Bound",
+                    "paper_summary": "Claims 2*n+1 < 10 for all n.",
+                    "mathlib_queries": [],
+                    "items": [
+                        {
+                            "id": "thm_1",
+                            "kind": "theorem",
+                            "source_ref": "Theorem 1",
+                            "lean_name": "two_n_add_one_lt_ten",
+                            "informal_statement": "For all n : Nat, 2 * n + 1 < 10.",
+                            "depends_on": [],
+                        }
+                    ],
+                    "formalization_strategy": "Try omega.",
+                }
+            )
+            fwd_skeleton = (
+                "```lean\n"
+                "module\n\n"
+                "@[expose] public section\n\n"
+                "namespace Paper\n\n"
+                "-- <<ITEM:thm_1>>\n"
+                "/-- Claimed bound `2 * n + 1 < 10` for all `n`. -/\n"
+                "theorem two_n_add_one_lt_ten (n : Nat) : 2 * n + 1 < 10 := by\n"
+                "  sorry\n"
+                "-- <</ITEM:thm_1>>\n\n"
+                "end Paper\n"
+                "```"
+            )
+            # Forward proving stalls on both attempts
+            fwd_fail1 = "```lean\ntheorem two_n_add_one_lt_ten (n : Nat) : 2 * n + 1 < 10 := by\n  omega\n```"
+            fwd_fail2 = "```lean\ntheorem two_n_add_one_lt_ten (n : Nat) : 2 * n + 1 < 10 := by\n  omega\n```"
+            # Trigger 2 exploration discovers counterexample n = 5!
+            stall_exp = (
+                "```python\n"
+                "n = 5\n"
+                "assert not (2 * n + 1 < 10)\n"
+                "print('Counterexample: n=5 gives 2*5+1=11 >= 10')\n"
+                "print('STATUS: COUNTEREXAMPLE_FOUND')\n"
+                "```"
+            )
+            stall_triage = json.dumps(
+                {
+                    "target_id": "stalled_thm_1",
+                    "verdict": "Disproved",
+                    "confidence": "high",
+                    "witness_verified_in_output": True,
+                    "downstream_refuted": False,
+                    "short_title": "Refutation of Flawed Linear Bound",
+                    "triage_rationale": "n = 5 gives 2*5 + 1 = 11 >= 10, refuting Theorem 1.",
+                    "witness_summary": "n = 5 violates 2 * n + 1 < 10.",
+                    "refutation_target_statement": "¬ (∀ n : Nat, 2 * n + 1 < 10)",
+                    "formalization_strategy": "Specialize to n = 5 and close by omega.",
+                    "mathlib_queries": [],
+                    "items": [
+                        {
+                            "id": "refute_thm_1",
+                            "kind": "theorem",
+                            "lean_name": "not_two_n_add_one_lt_ten",
+                            "informal_statement": "¬ (∀ n : Nat, 2 * n + 1 < 10).",
+                            "depends_on": [],
+                        }
+                    ],
+                }
+            )
+            ref_skeleton = (
+                "```lean\n"
+                "module\n\n"
+                "@[expose] public section\n\n"
+                "namespace Paper\n\n"
+                "-- <<ITEM:refute_thm_1>>\n"
+                "/-- Refutation of Theorem 1 via counterexample `n = 5`. -/\n"
+                "theorem not_two_n_add_one_lt_ten : ¬ (∀ n : Nat, 2 * n + 1 < 10) := by\n"
+                "  sorry\n"
+                "-- <</ITEM:refute_thm_1>>\n\n"
+                "end Paper\n"
+                "```"
+            )
+            ref_proof = (
+                "```lean\n"
+                "/-- Refutation of Theorem 1 via counterexample `n = 5`. -/\n"
+                "theorem not_two_n_add_one_lt_ten : ¬ (∀ n : Nat, 2 * n + 1 < 10) := by\n"
+                "  intro h\n"
+                "  have h5 := h 5\n"
+                "  omega\n"
+                "```"
+            )
+            align_json = json.dumps(
+                {
+                    "overall_verdict": "aligned",
+                    "summary": "Refutation faithfully disproves Theorem 1 via n = 5.",
+                    "entries": [
+                        {
+                            "paper_item": "Theorem 1 (negated)",
+                            "lean_declaration": "Paper.not_two_n_add_one_lt_ten",
+                            "hypotheses_match": "exact",
+                            "conclusion_match": "exact",
+                            "status": "aligned",
+                            "notes": "Exact negation proved.",
+                        }
+                    ],
+                    "formalization_notes": [],
+                }
+            )
+
+            client = _ScriptedMockClient(
+                [
+                    scan_none,
+                    fwd_plan,
+                    fwd_skeleton,
+                    fwd_fail1,
+                    fwd_fail2,
+                    stall_exp,
+                    stall_triage,
+                    ref_skeleton,
+                    ref_proof,
+                    align_json,
+                ]
+            )
+            report = verify_paper(
+                paper_id="test_stall_refute",
+                input_path=paper_md,
+                out_root=root / "papers",
+                mode="staged",
+                max_skeleton_iters=2,
+                max_item_iters=2,
+                reset_after=0,
+                decompose_after=0,
+                max_explore_rounds=2,
+                explore_timeout=15,
+                skip_skeleton_audit=True,
+                blind_audit=False,
+                dual_track=True,
+                client_override=client,
+            )
+            self.assertTrue(report["passed"], f"Fallback refutation audit failed: {report['audit']}")
+            self.assertEqual(report["mode"], "staged_refutation")
+            self.assertTrue(report["dual_track"]["flipped_to_refutation"])
+            self.assertEqual(report["dual_track"]["trigger"], "forward_stall")
+            self.assertTrue(report["audit"]["linter_audit"]["ok"])
+            self.assertEqual(len(report["audit"]["linter_audit"]["issues"]), 0)
+
+
+if __name__ == "__main__":
+    unittest.main()

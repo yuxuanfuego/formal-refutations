@@ -1,0 +1,1328 @@
+{
+  "paper": {
+    "paper_id": "arxiv_2606_10331",
+    "title": "Prime Quadruplets and Jump Conditions on Arithmetic Functions",
+    "authors": [
+      "Himaghna Roy Choudhury",
+      "Shicheng Wei"
+    ],
+    "source_type": "arxiv",
+    "source_ref": "https://arxiv.org/abs/2606.10331v4",
+    "arxiv_id": "2606.10331",
+    "arxiv_version": "v4",
+    "source_files": [
+      "main.tex"
+    ],
+    "char_count": 30216,
+    "outline_count": 11
+  },
+  "mode": "staged",
+  "model": "MiniMax-M4",
+  "passed": true,
+  "converged_iteration": 36,
+  "items": [
+    {
+      "id": "lem_1",
+      "decl_name": "arith_mul_distinct_primes",
+      "signature_norm": "theorem arith_mul_distinct_primes {r s : ℕ} (hr : Nat.Prime r) (hs : Nat.Prime s) (hrs : r ≠ s) : Nat.totient (r * s) = (r - 1) * (s - 1) ∧ ArithmeticFunction.sigma 1 (r * s) = (r + 1) * (s + 1)",
+      "status": "failed",
+      "attempts": 6,
+      "duration_sec": 505.68,
+      "tokens": 70462,
+      "last_error": "type class instance expected\n  (ArithmeticFunction.sigma 1).IsMultiplicative"
+    },
+    {
+      "id": "thm_1",
+      "decl_name": "quadruplet_jump_conditions",
+      "signature_norm": "theorem quadruplet_jump_conditions {p : ℕ} (hp : 5 ≤ p) (hquad : PrimeQuadruplet p) : JumpConditions (p * (p + 8))",
+      "status": "proved",
+      "attempts": 1,
+      "duration_sec": 68.6,
+      "tokens": 15616,
+      "last_error": null
+    },
+    {
+      "id": "lem_2",
+      "decl_name": "shifted_semiprime_jumps_iff_sum_eq",
+      "signature_norm": "theorem shifted_semiprime_jumps_iff_sum_eq {p q p' q' : ℕ} (hp : Nat.Prime p) (hq : Nat.Prime q) (hpq : p ≠ q) (hp' : Nat.Prime p') (hq' : Nat.Prime q') (hpq' : p' ≠ q') (hshift : p * q + 12 = p' * q') : JumpConditions (p * q) ↔ p + q = p' + q'",
+      "status": "proved",
+      "attempts": 2,
+      "duration_sec": 113.36,
+      "tokens": 23540,
+      "last_error": null
+    },
+    {
+      "id": "lem_3",
+      "decl_name": "prime_factor_shift_classification",
+      "signature_norm": "theorem prime_factor_shift_classification {p q p' q' : ℕ} (hp : Nat.Prime p) (hq : Nat.Prime q) (hpq : p < q) (hp' : Nat.Prime p') (hq' : Nat.Prime q') (hpq' : p' < q') (hshift : p * q + 12 = p' * q') (hsum : p + q = p' + q') : 5 ≤ p ∧ q = p + 8 ∧ p' = p + 2 ∧ q' = p + 6",
+      "status": "proved",
+      "attempts": 2,
+      "duration_sec": 282.68,
+      "tokens": 44291,
+      "last_error": null
+    },
+    {
+      "id": "thm_2",
+      "decl_name": "semiprime_jump_characterization",
+      "signature_norm": "theorem semiprime_jump_characterization {p q p' q' : ℕ} (hp : Nat.Prime p) (hq : Nat.Prime q) (hpq : p < q) (hp' : Nat.Prime p') (hq' : Nat.Prime q') (hpq' : p' < q') (hshift : p * q + 12 = p' * q') : JumpConditions (p * q) ↔ 5 ≤ p ∧ q = p + 8 ∧ p' = p + 2 ∧ q' = p + 6",
+      "status": "proved",
+      "attempts": 1,
+      "duration_sec": 15.73,
+      "tokens": 13838,
+      "last_error": null
+    },
+    {
+      "id": "cor_1",
+      "decl_name": "quadruplet_product_residue",
+      "signature_norm": "theorem quadruplet_product_residue {p : ℕ} (hp : 5 ≤ p) (hquad : PrimeQuadruplet p) : Nat.ModEq 72 (p * (p + 8)) 65",
+      "status": "proved",
+      "attempts": 4,
+      "duration_sec": 252.92,
+      "tokens": 55675,
+      "last_error": null
+    },
+    {
+      "id": "lem_4",
+      "decl_name": "prime_power_jump_identities",
+      "signature_norm": "theorem prime_power_jump_identities {p k m : ℕ} (hp : Nat.Prime p) (hk : 2 ≤ k) (hm : m = p ^ k + 12) (hjump : JumpConditions (p ^ k)) : Nat.totient m + p ^ (k - 1) = m ∧ ArithmeticFunction.sigma 1 m = m + ∑ i ∈ Finset.range k, p ^ i",
+      "status": "proved",
+      "attempts": 4,
+      "duration_sec": 233.7,
+      "tokens": 59841,
+      "last_error": null
+    },
+    {
+      "id": "lem_5",
+      "decl_name": "no_power_of_two_jump_solution",
+      "signature_norm": "theorem no_power_of_two_jump_solution {k : ℕ} (hk : 2 ≤ k) : ¬ JumpConditions (2 ^ k)",
+      "status": "proved",
+      "attempts": 4,
+      "duration_sec": 530.28,
+      "tokens": 91357,
+      "last_error": null
+    },
+    {
+      "id": "lem_6",
+      "decl_name": "no_odd_prime_even_exponent_jump_solution",
+      "signature_norm": "theorem no_odd_prime_even_exponent_jump_solution {p k : ℕ} (hp : Nat.Prime p) (hpodd : Odd p) (hk : 2 ≤ k) (hkeven : Even k) : ¬ JumpConditions (p ^ k)",
+      "status": "proved",
+      "attempts": 3,
+      "duration_sec": 468.61,
+      "tokens": 91104,
+      "last_error": null
+    },
+    {
+      "id": "lem_7",
+      "decl_name": "no_odd_prime_odd_exponent_jump_solution",
+      "signature_norm": "theorem no_odd_prime_odd_exponent_jump_solution {p k : ℕ} (hp : Nat.Prime p) (hpodd : Odd p) (hk : 3 ≤ k) (hkodd : Odd k) : ¬ JumpConditions (p ^ k)",
+      "status": "failed",
+      "attempts": 6,
+      "duration_sec": 7257.23,
+      "tokens": 408875,
+      "last_error": "unexpected token '`'; expected command"
+    },
+    {
+      "id": "thm_3",
+      "decl_name": "no_prime_power_jump_solution",
+      "signature_norm": "theorem no_prime_power_jump_solution {p k : ℕ} (hp : Nat.Prime p) (hk : 2 ≤ k) : ¬ JumpConditions (p ^ k)",
+      "status": "proved",
+      "attempts": 2,
+      "duration_sec": 25.49,
+      "tokens": 32013,
+      "last_error": null
+    },
+    {
+      "id": "cor_2",
+      "decl_name": "mccranie_implies_residue",
+      "signature_norm": "theorem mccranie_implies_residue (hconj : McCranieConjecture) {n : ℕ} (hn : Nat.Composite n) (hjump : JumpConditions n) : Nat.ModEq 72 n 65",
+      "status": "proved",
+      "attempts": 1,
+      "duration_sec": 6.07,
+      "tokens": 18625,
+      "last_error": null
+    }
+  ],
+  "iterations": [],
+  "usage": {
+    "calls": 2,
+    "prompt_tokens": 24926,
+    "completion_tokens": 24289,
+    "reasoning_tokens": 11426,
+    "total_tokens": 49215
+  },
+  "plan": {
+    "paper_title": "Prime Quadruplets and Jump Conditions on Arithmetic Functions",
+    "paper_summary": "The paper proves that simultaneous shifts by 12 in Euler's totient and the sum-of-divisors function characterize prime quadruplets whenever n and n+12 are squarefree semiprimes. It also proves that prime-quadruplet solutions satisfy n ≡ 65 mod 72 and that no prime power can satisfy both jump conditions; a computational search up to 10^12 found no counterexample to the broader conjecture.",
+    "mathlib_queries": [
+      "Nat.Prime",
+      "Nat.Composite",
+      "Nat.totient",
+      "Nat.totient_prime_pow",
+      "ArithmeticFunction.sigma",
+      "ArithmeticFunction.sigma_prime_pow",
+      "Nat.Coprime",
+      "Nat.ModEq",
+      "Nat.divisors",
+      "Finset.sum",
+      "Finset.range",
+      "Nat.pow"
+    ],
+    "items": [
+      {
+        "id": "def_1",
+        "kind": "definition",
+        "source_ref": "Introduction, simultaneous jump conditions",
+        "lean_name": "PrimeQuadruplets.JumpConditions",
+        "informal_statement": "For n : Nat, JumpConditions n means Nat.totient (n + 12) = Nat.totient n + 12 and ArithmeticFunction.sigma 1 (n + 12) = ArithmeticFunction.sigma 1 n + 12.",
+        "depends_on": []
+      },
+      {
+        "id": "def_2",
+        "kind": "definition",
+        "source_ref": "Section 2, Definition of a prime quadruplet",
+        "lean_name": "PrimeQuadruplets.PrimeQuadruplet",
+        "informal_statement": "PrimeQuadruplet p means that p, p+2, p+6, and p+8 are all prime natural numbers.",
+        "depends_on": []
+      },
+      {
+        "id": "def_3",
+        "kind": "definition",
+        "source_ref": "Introduction, Conjecture McCranie",
+        "lean_name": "PrimeQuadruplets.McCranieConjecture",
+        "informal_statement": "Every composite n satisfying JumpConditions n has the form n = p(p+8), where p ≥ 5 and PrimeQuadruplet p holds.",
+        "depends_on": [
+          "def_1",
+          "def_2"
+        ]
+      },
+      {
+        "id": "lem_1",
+        "kind": "lemma",
+        "source_ref": "Introduction, recalled formulas for distinct prime factors",
+        "lean_name": "PrimeQuadruplets.arith_mul_distinct_primes",
+        "informal_statement": "If r and s are distinct primes, then φ(rs) = (r-1)(s-1) and σ₁(rs) = (r+1)(s+1).",
+        "depends_on": []
+      },
+      {
+        "id": "thm_1",
+        "kind": "theorem",
+        "source_ref": "Introduction and Section 2, prime-quadruplet construction",
+        "lean_name": "PrimeQuadruplets.quadruplet_jump_conditions",
+        "informal_statement": "If p ≥ 5 and p, p+2, p+6, p+8 are prime, then n = p(p+8) satisfies both φ(n+12) = φ(n)+12 and σ₁(n+12) = σ₁(n)+12.",
+        "depends_on": [
+          "def_1",
+          "def_2",
+          "lem_1"
+        ]
+      },
+      {
+        "id": "lem_2",
+        "kind": "lemma",
+        "source_ref": "Theorem thm:semiprime-char, reduction of the two jump equations",
+        "lean_name": "PrimeQuadruplets.shifted_semiprime_jumps_iff_sum_eq",
+        "informal_statement": "Let p, q, p', q' be distinct-prime factor pairs with p*q+12 = p'*q'. Then JumpConditions (p*q) holds if and only if p+q = p'+q'.",
+        "depends_on": [
+          "def_1",
+          "lem_1"
+        ]
+      },
+      {
+        "id": "lem_3",
+        "kind": "lemma",
+        "source_ref": "Theorem thm:semiprime-char, converse factorization argument",
+        "lean_name": "PrimeQuadruplets.prime_factor_shift_classification",
+        "informal_statement": "If p<q and p'<q' are prime pairs, p*q+12 = p'*q', and p+q = p'+q', then p ≥ 5, q = p+8, p' = p+2, and q' = p+6.",
+        "depends_on": []
+      },
+      {
+        "id": "thm_2",
+        "kind": "theorem",
+        "source_ref": "Section 2, Theorem thm:semiprime-char",
+        "lean_name": "PrimeQuadruplets.semiprime_jump_characterization",
+        "informal_statement": "Suppose p<q and p'<q' are pairs of primes and p*q+12 = p'*q'. Then JumpConditions (p*q) holds if and only if p ≥ 5, q = p+8, p' = p+2, and q' = p+6; equivalently, the four ordered factors form the prime quadruplet (p,p+2,p+6,p+8).",
+        "depends_on": [
+          "def_1",
+          "def_2",
+          "thm_1",
+          "lem_2",
+          "lem_3"
+        ]
+      },
+      {
+        "id": "cor_1",
+        "kind": "corollary",
+        "source_ref": "Section 2, Corollary cor:residue",
+        "lean_name": "PrimeQuadruplets.quadruplet_product_residue",
+        "informal_statement": "If p ≥ 5 and PrimeQuadruplet p holds, then p(p+8) ≡ 65 modulo 72.",
+        "depends_on": [
+          "def_2"
+        ]
+      },
+      {
+        "id": "lem_4",
+        "kind": "lemma",
+        "source_ref": "Theorem primepower, initial transformation of the jump equations",
+        "lean_name": "PrimeQuadruplets.prime_power_jump_identities",
+        "informal_statement": "If p is prime, k ≥ 2, m = p^k+12, and JumpConditions (p^k) holds, then φ(m)+p^(k-1) = m and σ₁(m) = m + Σ_{i<k} p^i.",
+        "depends_on": [
+          "def_1"
+        ]
+      },
+      {
+        "id": "lem_5",
+        "kind": "lemma",
+        "source_ref": "Theorem primepower, case p = 2",
+        "lean_name": "PrimeQuadruplets.no_power_of_two_jump_solution",
+        "informal_statement": "For every k ≥ 2, the number 2^k does not satisfy JumpConditions.",
+        "depends_on": [
+          "def_1",
+          "lem_4"
+        ]
+      },
+      {
+        "id": "lem_6",
+        "kind": "lemma",
+        "source_ref": "Theorem primepower, odd-prime and even-exponent case",
+        "lean_name": "PrimeQuadruplets.no_odd_prime_even_exponent_jump_solution",
+        "informal_statement": "If p is an odd prime and k ≥ 2 is even, then p^k does not satisfy JumpConditions.",
+        "depends_on": [
+          "def_1",
+          "lem_4"
+        ]
+      },
+      {
+        "id": "lem_7",
+        "kind": "lemma",
+        "source_ref": "Theorem primepower, odd-prime and odd-exponent case",
+        "lean_name": "PrimeQuadruplets.no_odd_prime_odd_exponent_jump_solution",
+        "informal_statement": "If p is an odd prime and k ≥ 3 is odd, then p^k does not satisfy JumpConditions.",
+        "depends_on": [
+          "def_1",
+          "lem_4"
+        ]
+      },
+      {
+        "id": "thm_3",
+        "kind": "theorem",
+        "source_ref": "Section 2, Theorem primepower",
+        "lean_name": "PrimeQuadruplets.no_prime_power_jump_solution",
+        "informal_statement": "There are no prime p and integer k ≥ 2 such that p^k satisfies both jump conditions.",
+        "depends_on": [
+          "lem_5",
+          "lem_6",
+          "lem_7"
+        ]
+      },
+      {
+        "id": "cor_2",
+        "kind": "corollary",
+        "source_ref": "Introduction, consequence of Conjecture McCranie and Corollary cor:residue",
+        "lean_name": "PrimeQuadruplets.mccranie_implies_residue",
+        "informal_statement": "Assuming McCranieConjecture, every composite n satisfying JumpConditions n satisfies n ≡ 65 modulo 72.",
+        "depends_on": [
+          "def_1",
+          "def_3",
+          "cor_1"
+        ]
+      }
+    ],
+    "formalization_strategy": "Work entirely over Nat, using ArithmeticFunction.sigma 1 for σ. Prove the distinct-prime formulas from multiplicativity and coprimality. For the semiprime theorem, the product shift makes each jump equation reduce to p+q=p'+q'; from equal sums and a product increase of 12, derive p'>p, set a=p'-p=q-q', and obtain a(q-p-a)=12. Enumerate the positive divisors of 12 and eliminate all cases except a=2 by primality and parity, yielding q=p+8, p'=p+2, q'=p+6. The forward construction is discharged by polynomial identities. For the residue, show p≡2 mod 3 from primality of the quadruplet, hence p(p+8)≡2 mod 9, while oddness gives p(p+8)≡1 mod 8; combine these with modular arithmetic or CRT. For prime powers, first derive the totient and proper-divisor identities, then isolate the p=2, odd-prime/even-exponent, and odd-prime/odd-exponent cases. Use the parity criterion for σ, difference-of-squares arithmetic, smallest-prime-divisor bounds from m-φ(m)=p^(k-1), and the paper's factorization/inequality argument for the final odd-exponent case. The computational table, OEIS data, Hardy–Littlewood conjecture, and unproved McCranie conjecture are not asserted as theorems; the latter is represented only as a proposition and used conditionally."
+  },
+  "audit": {
+    "project_dir": "papers/arxiv_2606_10331",
+    "config": {
+      "ok": true,
+      "config_file": "lakefile.toml",
+      "toolchain": "leanprover/lean4:v4.36.0",
+      "errors": []
+    },
+    "static_scan": {
+      "ok": true,
+      "violations": []
+    },
+    "lake_build": {
+      "ok": true,
+      "skipped": true
+    },
+    "axiom_audit": {
+      "ok": true,
+      "checked_count": 63,
+      "disallowed": {},
+      "results": {
+        "Paper.BridgeCheck.google_stephanResidueConjecture_of_mcCranieConjecture": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "Paper.BridgeCheck.google_empirical_and_appendixA_bridge": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "Paper.BridgeCheck.bridge_quadruplet_forward_iff": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "Paper.BridgeCheck.bridge_semiprime_ordered_iff": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "Paper.BridgeCheck.def_mcCranieConjecture_iff": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "Paper.BridgeCheck.google_mul_add_eight_modEq_65_of_isPrimeQuadruplet": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "Paper.BridgeCheck.def_jumpConditions_iff": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "Paper.BridgeCheck.def_compositeJumpSolution_iff": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "Paper.BridgeCheck.google_primeQuadrupletsInfinite_of_mcCranieConjecture": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "Paper.BridgeCheck.google_satisfiesJumpConditions_of_isSemiprime_squarefree_iff": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "Paper.BridgeCheck.google_not_isPrimePow_of_isCompositeJumpSolution": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "Paper.BridgeCheck.def_primeQuadrupletsInfinite_iff": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "Paper.BridgeCheck.google_isCompositeJumpSolution_mul_add_eight_of_isPrimeQuadruplet": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "Paper.BridgeCheck.bridge_no_prime_power_iff": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "Paper.BridgeCheck.def_primeQuadruplet_iff": [
+          "propext"
+        ],
+        "Paper.BridgeCheck.google_infinite_isCompositeJumpSolution_of_primeQuadrupletsInfinite": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "Paper.BridgeCheck.def_isComposite_iff": [
+          "propext"
+        ],
+        "Paper.BridgeCheck.bridge_mccranie_infinitude_iff": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "Paper.BridgeCheck.bridge_quadruplet_residue_iff": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "Paper.BridgeCheck.bridge_mccranie_implies_stephan_iff": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "Paper.not_primeQuadruplet_7": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "Paper.forall_mem_appendixASolutions_exists_quadruplet": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "Paper.appendixASolutions_lt_ten_pow_twelve": [
+          "propext",
+          "Quot.sound"
+        ],
+        "Paper.appendixASolutions_length": [
+          "propext"
+        ],
+        "Paper.primeQuadruplet_5": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "Paper.jumpConditions_of_prime_add_twelve": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "Paper.smallest_composite_jump_solution_65": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "Paper.not_primeQuadruplet_3": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "Paper.forall_mem_a007530Prefix_primeQuadruplet": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "Paper.forall_mem_appendixASeeds_primeQuadruplet": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "Paper.composite_jump_solution_65": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "Paper.nonredundancy_prime_five": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "Paper.primeQuadruplet_composite_mul": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "Paper.forall_mem_appendixASolutions_isSemiprime_squarefree": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "Paper.nonredundancy_composite_four": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "Paper.appendixASolutions_pairwise_lt": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "Paper.appendixASolutions_eq_map": [
+          "propext"
+        ],
+        "Paper.sieve_primality_criterion": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "Paper.primeQuadruplet_isSemiprime_squarefree": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "Paper.forall_mem_appendixASolutions_composite_jump": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "Paper.primeQuadruplet_five_or_mod_thirty": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "Paper.nonredundancy_totient_only_45": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "Paper.zero_totient_eq_sub_one_not_prime": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "Paper.primeQuadruplet_11": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "Paper.primeQuadruplet_five_le": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "Paper.a007530Prefix_complete": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "Paper.forall_mem_appendixASolutions_modEq_65": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "Paper.no_composite_jump_solution_lt_65": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "Paper.nonvacuity_witness": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "Paper.mccranie_implies_residue": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "Paper.not_stephan_printed_64_mod_72": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "Paper.infinitely_many_quadruplets_of_mccranie": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "Paper.shifted_semiprime_jumps_iff_sum_eq": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "Paper.semiprime_jump_characterization": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "Paper.prime_factor_shift_classification": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "Paper.no_prime_power_jump_solution": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "Paper.quadruplet_product_residue": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "Paper.prime_power_jump_identities": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "Paper.no_power_of_two_jump_solution": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "Paper.arith_mul_distinct_primes": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "Paper.quadruplet_jump_conditions": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "Paper.no_odd_prime_even_exponent_jump_solution": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "Paper.no_odd_prime_odd_exponent_jump_solution": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ]
+      },
+      "kernel_hygiene_ok": true,
+      "kernel_issues": [],
+      "disproof_junk_uses": [],
+      "nonvacuity_witnesses": [
+        "Paper.nonvacuity_witness"
+      ],
+      "note": null
+    },
+    "linter_audit": {
+      "ok": true,
+      "skipped": false,
+      "checked_decls": 286,
+      "linters_run": 15,
+      "issues": []
+    },
+    "submission": null,
+    "passed": true
+  },
+  "alignment": {
+    "overall_verdict": "misaligned",
+    "misformalization_detected": true,
+    "nonvacuity_checked": "verified",
+    "junk_value_risk": "none",
+    "summary": "The central definitions and proved structural results—McCranie's conjecture, the squarefree-semiprime characterization, the prime-power exclusion, the forward construction, the residue implication, and the infinitude implication—are substantially faithful. The major gap is computational: the Lean development certifies the 166 listed solutions and their prime-quadruplet origins, but does not prove that they exhaust all solutions up to the paper's bound, so it does not formalize the claimed complete search or absence of counterexamples. One prime-power auxiliary theorem also has an antecedent rendered globally impossible by the final prime-power theorem, although this appears to be a proof-facing lemma rather than a replacement for the main result.",
+    "discrepancies": [
+      {
+        "paper_item": "Abstract computational claim and Appendix A",
+        "lean_declaration": "Paper.BridgeCheck.google_empirical_and_appendixA_bridge",
+        "severity": "major_misformalization",
+        "paper_claim": "A complete search up to 10^12 found all composite simultaneous-jump solutions and no counterexample to the prime-quadruplet conjecture.",
+        "blind_lean_meaning": "The fixed list appendixASolutions has length 166, is increasing, lies below 10^12, and every listed entry is a composite jump solution with residue 65 and squarefree-semiprime structure; related declarations also show that each listed entry is p(p+8) for a prime quadruplet.",
+        "explanation": "These are soundness and provenance certificates for a fixed list, not an exhaustive-search theorem. There is no declaration proving that every composite jump solution n below or at 10^12 belongs to appendixASolutions, nor that every such solution has a prime-quadruplet representation. Moreover, the available list-bound theorem uses n < 10^12 rather than explicitly covering the inclusive phrase 'up to 10^12'. Thus the paper's central empirical completeness claim is missing."
+      },
+      {
+        "paper_item": "Prime-power proof machinery",
+        "lean_declaration": "Paper.prime_power_jump_identities",
+        "severity": "minor",
+        "paper_claim": "The paper proves that no composite prime power satisfies both jump conditions, with the proof deriving arithmetic identities under a hypothetical prime-power solution.",
+        "blind_lean_meaning": "Assuming p is prime, k ≥ 2, m = p^k + 12, and JumpConditions (p^k), the theorem derives two totient and divisor-sum identities.",
+        "explanation": "The antecedent JumpConditions (p^k) is unsatisfiable by Paper.no_prime_power_jump_solution, so this declaration is vacuous in the completed theory. It may faithfully represent an intermediate contradiction argument and does not replace the main theorem, but it should not be counted as an independent substantive result."
+      }
+    ],
+    "entries": [
+      {
+        "paper_item": "Conjecture McCranie",
+        "paper_quote": "Every composite integer n satisfying both ... is of the form n=p(p+8), where (p,p+2,p+6,p+8) is a prime quadruplet with p≥5.",
+        "lean_declaration": "Paper.McCranieConjecture",
+        "hypotheses_match": "exact",
+        "conclusion_match": "exact",
+        "status": "aligned",
+        "notes": "The Lean statement quantifies over natural composite n, bundles the two jump equations, and explicitly requires 5 ≤ p, primality of all four tuple entries, and n = p(p+8)."
+      },
+      {
+        "paper_item": "Squarefree-semiprime characterization",
+        "paper_quote": "We prove that the prime quadruplet construction gives every solution in the case where n and n+12 are both squarefree semiprimes.",
+        "lean_declaration": "Paper.BridgeCheck.google_satisfiesJumpConditions_of_isSemiprime_squarefree_iff",
+        "hypotheses_match": "exact",
+        "conclusion_match": "exact",
+        "status": "aligned",
+        "notes": "Both n and n+12 are required to be semiprime and squarefree. The iff conclusion gives exactly the existence of p ≥ 5 forming a prime quadruplet with n = p(p+8). The ordered-factor theorem Paper.semiprime_jump_characterization is an equivalent factorization-level formulation."
+      },
+      {
+        "paper_item": "No prime-power solution",
+        "paper_quote": "no solution n can be a prime power",
+        "lean_declaration": "Paper.no_prime_power_jump_solution",
+        "hypotheses_match": "exact",
+        "conclusion_match": "exact",
+        "status": "aligned",
+        "notes": "For prime p and exponent k ≥ 2, p^k is automatically composite, so excluding JumpConditions (p^k) is the relevant claim. Exponent 1 is correctly not included: Paper.nonredundancy_prime_five shows that 5 itself satisfies the jump equations but is not composite. The bridge to Mathlib's IsPrimePow is justified because a composite IsPrimePow has a prime-base exponent at least 2."
+      },
+      {
+        "paper_item": "Prime-quadruplet forward construction",
+        "paper_quote": "prime quadruplets (p,p+2,p+6,p+8) generate solutions n=p(p+8)",
+        "lean_declaration": "Paper.quadruplet_jump_conditions",
+        "hypotheses_match": "exact",
+        "conclusion_match": "exact",
+        "status": "aligned",
+        "notes": "The theorem assumes 5 ≤ p and the four primality conditions and concludes both jump equations for p(p+8). The GoogleSpec version omits 5 ≤ p, but this is harmless because Paper.primeQuadruplet_five_le proves that every prime quadruplet base is at least 5."
+      },
+      {
+        "paper_item": "McCranie-to-Stephan residue implication",
+        "paper_quote": "if Conjecture McCranie holds, then Stephan's corrected residue claim follows as a corollary",
+        "lean_declaration": "Paper.mccranie_implies_residue",
+        "hypotheses_match": "exact",
+        "conclusion_match": "exact",
+        "status": "aligned",
+        "notes": "The theorem derives n ≡ 65 mod 72 from McCranie's conjecture and the composite jump hypotheses. It uses the corrected residue 65, while Paper.not_stephan_printed_64_mod_72 separately refutes the printed residue 64 using n = 65."
+      },
+      {
+        "paper_item": "Infinitude implication",
+        "paper_quote": "If Conjecture McCranie is true and it can be shown that there are infinitely many solutions to these jump conditions, then it would imply infinitely many prime quadruplets.",
+        "lean_declaration": "Paper.infinitely_many_quadruplets_of_mccranie",
+        "hypotheses_match": "exact",
+        "conclusion_match": "exact",
+        "status": "aligned",
+        "notes": "The Lean statement uses unboundedness of composite jump solutions, which is equivalent to infinitude for subsets of the naturals, and concludes unboundedness of prime-quadruplet bases. The absence of an explicit p ≥ 5 in the conclusion is harmless because every prime-quadruplet base is proved to satisfy that bound."
+      },
+      {
+        "paper_item": "Computational search through 10^12",
+        "paper_quote": "a complete search up to 10^12 resulted in no counterexamples to the conjecture",
+        "lean_declaration": "Paper.BridgeCheck.google_empirical_and_appendixA_bridge",
+        "hypotheses_match": "stronger",
+        "conclusion_match": "weaker",
+        "status": "gap",
+        "notes": "The formalization restricts attention to membership in a fixed 166-element list and proves properties of those entries. It does not prove exhaustion of all composite jump solutions in the searched range, so it cannot establish the paper's no-counterexample search claim."
+      },
+      {
+        "paper_item": "Prime-power contradiction identities",
+        "paper_quote": "no solution n can be a prime power",
+        "lean_declaration": "Paper.prime_power_jump_identities",
+        "hypotheses_match": "stronger",
+        "conclusion_match": "exact",
+        "status": "minor_note",
+        "notes": "This is a conditional intermediate identity theorem whose JumpConditions (p^k) hypothesis is ultimately impossible. It is not the formalization of the final prime-power result, which is separately and nonvacuously stated by Paper.no_prime_power_jump_solution."
+      }
+    ],
+    "formalization_notes": [
+      "The natural-number domain and composite predicate correctly exclude n = 0 and n = 1; the paper's global assumption that n is composite makes n ≥ 4 automatic.",
+      "The absence of p ≥ 5 from the bare PrimeQuadruplet predicate does not weaken the main statements because Paper.primeQuadruplet_five_le derives the lower bound.",
+      "The exponent-one edge case is handled correctly: 5 satisfies the jump conditions but is prime, while the prime-power theorem only treats exponents k ≥ 2.",
+      "The truncating-natural-subtraction issue at n = 0 is explicitly isolated by Paper.zero_totient_eq_sub_one_not_prime, and Paper.sieve_primality_criterion correctly guards its criterion with 2 ≤ n; no main result relies on a junk-value equality.",
+      "Nonvacuity is certified by the explicit witness n = 65, the prime quadruplet based at 5, and the factorization 65 + 12 = 7·11.",
+      "The principal missing result is an exhaustive theorem of the form: every composite jump solution n ≤ 10^12 belongs to appendixASolutions, and hence is generated by a prime quadruplet."
+    ],
+    "audit_method": "blind_backtranslation",
+    "blind_backtranslation": {
+      "definitions": [
+        {
+          "lean_name": "Paper.BridgeCheck.GoogleSpec.IsComposite",
+          "mathematical_meaning": "For a natural number m, IsComposite m means that 1 < m and m is not prime.",
+          "edge_cases_or_caveats": "The strict inequality excludes 0 and 1. This is a custom predicate, equivalent by a later theorem to Nat.Composite."
+        },
+        {
+          "lean_name": "Paper.BridgeCheck.GoogleSpec.SatisfiesJumpConditions",
+          "mathematical_meaning": "For a natural number n, SatisfiesJumpConditions n means both φ(n + 12) = φ(n) + 12 and σ₁(n + 12) = σ₁(n) + 12, where φ is Nat.totient and σ₁ is ArithmeticFunction.sigma 1.",
+          "edge_cases_or_caveats": "All arithmetic is in ℕ. The definition also applies at n = 0; there is no division or subtraction."
+        },
+        {
+          "lean_name": "Paper.BridgeCheck.GoogleSpec.IsCompositeJumpSolution",
+          "mathematical_meaning": "For a natural number n, IsCompositeJumpSolution n means that n is composite in the GoogleSpec sense and satisfies both jump conditions.",
+          "edge_cases_or_caveats": "The conjunction is right-associated only through the two named predicates; n = 0 and n = 1 fail the composite component."
+        },
+        {
+          "lean_name": "Paper.BridgeCheck.GoogleSpec.IsPrimeQuadruplet",
+          "mathematical_meaning": "For a natural number p, IsPrimeQuadruplet p means that p, p + 2, p + 6, and p + 8 are all prime.",
+          "edge_cases_or_caveats": "No lower bound is included in this definition. Natural-number primality excludes 0 and 1."
+        },
+        {
+          "lean_name": "Paper.BridgeCheck.GoogleSpec.McCranieConjecture",
+          "mathematical_meaning": "For every natural number n, if n is a GoogleSpec composite jump solution, then there exists a natural number p such that 5 ≤ p, p is a prime quadruplet, and n = p(p + 8).",
+          "edge_cases_or_caveats": "The composite and jump hypotheses are bundled into IsCompositeJumpSolution. The factor p(p + 8) is ordinary natural-number multiplication."
+        },
+        {
+          "lean_name": "Paper.BridgeCheck.GoogleSpec.StephanResidueConjecture",
+          "mathematical_meaning": "For every natural number n, if n is a GoogleSpec composite jump solution, then n is congruent to 65 modulo 72.",
+          "edge_cases_or_caveats": "The congruence is Nat.ModEq 72 n 65. No range restriction on n is present."
+        },
+        {
+          "lean_name": "Paper.BridgeCheck.GoogleSpec.PrimeQuadrupletsInfinite",
+          "mathematical_meaning": "The set {p : ℕ | IsPrimeQuadruplet p} is infinite.",
+          "edge_cases_or_caveats": "This is Set.Infinite, not an explicit unboundedness statement. No lower bound such as 5 ≤ p appears in the set."
+        },
+        {
+          "lean_name": "Nat.Composite",
+          "mathematical_meaning": "For a natural number n, Nat.Composite n means that 1 < n and n is not prime.",
+          "edge_cases_or_caveats": "The strict inequality excludes 0 and 1. This is a custom predicate in namespace Nat."
+        },
+        {
+          "lean_name": "Nat.instDecidableComposite",
+          "mathematical_meaning": "For every natural number n, the proposition Nat.Composite n has a computable Decidable instance obtained from decidability of 1 < n and ¬Nat.Prime n.",
+          "edge_cases_or_caveats": "This is a typeclass instance, not a mathematical assertion about which numbers are composite."
+        },
+        {
+          "lean_name": "Paper.JumpConditions",
+          "mathematical_meaning": "For a natural number n, JumpConditions n means φ(n + 12) = φ(n) + 12 and σ₁(n + 12) = σ₁(n) + 12.",
+          "edge_cases_or_caveats": "All arithmetic is in ℕ. The predicate is defined for every n, including 0."
+        },
+        {
+          "lean_name": "Paper.instDecidableJumpConditions",
+          "mathematical_meaning": "For every natural number n, Paper.JumpConditions n has a computable Decidable instance derived from the two displayed equalities.",
+          "edge_cases_or_caveats": "This is a typeclass instance rather than an additional mathematical hypothesis."
+        },
+        {
+          "lean_name": "Paper.PrimeQuadruplet",
+          "mathematical_meaning": "For a natural number p, PrimeQuadruplet p means that p, p + 2, p + 6, and p + 8 are all prime.",
+          "edge_cases_or_caveats": "No explicit lower bound is part of the definition."
+        },
+        {
+          "lean_name": "Paper.instDecidablePrimeQuadruplet",
+          "mathematical_meaning": "For every natural number p, Paper.PrimeQuadruplet p has a computable Decidable instance derived from the four primality propositions.",
+          "edge_cases_or_caveats": "This is a typeclass instance rather than an additional mathematical hypothesis."
+        },
+        {
+          "lean_name": "Paper.McCranieConjecture",
+          "mathematical_meaning": "For every natural number n, if Nat.Composite n and JumpConditions n, then there exists a natural number p such that 5 ≤ p, PrimeQuadruplet p, and n = p(p + 8).",
+          "edge_cases_or_caveats": "Here the composite and jump hypotheses are curried separately rather than bundled into one named predicate."
+        },
+        {
+          "lean_name": "Paper.a007530Prefix",
+          "mathematical_meaning": "The ordered list of natural numbers [5, 11, 101, 191, 821, 1481, 1871, 2081].",
+          "edge_cases_or_caveats": "List order and multiplicity are part of the definition."
+        },
+        {
+          "lean_name": "Paper.appendixASeedBlocks",
+          "mathematical_meaning": "The ordered list of eight ordered natural-number lists: [5, 11, 101, 191, 821, 1481, 1871, 2081, 3251, 3461, 5651, 9431, 13001, 15641, 15731, 16061, 18041, 18911, 19421, 21011, 22271]; [25301, 31721, 34841, 43781, 51341, 55331, 62981, 67211, 69491, 72221, 77261, 79691, 81041, 82721, 88811, 97841, 99131, 101111, 109841, 116531, 119291]; [122201, 135461, 144161, 157271, 165701, 166841, 171161, 187631, 194861, 195731, 201491, 201821, 217361, 225341, 240041, 243701, 247601, 247991, 257861, 260411, 266681]; [268811, 276041, 284741, 285281, 294311, 295871, 299471, 300491, 301991, 326141, 334421, 340931, 346391, 347981, 354251, 358901, 361211, 375251, 388691, 389561, 392261]; [394811, 397541, 397751, 402131, 402761, 412031, 419051, 420851, 427241, 442571, 444341, 452531, 463451, 465161, 467471, 470081, 477011, 490571, 495611, 500231, 510611]; [518801, 536441, 536771, 539501, 549161, 559211, 563411, 570041, 572651, 585911, 594821, 597671, 607301, 622241, 626621, 632081, 632321, 633461, 633791, 654161, 657491]; [661091, 663581, 664661, 666431, 680291, 681251, 691721, 705161, 715151, 734471, 736361, 739391, 768191, 773021, 795791, 803441, 814061, 822161, 823721, 829721]; [833711, 837071, 845981, 854921, 855731, 857951, 875261, 876011, 881471, 889871, 907391, 930071, 938051, 946661, 954971, 958541, 959471, 976301, 978071, 983441].",
+          "edge_cases_or_caveats": "The outer and inner list orders are significant."
+        },
+        {
+          "lean_name": "Paper.appendixASolutionBlocks",
+          "mathematical_meaning": "The ordered list of eight ordered natural-number lists: [65, 209, 11009, 38009, 680609, 2205209, 3515609, 4347209, 10595009, 12006209, 31979009, 89019209, 169130009, 244766009, 247590209, 258084209, 325622009, 357777209, 377330609, 441630209, 496175609]; [640343009, 1006475609, 1214174009, 1917126209, 2636309009, 3061962209, 3967110209, 4517856209, 4829555009, 5216450609, 5969880209, 6351293009, 6568292009, 6843425609, 7888104209, 9573644009, 9827748209, 10224243209, 12065924009, 13580406209, 14231297009]; [14934062009, 18350766209, 20783547209, 24735425609, 27458147009, 27837254009, 29297457209, 35206893209, 37972368209, 38312190209, 40600235009, 40733330609, 47247543209, 50780369009, 57621602009, 59392127009, 61308236009, 61501520009, 66494358209, 67815972209, 71120889209]; [72261504209, 76200842009, 81079715009, 81387531209, 86621319209, 87542015609, 89685275609, 90297245009, 91200980009, 106370561009, 111840080609, 116236674209, 119989496009, 121093560209, 125496605009, 128812799009, 130476276209, 140816315009, 151083803009, 151760889209, 153871830209]; [155878884209, 158042027009, 158209040009, 161712558209, 162219645209, 169772841209, 175607093009, 177118931009, 182538290009, 195872630609, 197442479009, 204787926209, 214790537009, 216378477209, 218532875609, 220979907209, 227543310209, 240663830609, 245634228209, 250235055209, 260727678209]; [269158628009, 287773238009, 288127400609, 291065645009, 301582197209, 312721416209, 317436462209, 324951302009, 327933749009, 343296387209, 353816780609, 357215405609, 368819363009, 387188840009, 392658890609, 399531447209, 399834905609, 401277906209, 401696102009, 427931847209, 432299675009]; [437046599009, 440345052209, 441779562209, 444135609209, 462801287009, 464108375009, 478483475609, 497257677209, 511446674009, 539453525609, 542233413209, 546704966009, 590123558009, 597567650609, 633289682009, 645523868009, 662701824209, 675955287209, 678522875609, 688443575609]; [695080701209, 700694555609, 715690620209, 730896755609, 732282390209, 736086782009, 766088820209, 767402280209, 776998175609, 791877515609, 823365686009, 865039505609, 879947183009, 896174622209, 911977250609, 918808517009, 920592275609, 953171453009, 956630705609, 967164068009].",
+          "edge_cases_or_caveats": "The outer and inner list orders are significant."
+        },
+        {
+          "lean_name": "Paper.appendixASeeds",
+          "mathematical_meaning": "The concatenation, in order, of all eight lists in appendixASeedBlocks.",
+          "edge_cases_or_caveats": "This is List.flatten, so block boundaries are removed while order and multiplicity are preserved."
+        },
+        {
+          "lean_name": "Paper.appendixASolutions",
+          "mathematical_meaning": "The concatenation, in order, of all eight lists in appendixASolutionBlocks.",
+          "edge_cases_or_caveats": "This is List.flatten, so block boundaries are removed while order and multiplicity are preserved."
+        }
+      ],
+      "theorems": [
+        {
+          "lean_name": "Paper.BridgeCheck.def_isComposite_iff",
+          "ambient_assumptions": "n is a natural number; no explicit typeclass assumptions.",
+          "hypotheses_plain": "None.",
+          "conclusion_plain": "Nat.Composite n if and only if GoogleSpec.IsComposite n.",
+          "suspicious_weakening_or_vacuity": "none"
+        },
+        {
+          "lean_name": "Paper.BridgeCheck.def_jumpConditions_iff",
+          "ambient_assumptions": "n is a natural number; no explicit typeclass assumptions.",
+          "hypotheses_plain": "None.",
+          "conclusion_plain": "Paper.JumpConditions n if and only if GoogleSpec.SatisfiesJumpConditions n.",
+          "suspicious_weakening_or_vacuity": "none"
+        },
+        {
+          "lean_name": "Paper.BridgeCheck.def_compositeJumpSolution_iff",
+          "ambient_assumptions": "n is a natural number; no explicit typeclass assumptions.",
+          "hypotheses_plain": "None.",
+          "conclusion_plain": "Nat.Composite n and Paper.JumpConditions n if and only if GoogleSpec.IsCompositeJumpSolution n.",
+          "suspicious_weakening_or_vacuity": "none"
+        },
+        {
+          "lean_name": "Paper.BridgeCheck.def_primeQuadruplet_iff",
+          "ambient_assumptions": "p is a natural number; no explicit typeclass assumptions.",
+          "hypotheses_plain": "None.",
+          "conclusion_plain": "Paper.PrimeQuadruplet p if and only if GoogleSpec.IsPrimeQuadruplet p.",
+          "suspicious_weakening_or_vacuity": "none"
+        },
+        {
+          "lean_name": "Paper.BridgeCheck.def_mcCranieConjecture_iff",
+          "ambient_assumptions": "No variables or explicit typeclass assumptions.",
+          "hypotheses_plain": "None.",
+          "conclusion_plain": "Paper.McCranieConjecture if and only if GoogleSpec.McCranieConjecture.",
+          "suspicious_weakening_or_vacuity": "none"
+        },
+        {
+          "lean_name": "Paper.BridgeCheck.def_primeQuadrupletsInfinite_iff",
+          "ambient_assumptions": "M and p are natural numbers in the left-hand statement; no explicit typeclass assumptions.",
+          "hypotheses_plain": "None.",
+          "conclusion_plain": "The statement that for every natural M there is a natural p with M ≤ p and Paper.PrimeQuadruplet p is equivalent to GoogleSpec.PrimeQuadrupletsInfinite, namely Set.Infinite {p : ℕ | GoogleSpec.IsPrimeQuadruplet p}.",
+          "suspicious_weakening_or_vacuity": "The unboundedness formulation does not explicitly require 5 ≤ p."
+        },
+        {
+          "lean_name": "Paper.BridgeCheck.bridge_quadruplet_forward_iff",
+          "ambient_assumptions": "p is a natural number; no explicit typeclass assumptions.",
+          "hypotheses_plain": "None beyond the universally quantified p.",
+          "conclusion_plain": "The statement that every natural p with 5 ≤ p and Paper.PrimeQuadruplet p satisfies Paper.JumpConditions (p(p + 8)) is equivalent to the statement that every natural p satisfying GoogleSpec.IsPrimeQuadruplet p yields GoogleSpec.IsCompositeJumpSolution (p(p + 8)).",
+          "suspicious_weakening_or_vacuity": "The left side has the explicit hypothesis 5 ≤ p, while the right side does not; the right side also includes compositeness, whereas the left conclusion only states the jump conditions."
+        },
+        {
+          "lean_name": "Paper.BridgeCheck.google_isCompositeJumpSolution_mul_add_eight_of_isPrimeQuadruplet",
+          "ambient_assumptions": "p is a natural number; no explicit typeclass assumptions.",
+          "hypotheses_plain": "GoogleSpec.IsPrimeQuadruplet p.",
+          "conclusion_plain": "GoogleSpec.IsCompositeJumpSolution (p(p + 8)).",
+          "suspicious_weakening_or_vacuity": "There is no explicit 5 ≤ p hypothesis; the theorem asserts that the quadruplet predicate alone suffices."
+        },
+        {
+          "lean_name": "Paper.BridgeCheck.bridge_semiprime_ordered_iff",
+          "ambient_assumptions": "n, p, q, p', and q' are natural numbers; no explicit typeclass assumptions.",
+          "hypotheses_plain": "p is prime; q is prime; p < q; n = p·q; p' is prime; q' is prime; p' < q'; and n + 12 = p'·q'.",
+          "conclusion_plain": "The equivalence Paper.JumpConditions (p·q) ↔ (5 ≤ p ∧ q = p + 8 ∧ p' = p + 2 ∧ q' = p + 6) is itself equivalent to GoogleSpec.SatisfiesJumpConditions n ↔ (5 ≤ p ∧ q = p + 8 ∧ p' = p + 2 ∧ q' = p + 6 ∧ GoogleSpec.IsPrimeQuadruplet p).",
+          "suspicious_weakening_or_vacuity": "The hypotheses impose ordered prime factorizations of both n and n + 12. The right-hand equivalence contains the additional IsPrimeQuadruplet p conjunct that is absent from the left-hand equivalence."
+        },
+        {
+          "lean_name": "Paper.BridgeCheck.google_satisfiesJumpConditions_of_isSemiprime_squarefree_iff",
+          "ambient_assumptions": "n is a natural number; no explicit typeclass assumptions.",
+          "hypotheses_plain": "n.IsSemiprime; Squarefree n; (n + 12).IsSemiprime; and Squarefree (n + 12).",
+          "conclusion_plain": "GoogleSpec.SatisfiesJumpConditions n if and only if there exists a natural number p such that 5 ≤ p, GoogleSpec.IsPrimeQuadruplet p, and n = p(p + 8).",
+          "suspicious_weakening_or_vacuity": "The theorem is restricted to n and n + 12 both being semiprime and squarefree; these are substantial structural hypotheses."
+        },
+        {
+          "lean_name": "Paper.BridgeCheck.bridge_quadruplet_residue_iff",
+          "ambient_assumptions": "p is a natural number; no explicit typeclass assumptions.",
+          "hypotheses_plain": "None beyond the universally quantified p.",
+          "conclusion_plain": "The statement that every natural p with 5 ≤ p and Paper.PrimeQuadruplet p satisfies p(p + 8) ≡ 65 modulo 72 is equivalent to the same residue conclusion for every natural p satisfying GoogleSpec.IsPrimeQuadruplet p, without an explicit lower-bound hypothesis.",
+          "suspicious_weakening_or_vacuity": "The explicit 5 ≤ p hypothesis occurs only on the left."
+        },
+        {
+          "lean_name": "Paper.BridgeCheck.google_mul_add_eight_modEq_65_of_isPrimeQuadruplet",
+          "ambient_assumptions": "p is a natural number; no explicit typeclass assumptions.",
+          "hypotheses_plain": "GoogleSpec.IsPrimeQuadruplet p.",
+          "conclusion_plain": "p(p + 8) ≡ 65 modulo 72.",
+          "suspicious_weakening_or_vacuity": "There is no explicit 5 ≤ p hypothesis."
+        },
+        {
+          "lean_name": "Paper.BridgeCheck.bridge_no_prime_power_iff",
+          "ambient_assumptions": "p, k, and n are natural numbers; no explicit typeclass assumptions.",
+          "hypotheses_plain": "None beyond the universal quantifiers.",
+          "conclusion_plain": "The statement that for all natural p and k, if p is prime and 2 ≤ k then p^k does not satisfy Paper.JumpConditions is equivalent to the statement that every natural n satisfying GoogleSpec.IsCompositeJumpSolution n is not a prime power.",
+          "suspicious_weakening_or_vacuity": "The right side uses Mathlib's IsPrimePow predicate; the left side restricts explicitly to prime bases and exponents at least 2."
+        },
+        {
+          "lean_name": "Paper.BridgeCheck.google_not_isPrimePow_of_isCompositeJumpSolution",
+          "ambient_assumptions": "n is a natural number; no explicit typeclass assumptions.",
+          "hypotheses_plain": "GoogleSpec.IsCompositeJumpSolution n.",
+          "conclusion_plain": "¬IsPrimePow n.",
+          "suspicious_weakening_or_vacuity": "none"
+        },
+        {
+          "lean_name": "Paper.BridgeCheck.bridge_mccranie_implies_stephan_iff",
+          "ambient_assumptions": "n is a natural number in the left-hand implication; no explicit typeclass assumptions.",
+          "hypotheses_plain": "None beyond the propositional implications being compared.",
+          "conclusion_plain": "The proposition Paper.McCranieConjecture → (for every natural n, Nat.Composite n → Paper.JumpConditions n → n ≡ 65 modulo 72) is equivalent to GoogleSpec.McCranieConjecture → GoogleSpec.StephanResidueConjecture.",
+          "suspicious_weakening_or_vacuity": "none"
+        },
+        {
+          "lean_name": "Paper.BridgeCheck.google_stephanResidueConjecture_of_mcCranieConjecture",
+          "ambient_assumptions": "No variables or explicit typeclass assumptions.",
+          "hypotheses_plain": "GoogleSpec.McCranieConjecture.",
+          "conclusion_plain": "GoogleSpec.StephanResidueConjecture.",
+          "suspicious_weakening_or_vacuity": "none"
+        },
+        {
+          "lean_name": "Paper.BridgeCheck.bridge_mccranie_infinitude_iff",
+          "ambient_assumptions": "N, n, and M are natural numbers in the left-hand statement; no explicit typeclass assumptions.",
+          "hypotheses_plain": "None beyond the nested propositional implications.",
+          "conclusion_plain": "The proposition Paper.McCranieConjecture → ((for every N there exists n with N ≤ n, Nat.Composite n, and Paper.JumpConditions n) → (for every M there exists p with M ≤ p and Paper.PrimeQuadruplet p)) is equivalent to GoogleSpec.McCranieConjecture → Set.Infinite {n : ℕ | GoogleSpec.IsCompositeJumpSolution n} → GoogleSpec.PrimeQuadrupletsInfinite.",
+          "suspicious_weakening_or_vacuity": "The two sides use different encodings of infinitude: explicit unboundedness on the left and Set.Infinite on the right."
+        },
+        {
+          "lean_name": "Paper.BridgeCheck.google_primeQuadrupletsInfinite_of_mcCranieConjecture",
+          "ambient_assumptions": "No variables or explicit typeclass assumptions.",
+          "hypotheses_plain": "GoogleSpec.McCranieConjecture and Set.Infinite {n : ℕ | GoogleSpec.IsCompositeJumpSolution n}.",
+          "conclusion_plain": "GoogleSpec.PrimeQuadrupletsInfinite.",
+          "suspicious_weakening_or_vacuity": "none"
+        },
+        {
+          "lean_name": "Paper.BridgeCheck.google_infinite_isCompositeJumpSolution_of_primeQuadrupletsInfinite",
+          "ambient_assumptions": "No variables or explicit typeclass assumptions.",
+          "hypotheses_plain": "GoogleSpec.PrimeQuadrupletsInfinite.",
+          "conclusion_plain": "Set.Infinite {n : ℕ | GoogleSpec.IsCompositeJumpSolution n}.",
+          "suspicious_weakening_or_vacuity": "none"
+        },
+        {
+          "lean_name": "Paper.BridgeCheck.google_empirical_and_appendixA_bridge",
+          "ambient_assumptions": "n is a natural number where quantified; no explicit typeclass assumptions.",
+          "hypotheses_plain": "None.",
+          "conclusion_plain": "All of the following hold: for every natural n < 65, n is not a GoogleSpec composite jump solution; it is not true that every GoogleSpec composite jump solution is congruent to 64 modulo 72; Paper.appendixASolutions has length 166; that list is strictly increasing; and every n in that list satisfies n < 10^12, is a GoogleSpec composite jump solution, is congruent to 65 modulo 72, is semiprime, and is squarefree.",
+          "suspicious_weakening_or_vacuity": "The second conjunct is a negated universal statement, not the assertion that no solution has residue 64. The remaining list assertions concern one fixed finite list."
+        },
+        {
+          "lean_name": "Paper.composite_jump_solution_65",
+          "ambient_assumptions": "No variables or explicit typeclass assumptions.",
+          "hypotheses_plain": "None.",
+          "conclusion_plain": "Nat.Composite 65 and Paper.JumpConditions 65.",
+          "suspicious_weakening_or_vacuity": "none"
+        },
+        {
+          "lean_name": "Paper.no_composite_jump_solution_lt_65",
+          "ambient_assumptions": "n is a natural number; no explicit typeclass assumptions.",
+          "hypotheses_plain": "For each n, the theorem assumes n < 65.",
+          "conclusion_plain": "It is not the case that Nat.Composite n and Paper.JumpConditions n.",
+          "suspicious_weakening_or_vacuity": "none"
+        },
+        {
+          "lean_name": "Paper.smallest_composite_jump_solution_65",
+          "ambient_assumptions": "n is a natural number in the universal part; no explicit typeclass assumptions.",
+          "hypotheses_plain": "None.",
+          "conclusion_plain": "Nat.Composite 65 and Paper.JumpConditions 65, and for every natural n < 65, it is not the case that Nat.Composite n and Paper.JumpConditions n.",
+          "suspicious_weakening_or_vacuity": "none"
+        },
+        {
+          "lean_name": "Paper.jumpConditions_of_prime_add_twelve",
+          "ambient_assumptions": "p is a natural number; no explicit typeclass assumptions.",
+          "hypotheses_plain": "Nat.Prime p and Nat.Prime (p + 12).",
+          "conclusion_plain": "Paper.JumpConditions p.",
+          "suspicious_weakening_or_vacuity": "The conclusion concerns p itself, which need not be composite."
+        },
+        {
+          "lean_name": "Paper.nonredundancy_prime_five",
+          "ambient_assumptions": "No variables or explicit typeclass assumptions.",
+          "hypotheses_plain": "None.",
+          "conclusion_plain": "Paper.JumpConditions 5, not Nat.Composite 5, and Paper.JumpConditions (5^1).",
+          "suspicious_weakening_or_vacuity": "The exponent is explicitly 1; there is no prime-power exponent restriction or division."
+        },
+        {
+          "lean_name": "Paper.nonredundancy_totient_only_45",
+          "ambient_assumptions": "No variables or explicit typeclass assumptions.",
+          "hypotheses_plain": "None.",
+          "conclusion_plain": "Nat.Composite 45; φ(45 + 12) = φ(45) + 12; and σ₁(45 + 12) ≠ σ₁(45) + 12.",
+          "suspicious_weakening_or_vacuity": "none"
+        },
+        {
+          "lean_name": "Paper.nonredundancy_composite_four",
+          "ambient_assumptions": "No variables or explicit typeclass assumptions.",
+          "hypotheses_plain": "None.",
+          "conclusion_plain": "Nat.Composite 4 and not Paper.JumpConditions 4.",
+          "suspicious_weakening_or_vacuity": "none"
+        },
+        {
+          "lean_name": "Paper.primeQuadruplet_five_le",
+          "ambient_assumptions": "p is a natural number; no explicit typeclass assumptions.",
+          "hypotheses_plain": "Paper.PrimeQuadruplet p.",
+          "conclusion_plain": "5 ≤ p.",
+          "suspicious_weakening_or_vacuity": "none"
+        },
+        {
+          "lean_name": "Paper.primeQuadruplet_five_or_mod_thirty",
+          "ambient_assumptions": "p is a natural number; no explicit typeclass assumptions.",
+          "hypotheses_plain": "Paper.PrimeQuadruplet p.",
+          "conclusion_plain": "Either p = 5 or p % 30 = 11.",
+          "suspicious_weakening_or_vacuity": "The remainder is the natural-number remainder in the interval 0 through 29."
+        },
+        {
+          "lean_name": "Paper.primeQuadruplet_composite_mul",
+          "ambient_assumptions": "p is a natural number; no explicit typeclass assumptions.",
+          "hypotheses_plain": "Paper.PrimeQuadruplet p.",
+          "conclusion_plain": "Nat.Composite (p(p + 8)).",
+          "suspicious_weakening_or_vacuity": "none"
+        },
+        {
+          "lean_name": "Paper.primeQuadruplet_isSemiprime_squarefree",
+          "ambient_assumptions": "p is a natural number; no explicit typeclass assumptions.",
+          "hypotheses_plain": "Paper.PrimeQuadruplet p.",
+          "conclusion_plain": "(p(p + 8)).IsSemiprime and Squarefree (p(p + 8)).",
+          "suspicious_weakening_or_vacuity": "none"
+        },
+        {
+          "lean_name": "Paper.primeQuadruplet_5",
+          "ambient_assumptions": "No variables or explicit typeclass assumptions.",
+          "hypotheses_plain": "None.",
+          "conclusion_plain": "Paper.PrimeQuadruplet 5.",
+          "suspicious_weakening_or_vacuity": "none"
+        },
+        {
+          "lean_name": "Paper.primeQuadruplet_11",
+          "ambient_assumptions": "No variables or explicit typeclass assumptions.",
+          "hypotheses_plain": "None.",
+          "conclusion_plain": "Paper.PrimeQuadruplet 11.",
+          "suspicious_weakening_or_vacuity": "none"
+        },
+        {
+          "lean_name": "Paper.not_primeQuadruplet_3",
+          "ambient_assumptions": "No variables or explicit typeclass assumptions.",
+          "hypotheses_plain": "None.",
+          "conclusion_plain": "Not Paper.PrimeQuadruplet 3.",
+          "suspicious_weakening_or_vacuity": "none"
+        },
+        {
+          "lean_name": "Paper.not_primeQuadruplet_7",
+          "ambient_assumptions": "No variables or explicit typeclass assumptions.",
+          "hypotheses_plain": "None.",
+          "conclusion_plain": "Not Paper.PrimeQuadruplet 7.",
+          "suspicious_weakening_or_vacuity": "none"
+        },
+        {
+          "lean_name": "Paper.sieve_primality_criterion",
+          "ambient_assumptions": "n is a natural number; no explicit typeclass assumptions.",
+          "hypotheses_plain": "2 ≤ n.",
+          "conclusion_plain": "Nat.Prime n if and only if Nat.totient n = n - 1.",
+          "suspicious_weakening_or_vacuity": "The lower bound excludes n = 0, where Nat subtraction totalizes 0 - 1 to 0 and φ(0) = 0 would otherwise satisfy the right side despite 0 not being prime."
+        },
+        {
+          "lean_name": "Paper.zero_totient_eq_sub_one_not_prime",
+          "ambient_assumptions": "No variables or explicit typeclass assumptions.",
+          "hypotheses_plain": "None.",
+          "conclusion_plain": "Nat.totient 0 = 0 - 1 and Nat.Prime 0 is false.",
+          "suspicious_weakening_or_vacuity": "Nat subtraction is truncating, so 0 - 1 evaluates to 0."
+        },
+        {
+          "lean_name": "Paper.forall_mem_a007530Prefix_primeQuadruplet",
+          "ambient_assumptions": "p is a natural number; no explicit typeclass assumptions.",
+          "hypotheses_plain": "For each p, p is a member of Paper.a007530Prefix.",
+          "conclusion_plain": "Paper.PrimeQuadruplet p.",
+          "suspicious_weakening_or_vacuity": "This concerns only the fixed eight-element list."
+        },
+        {
+          "lean_name": "Paper.a007530Prefix_complete",
+          "ambient_assumptions": "p is a natural number; no explicit typeclass assumptions.",
+          "hypotheses_plain": "For each p, p ≤ 2081.",
+          "conclusion_plain": "Paper.PrimeQuadruplet p if and only if p is a member of Paper.a007530Prefix.",
+          "suspicious_weakening_or_vacuity": "Completeness is asserted only through the fixed bound 2081."
+        },
+        {
+          "lean_name": "Paper.appendixASolutions_eq_map",
+          "ambient_assumptions": "No variables or explicit typeclass assumptions.",
+          "hypotheses_plain": "None.",
+          "conclusion_plain": "Paper.appendixASolutions equals the order-preserving list obtained by mapping p ↦ p(p + 8) over Paper.appendixASeeds.",
+          "suspicious_weakening_or_vacuity": "none"
+        },
+        {
+          "lean_name": "Paper.appendixASolutions_length",
+          "ambient_assumptions": "No variables or explicit typeclass assumptions.",
+          "hypotheses_plain": "None.",
+          "conclusion_plain": "Paper.appendixASolutions.length = 166.",
+          "suspicious_weakening_or_vacuity": "none"
+        },
+        {
+          "lean_name": "Paper.appendixASolutions_pairwise_lt",
+          "ambient_assumptions": "No variables or explicit typeclass assumptions.",
+          "hypotheses_plain": "None.",
+          "conclusion_plain": "Paper.appendixASolutions is pairwise strictly increasing: every earlier list element is less than every later element.",
+          "suspicious_weakening_or_vacuity": "none"
+        },
+        {
+          "lean_name": "Paper.appendixASolutions_lt_ten_pow_twelve",
+          "ambient_assumptions": "n is a natural number; no explicit typeclass assumptions.",
+          "hypotheses_plain": "For each n, n is a member of Paper.appendixASolutions.",
+          "conclusion_plain": "n < 10^12.",
+          "suspicious_weakening_or_vacuity": "The exponentiation is natural-number exponentiation."
+        },
+        {
+          "lean_name": "Paper.forall_mem_appendixASeeds_primeQuadruplet",
+          "ambient_assumptions": "p is a natural number; no explicit typeclass assumptions.",
+          "hypotheses_plain": "For each p, p is a member of Paper.appendixASeeds.",
+          "conclusion_plain": "5 ≤ p and Paper.PrimeQuadruplet p.",
+          "suspicious_weakening_or_vacuity": "none"
+        },
+        {
+          "lean_name": "Paper.forall_mem_appendixASolutions_exists_quadruplet",
+          "ambient_assumptions": "n and p are natural numbers; no explicit typeclass assumptions.",
+          "hypotheses_plain": "For each n, n is a member of Paper.appendixASolutions.",
+          "conclusion_plain": "There exists a natural p such that 5 ≤ p, Paper.PrimeQuadruplet p, and n = p(p + 8).",
+          "suspicious_weakening_or_vacuity": "none"
+        },
+        {
+          "lean_name": "Paper.forall_mem_appendixASolutions_composite_jump",
+          "ambient_assumptions": "n is a natural number; no explicit typeclass assumptions.",
+          "hypotheses_plain": "For each n, n is a member of Paper.appendixASolutions.",
+          "conclusion_plain": "Nat.Composite n and Paper.JumpConditions n.",
+          "suspicious_weakening_or_vacuity": "none"
+        },
+        {
+          "lean_name": "Paper.forall_mem_appendixASolutions_modEq_65",
+          "ambient_assumptions": "n is a natural number; no explicit typeclass assumptions.",
+          "hypotheses_plain": "For each n, n is a member of Paper.appendixASolutions.",
+          "conclusion_plain": "n ≡ 65 modulo 72.",
+          "suspicious_weakening_or_vacuity": "none"
+        },
+        {
+          "lean_name": "Paper.forall_mem_appendixASolutions_isSemiprime_squarefree",
+          "ambient_assumptions": "n is a natural number; no explicit typeclass assumptions.",
+          "hypotheses_plain": "For each n, n is a member of Paper.appendixASolutions.",
+          "conclusion_plain": "n.IsSemiprime and Squarefree n.",
+          "suspicious_weakening_or_vacuity": "none"
+        },
+        {
+          "lean_name": "Paper.nonvacuity_witness",
+          "ambient_assumptions": "No variables or explicit typeclass assumptions.",
+          "hypotheses_plain": "None.",
+          "conclusion_plain": "Nat.Composite 65; Paper.JumpConditions 65; Paper.PrimeQuadruplet 5; 5, 13, 7, and 11 are prime; 5 < 13; 7 < 11; and 5·13 + 12 = 7·11.",
+          "suspicious_weakening_or_vacuity": "none"
+        },
+        {
+          "lean_name": "Paper.arith_mul_distinct_primes",
+          "ambient_assumptions": "r and s are natural numbers; no explicit typeclass assumptions.",
+          "hypotheses_plain": "Nat.Prime r, Nat.Prime s, and r ≠ s.",
+          "conclusion_plain": "φ(r·s) = (r - 1)(s - 1) and σ₁(r·s) = (r + 1)(s + 1).",
+          "suspicious_weakening_or_vacuity": "The distinctness hypothesis excludes prime squares. The Nat subtractions r - 1 and s - 1 are safe because primes are at least 2."
+        },
+        {
+          "lean_name": "Paper.quadruplet_jump_conditions",
+          "ambient_assumptions": "p is a natural number; no explicit typeclass assumptions.",
+          "hypotheses_plain": "5 ≤ p and Paper.PrimeQuadruplet p.",
+          "conclusion_plain": "Paper.JumpConditions (p(p + 8)).",
+          "suspicious_weakening_or_vacuity": "none"
+        },
+        {
+          "lean_name": "Paper.shifted_semiprime_jumps_iff_sum_eq",
+          "ambient_assumptions": "p, q, p', and q' are natural numbers; no explicit typeclass assumptions.",
+          "hypotheses_plain": "p, q, p', and q' are prime; p ≠ q; p' ≠ q'; and p·q + 12 = p'·q'.",
+          "conclusion_plain": "Paper.JumpConditions (p·q) if and only if p + q = p' + q'.",
+          "suspicious_weakening_or_vacuity": "The distinctness assumptions exclude square semiprimes. No ordering or lower bound is imposed."
+        },
+        {
+          "lean_name": "Paper.prime_factor_shift_classification",
+          "ambient_assumptions": "p, q, p', and q' are natural numbers; no explicit typeclass assumptions.",
+          "hypotheses_plain": "p, q, p', and q' are prime; p < q; p' < q'; p·q + 12 = p'·q'; and p + q = p' + q'.",
+          "conclusion_plain": "5 ≤ p, q = p + 8, p' = p + 2, and q' = p + 6.",
+          "suspicious_weakening_or_vacuity": "The explicit equality of sums is a strong additional restriction. The hypotheses are not vacuous, as witnessed by p = 5, q = 13, p' = 7, and q' = 11."
+        },
+        {
+          "lean_name": "Paper.semiprime_jump_characterization",
+          "ambient_assumptions": "p, q, p', and q' are natural numbers; no explicit typeclass assumptions.",
+          "hypotheses_plain": "p, q, p', and q' are prime; p < q; p' < q'; and p·q + 12 = p'·q'.",
+          "conclusion_plain": "Paper.JumpConditions (p·q) if and only if 5 ≤ p, q = p + 8, p' = p + 2, and q' = p + 6.",
+          "suspicious_weakening_or_vacuity": "The theorem is restricted to ordered prime factorizations of the two semiprimes."
+        },
+        {
+          "lean_name": "Paper.quadruplet_product_residue",
+          "ambient_assumptions": "p is a natural number; no explicit typeclass assumptions.",
+          "hypotheses_plain": "5 ≤ p and Paper.PrimeQuadruplet p.",
+          "conclusion_plain": "Nat.ModEq 72 (p(p + 8)) 65, equivalently p(p + 8) ≡ 65 modulo 72.",
+          "suspicious_weakening_or_vacuity": "none"
+        },
+        {
+          "lean_name": "Paper.prime_power_jump_identities",
+          "ambient_assumptions": "p, k, and m are natural numbers; Finset.range k is the canonical finite set {0, …, k - 1}; no explicit typeclass assumptions.",
+          "hypotheses_plain": "Nat.Prime p; 2 ≤ k; m = p^k + 12; and Paper.JumpConditions (p^k).",
+          "conclusion_plain": "φ(m) + p^(k - 1) = m and σ₁(m) = m + ∑_{i ∈ Finset.range k} p^i.",
+          "suspicious_weakening_or_vacuity": "The hjump hypothesis is globally unsatisfiable by the later theorem no_prime_power_jump_solution, so this theorem is vacuous. Nat subtraction k - 1 is safe because k ≥ 2."
+        },
+        {
+          "lean_name": "Paper.no_power_of_two_jump_solution",
+          "ambient_assumptions": "k is a natural number; no explicit typeclass assumptions.",
+          "hypotheses_plain": "2 ≤ k.",
+          "conclusion_plain": "Not Paper.JumpConditions (2^k).",
+          "suspicious_weakening_or_vacuity": "none"
+        },
+        {
+          "lean_name": "Paper.no_odd_prime_even_exponent_jump_solution",
+          "ambient_assumptions": "p and k are natural numbers; no explicit typeclass assumptions.",
+          "hypotheses_plain": "Nat.Prime p; Odd p; 2 ≤ k; and Even k.",
+          "conclusion_plain": "Not Paper.JumpConditions (p^k).",
+          "suspicious_weakening_or_vacuity": "The Odd p hypothesis excludes p = 2; this theorem covers only odd prime bases and even exponents."
+        },
+        {
+          "lean_name": "Paper.no_odd_prime_odd_exponent_jump_solution",
+          "ambient_assumptions": "p and k are natural numbers; no explicit typeclass assumptions.",
+          "hypotheses_plain": "Nat.Prime p; Odd p; 3 ≤ k; and Odd k.",
+          "conclusion_plain": "Not Paper.JumpConditions (p^k).",
+          "suspicious_weakening_or_vacuity": "The hypotheses restrict the result to odd prime bases and odd exponents at least 3."
+        },
+        {
+          "lean_name": "Paper.no_prime_power_jump_solution",
+          "ambient_assumptions": "p and k are natural numbers; no explicit typeclass assumptions.",
+          "hypotheses_plain": "Nat.Prime p and 2 ≤ k.",
+          "conclusion_plain": "Not Paper.JumpConditions (p^k).",
+          "suspicious_weakening_or_vacuity": "The exponent bound excludes exponent 1, for which JumpConditions can hold, for example at 5."
+        },
+        {
+          "lean_name": "Paper.mccranie_implies_residue",
+          "ambient_assumptions": "n is a natural number; no explicit typeclass assumptions.",
+          "hypotheses_plain": "Paper.McCranieConjecture; Nat.Composite n; and Paper.JumpConditions n.",
+          "conclusion_plain": "Nat.ModEq 72 n 65, equivalently n ≡ 65 modulo 72.",
+          "suspicious_weakening_or_vacuity": "none"
+        },
+        {
+          "lean_name": "Paper.infinitely_many_quadruplets_of_mccranie",
+          "ambient_assumptions": "N, n, M, and p are natural numbers; no explicit typeclass assumptions.",
+          "hypotheses_plain": "Paper.McCranieConjecture, and for every natural N there exists a natural n such that N ≤ n, Nat.Composite n, and Paper.JumpConditions n.",
+          "conclusion_plain": "For every natural M, there exists a natural p such that M ≤ p and Paper.PrimeQuadruplet p.",
+          "suspicious_weakening_or_vacuity": "The conclusion is unboundedness of prime quadruplets; it does not explicitly include 5 ≤ p."
+        },
+        {
+          "lean_name": "Paper.not_stephan_printed_64_mod_72",
+          "ambient_assumptions": "No variables or explicit typeclass assumptions.",
+          "hypotheses_plain": "None.",
+          "conclusion_plain": "Nat.Composite 65; Paper.JumpConditions 65; 65 ≡ 65 modulo 72; and 65 is not congruent to 64 modulo 72.",
+          "suspicious_weakening_or_vacuity": "none"
+        }
+      ]
+    },
+    "stripped_signatures_chars": 17932
+  }
+}

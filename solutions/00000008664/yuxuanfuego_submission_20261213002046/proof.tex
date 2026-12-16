@@ -1,0 +1,300 @@
+\documentclass[11pt]{article}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amssymb,amsthm,booktabs,geometry,array}
+\geometry{margin=1in}
+
+\newtheorem{theorem}{Theorem}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+\newtheorem{definition}[theorem]{Definition}
+
+\title{Disproof of Conjecture 00000008664\\
+\large Polynomial Subgroup Growth Does Not Imply Virtual Nilpotency}
+\author{yuxuanfuego}
+\date{December 13, 2026}
+
+\begin{document}
+\maketitle
+
+\section{Official Conjecture Statement and Scope}
+
+Conjecture \texttt{00000008664} (English statement) reads:
+\begin{quote}
+\emph{Definition:} Subgroup growth is the count $a_n(G)$ of subgroups of index $n$.
+
+\emph{Conjecture:} $a_n$ has polynomial growth if and only if $G$ is virtually nilpotent; and the realization spectrum of intermediate growth has a strict characterization with every increasing function realized by a floor of a power of $n$.
+\end{quote}
+The companion Chinese statement asserts identically that $a_n(G)$ is the number of index-$n$ subgroups of $G$, and conjectures that $a_n$ has polynomial growth if and only if $G$ is virtually nilpotent (together with the second clause on intermediate growth realization).
+
+\paragraph{Scope of the disproof.}
+The conjecture is a conjunction whose first clause asserts the biconditional
+\[
+  a_n(G)\text{ has polynomial growth} \iff G\text{ is virtually nilpotent}.
+\]
+This confuses Gromov's theorem on polynomial \emph{word} growth (which characterizes finitely generated virtually nilpotent groups) with the Lubotzky--Mann--Segal theorem on polynomial \emph{subgroup} growth (which characterizes finitely generated residually finite virtually solvable groups of finite rank).
+We disprove the forward implication of the first clause by exhibiting an explicit finitely generated, torsion-free, polycyclic, metabelian (solvable of derived length $2$) group
+\[
+  G = \mathbb{Z}^2 \rtimes_{\phi} \mathbb{Z}, \qquad
+  \phi = \begin{pmatrix} 2 & 1 \\ 1 & 1 \end{pmatrix} \in \mathrm{SL}_2(\mathbb{Z}),
+\]
+which:
+\begin{enumerate}
+  \item is finitely generated (by $3$ elements) and torsion-free;
+  \item has finitely many subgroups of every index $n \ge 1$, with explicit polynomial upper bounds
+  \[
+    a_n(G) \le n^6 \qquad \text{and} \qquad s_n(G) := \sum_{k=1}^{n} a_k(G) \le n^7
+  \]
+  for all $n \ge 1$ (thus having polynomial subgroup growth under both pointwise and cumulative conventions);
+  \item is \textbf{not} virtually nilpotent: no finite-index subgroup $H \le G$ is nilpotent.
+\end{enumerate}
+Refuting the first clause refutes the full conjunction as stated.
+
+\section{Definitions}
+
+Let $G$ be a group. For $n \ge 1$, the subgroup growth function is
+\[
+  a_n(G) := \bigl|\{ H \le G : [G : H] = n \}\bigr|,
+\]
+and the cumulative subgroup growth function is $s_n(G) := \sum_{k=1}^{n} a_k(G)$.
+
+\begin{definition}[Polynomial subgroup growth]
+A group $G$ has \emph{pointwise polynomial subgroup growth} if $\{ H \le G : [G : H] = n \}$ is finite for every $n \ge 1$ and there exist constants $C, d \in \mathbb{N}$ such that $a_n(G) \le C \cdot n^d$ for all $n \ge 1$.
+It has \emph{cumulative polynomial subgroup growth} if $\{ H \le G : [G : H] = n \}$ is finite for every $n \ge 1$ and there exist constants $C, d \in \mathbb{N}$ such that $s_n(G) \le C \cdot n^d$ for all $n \ge 1$.
+\end{definition}
+
+\begin{definition}[Virtual nilpotency]
+A group $G$ is \emph{virtually nilpotent} if there exists a subgroup $H \le G$ of finite index $[G : H] < \infty$ such that $H$ is nilpotent (equivalently, its lower central series $\gamma_r(H)$ reaches $\{1\}$ for some $r \in \mathbb{N}$).
+\end{definition}
+
+\section{The Counterexample Group $G = \mathbb{Z}^2 \rtimes_{\phi} \mathbb{Z}$}
+
+Define the group automorphism $\phi \in \mathrm{Aut}(\mathbb{Z}^2)$ (Arnold's cat map) by
+\[
+  \phi(x, y) = (2x + y,\; x + y), \qquad
+  \phi^{-1}(x, y) = (x - y,\; -x + 2y).
+\]
+Direct computation verifies $\phi \circ \phi^{-1} = \phi^{-1} \circ \phi = \mathrm{id}_{\mathbb{Z}^2}$, so $\phi$ is an additive automorphism of $\mathbb{Z}^2$ with integer powers $\phi^k \in \mathrm{Aut}(\mathbb{Z}^2)$ for all $k \in \mathbb{Z}$.
+
+Define $G = \mathbb{Z}^2 \rtimes_{\phi} \mathbb{Z}$ on the underlying set $\mathbb{Z}^2 \times \mathbb{Z}$ with group operations
+\[
+  (v, k) \cdot (w, \ell) = \bigl(v + \phi^k(w),\; k + \ell\bigr), \qquad
+  1_G = ((0, 0), 0), \qquad
+  (v, k)^{-1} = \bigl(-\phi^{-k}(v),\; -k\bigr).
+\]
+Associativity, identity, and inverse laws follow immediately from $\phi^{k+\ell} = \phi^k \circ \phi^\ell$ and additivity of $\phi^k$. Let $\mathrm{exp} : G \to \mathbb{Z}$ be the projection $\mathrm{exp}(v, k) = k$; it is a surjective group homomorphism with kernel $N = \{(v, 0) : v \in \mathbb{Z}^2\} \cong \mathbb{Z}^2$.
+
+\begin{proposition}[Finite generation and torsion-freeness]
+The group $G$ is finitely generated by the three elements
+\[
+  e_1 = ((1, 0), 0), \qquad e_2 = ((0, 1), 0), \qquad t = ((0, 0), 1),
+\]
+and is torsion-free.
+\end{proposition}
+\begin{proof}
+For every $m \in \mathbb{Z}$ we have $e_1^m = ((m, 0), 0)$, $e_2^m = ((0, m), 0)$, and $t^m = ((0, 0), m)$. Hence any element $((x, y), k) \in G$ decomposes as
+\[
+  ((x, y), k) = e_1^x \cdot e_2^y \cdot t^k,
+\]
+showing $G = \langle e_1, e_2, t \rangle$.
+For torsion-freeness, suppose $g^n = 1_G$ for some $g = (v, k) \in G$ and $n \ge 1$.
+Taking $\mathrm{exp}$ yields $n k = 0$, hence $k = 0$.
+Then $g^n = (n v, 0) = ((0, 0), 0)$ forces $v = (0, 0)$, so $g = 1_G$.
+\end{proof}
+
+\section{Polynomial Subgroup Growth of $G$}
+
+\begin{lemma}[Pigeonhole power lemma]
+\label{lem:pigeonhole}
+Let $\Gamma$ be any group, $H \le \Gamma$ a subgroup of finite index $n \ge 1$, and $g \in \Gamma$.
+Then there exists an integer $k$ with $1 \le k \le n$ such that $g^k \in H$.
+\end{lemma}
+\begin{proof}
+The map $i \mapsto g^i H$ from $\{0, 1, \dots, n\}$ (cardinality $n+1$) into the coset space $\Gamma / H$ (cardinality $n$) is not injective by the pigeonhole principle.
+Hence there exist $0 \le i < j \le n$ with $g^i H = g^j H$, i.e., $g^{j-i} \in H$, where $k := j - i$ satisfies $1 \le k \le n$.
+\end{proof}
+
+\begin{theorem}[Polynomial subgroup growth of $G$]
+\label{thm:psg}
+For every $n \ge 1$, the set $\{ H \le G : [G : H] = n \}$ is finite and satisfies
+\[
+  a_n(G) \le n^6 \qquad \text{and} \qquad s_n(G) = \sum_{k=1}^{n} a_k(G) \le n^7.
+\]
+\end{theorem}
+\begin{proof}
+Fix $n \ge 1$ and an arbitrary subgroup $H \le G$ with $[G : H] = n$.
+By Lemma~\ref{lem:pigeonhole} applied to $t, e_1, e_2$, there exist $k_t, k_1, k_2 \in \{1, \dots, n\}$ such that $t^{k_t}, e_1^{k_1}, e_2^{k_2} \in H$.
+We associate to $H$ a canonical $6$-tuple $(a, b, c, q, r_x, r_y) \in \mathbb{N}^6$ as follows:
+\begin{enumerate}
+  \item \textbf{Exponent subgroup $\mathrm{exp}(H) = q\mathbb{Z}$.}
+  Let $q := \min \{ k \ge 1 : \exists v \in \mathbb{Z}^2,\; (v, k) \in H \}$. Since $t^{k_t} = ((0, 0), k_t) \in H$, we have $1 \le q \le n$.
+  For any $g \in H$, writing $\mathrm{exp}(g) = m q + r$ with $0 \le r < q$ and multiplying $g$ by $h_0^{-m}$ (for a fixed $h_0 = (v_0, q) \in H$) gives an element of $H$ with exponent $r$; minimality of $q$ forces $r = 0$, so $q \mid \mathrm{exp}(g)$.
+
+  \item \textbf{Lattice intersection $H \cap N$ in Hermite Normal Form.}
+  Let
+  \[
+    c := \min \{ y \ge 1 : \exists x \in \mathbb{Z},\; ((x, y), 0) \in H \}, \qquad
+    a := \min \{ x \ge 1 : ((x, 0), 0) \in H \}.
+  \]
+  Since $e_2^{k_2} = ((0, k_2), 0) \in H$ and $e_1^{k_1} = ((k_1, 0), 0) \in H$, we have $1 \le c \le n$ and $1 \le a \le n$.
+  Choose $((x_0, c), 0) \in H$, and reduce $x_0$ modulo $a$ by multiplying by $((a, 0), 0)^{-\lfloor x_0 / a \rfloor} \in H$ to obtain $((b, c), 0) \in H$ with $0 \le b < a$.
+  We claim that for all $x, y \in \mathbb{Z}$,
+  \begin{equation}
+  \label{eq:hnf}
+    ((x, y), 0) \in H \iff c \mid y \;\text{ and }\; a \mid \bigl(x - (y / c) b\bigr).
+  \end{equation}
+  Indeed, if $((x, y), 0) \in H$, Euclidean division $y = m c + r$ ($0 \le r < c$) and multiplication by $((b, c), 0)^{-m} \in H$ produces $((x - m b, r), 0) \in H$, so minimality of $c$ forces $r = 0$ (i.e., $c \mid y$ and $m = y / c$); then $((x - m b, 0), 0) \in H$, and Euclidean division by $a$ together with minimality of $a$ forces $a \mid (x - m b)$.
+  Conversely, if $y = m c$ and $x - m b = \ell a$, then $((x, y), 0) = ((a, 0), 0)^\ell \cdot ((b, c), 0)^m \in H$.
+
+  \item \textbf{Canonical coset lift of $q$.}
+  Starting from $h_0 = ((u_x, u_y), q) \in H$, write $u_y = m_y c + r_y$ with $0 \le r_y < c$, and set $h_1 = ((b, c), 0)^{-m_y} \cdot h_0 = ((u_x', r_y), q) \in H$.
+  Then write $u_x' = m_x a + r_x$ with $0 \le r_x < a$, and set $g_0 = ((a, 0), 0)^{-m_x} \cdot h_1 = ((r_x, r_y), q) \in H$.
+  Thus $0 \le r_x < a \le n$ and $0 \le r_y < c \le n$.
+\end{enumerate}
+
+Consider the encoding map
+\[
+  \Phi : \{ H \le G : [G : H] = n \} \longrightarrow (\mathrm{Fin}\ n)^6, \qquad
+  H \longmapsto (a - 1,\; b,\; c - 1,\; q - 1,\; r_x,\; r_y).
+\]
+We show $\Phi$ is injective. Suppose $\Phi(H_1) = \Phi(H_2)$, so both subgroups yield the exact same $6$-tuple $(a, b, c, q, r_x, r_y)$ and hence the same lift $g_0 = ((r_x, r_y), q) \in H_1 \cap H_2$.
+Take any $h \in H_1$. By step~1, $\mathrm{exp}(h) = m q$ for some $m \in \mathbb{Z}$, so $u := h g_0^{-m} \in H_1$ satisfies $\mathrm{exp}(u) = 0$, i.e., $u \in H_1 \cap N$.
+By~\eqref{eq:hnf}, $H_1 \cap N = H_2 \cap N$, so $u \in H_2$.
+Since $g_0 \in H_2$, we obtain $h = u g_0^m \in H_2$.
+Hence $H_1 \le H_2$, and by symmetry $H_1 = H_2$.
+
+Since $(\mathrm{Fin}\ n)^6$ is finite of cardinality $n^6$ and $\Phi$ is injective, $\{ H \le G : [G : H] = n \}$ is finite and $a_n(G) \le n^6$.
+Summing over $1 \le k \le n$ yields
+\[
+  s_n(G) = \sum_{k=1}^{n} a_k(G) \le \sum_{k=1}^{n} k^6 \le \sum_{k=1}^{n} n^6 = n^7. \qedhere
+\]
+\end{proof}
+
+\section{Non-Virtual-Nilpotency of $G$}
+
+\begin{lemma}[Hyperbolicity of $\phi^k$ for all $k \ge 1$]
+\label{lem:hyperbolic}
+For every integer $k \ge 1$, the matrix of $\phi^k$ in the standard basis of $\mathbb{Z}^2$ is
+\[
+  \phi^k = \begin{pmatrix} a_k & b_k \\ c_k & d_k \end{pmatrix}
+\]
+with $a_k, b_k, c_k, d_k > 0$, $\det(\phi^k) = a_k d_k - b_k c_k = 1$, and $\operatorname{tr}(\phi^k) = a_k + d_k \ge 3$.
+Consequently, $\det(\phi^k - I) = 2 - (a_k + d_k) \le -1 \ne 0$, and the endomorphism $\phi^k - I : \mathbb{Z}^2 \to \mathbb{Z}^2$ is injective.
+\end{lemma}
+\begin{proof}
+We proceed by induction on $k \ge 1$.
+For $k = 1$, $(a_1, b_1, c_1, d_1) = (2, 1, 1, 1)$ satisfies all entries $> 0$, $a_1 d_1 - b_1 c_1 = 2 \cdot 1 - 1 \cdot 1 = 1$, and $a_1 + d_1 = 3$.
+Assuming the claim for $k$, the recurrence
+\[
+  a_{k+1} = 2 a_k + c_k, \quad
+  b_{k+1} = 2 b_k + d_k, \quad
+  c_{k+1} = a_k + c_k, \quad
+  d_{k+1} = b_k + d_k
+\]
+immediately yields $a_{k+1}, b_{k+1}, c_{k+1}, d_{k+1} > 0$, $a_{k+1} + d_{k+1} = 2 a_k + c_k + b_k + d_k > a_k + d_k \ge 3$, and
+\[
+  a_{k+1} d_{k+1} - b_{k+1} c_{k+1}
+  = (2 a_k + c_k)(b_k + d_k) - (2 b_k + d_k)(a_k + c_k)
+  = a_k d_k - b_k c_k = 1.
+\]
+Therefore
+\[
+  \Delta_k := \det(\phi^k - I) = (a_k - 1)(d_k - 1) - b_k c_k = (a_k d_k - b_k c_k) - (a_k + d_k) + 1 = 2 - (a_k + d_k) \le -1.
+\]
+If $(\phi^k - I)(x, y) = (0, 0)$, i.e., $(a_k - 1) x + b_k y = 0$ and $c_k x + (d_k - 1) y = 0$, multiplying by the adjugate matrix yields $\Delta_k x = 0$ and $\Delta_k y = 0$. Since $\Delta_k \ne 0$ in the integral domain $\mathbb{Z}$, we obtain $x = y = 0$.
+\end{proof}
+
+\begin{theorem}[$G$ is not virtually nilpotent]
+\label{thm:not_vn}
+No finite-index subgroup $H \le G$ is nilpotent.
+\end{theorem}
+\begin{proof}
+Suppose for contradiction that $H \le G$ has finite index $n = [G : H] \ge 1$ and is nilpotent.
+By Lemma~\ref{lem:pigeonhole}, there exist $k, m \in \{1, \dots, n\}$ such that
+\[
+  t^k = ((0, 0), k) \in H \qquad \text{and} \qquad e_1^m = ((m, 0), 0) \in H.
+\]
+For every $v \in \mathbb{Z}^2$, a direct calculation of the group commutator $[x, y] = x y x^{-1} y^{-1}$ in $G$ gives
+\[
+  \bigl[(v, 0),\; ((0, 0), k)\bigr]^{-1}
+  = ((0, 0), k) \cdot (v, 0) \cdot ((0, 0), -k) \cdot (-v, 0)
+  = \bigl(\phi^k(v) - v,\; 0\bigr).
+\]
+Define $v_r := (\phi^k - I)^r (m, 0) \in \mathbb{Z}^2$ for $r \ge 0$.
+We prove by induction on $r$ that $(v_r, 0) \in \gamma_r(H)$, where $\gamma_0(H) = H$ and $\gamma_{r+1}(H) = [\gamma_r(H), H]$ is the lower central series of $H$:
+\begin{itemize}
+  \item For $r = 0$, $(v_0, 0) = ((m, 0), 0) \in H = \gamma_0(H)$.
+  \item If $(v_r, 0) \in \gamma_r(H)$, then since $((0, 0), k) \in H$, the commutator $[(v_r, 0), ((0, 0), k)]$ and hence its inverse $(v_{r+1}, 0)$ belong to $[\gamma_r(H), H] = \gamma_{r+1}(H)$.
+\end{itemize}
+Because $m \ge 1$, we have $v_0 = (m, 0) \ne (0, 0)$; by Lemma~\ref{lem:hyperbolic} ($\phi^k - I$ is injective), induction on $r$ shows $v_r \ne (0, 0)$ for every $r \ge 0$.
+Hence $(v_r, 0) \ne 1_G$ lies in $\gamma_r(H)$ for all $r \ge 0$, so $\gamma_r(H) \ne \{1\}$ for every $r \ge 0$.
+This contradicts the nilpotency of $H$.
+\end{proof}
+
+\begin{corollary}[Disproof of Conjecture 00000008664]
+Both the pointwise equivalence ``$a_n(G)$ has polynomial growth $\iff G$ is virtually nilpotent'' and the cumulative equivalence ``$s_n(G)$ has polynomial growth $\iff G$ is virtually nilpotent'' are false, even when restricted to finitely generated, torsion-free groups.
+\end{corollary}
+\begin{proof}
+Immediate from Theorems~\ref{thm:psg} and~\ref{thm:not_vn} applied to $G = \mathbb{Z}^2 \rtimes_{\phi} \mathbb{Z}$.
+\end{proof}
+
+\section{Computational Verification}
+
+The companion script \texttt{verify.py} independently computes exact subgroup counts $a_n(G)$ and $s_n(G)$ for $1 \le n \le 30$.
+Every subgroup $H \le G$ of index $n$ corresponds bijectively to a pair $(L, r \bmod L)$, where $L = H \cap N \le \mathbb{Z}^2$ is a $\phi^q$-invariant sublattice of index $d \mid n$ (with $q = n/d$) represented in Hermite Normal Form, and $r \in \mathbb{Z}^2 / L$ is an arbitrary coset representative for the lift $(r, q) \in H$ (yielding $d$ subgroups per invariant lattice $L$).
+Table~\ref{tab:values} reports the exact values for $1 \le n \le 20$ and the hyperbolicity invariants $\operatorname{tr}(\phi^k)$, $\det(\phi^k - I)$ for $1 \le k \le 8$.
+
+\begin{table}[htbp]
+\centering
+\caption{Exact subgroup growth of $G = \mathbb{Z}^2 \rtimes_\phi \mathbb{Z}$ for $1 \le n \le 20$ and invariants of $\phi^k$ for $1 \le k \le 8$.}
+\label{tab:values}
+\begin{tabular}{@{}rrr|rrr|rrrr@{}}
+\toprule
+$n$ & $a_n(G)$ & $s_n(G)$ & $n$ & $a_n(G)$ & $s_n(G)$ & $k$ & $\phi^k$ & $\operatorname{tr}(\phi^k)$ & $\det(\phi^k - I)$ \\
+\midrule
+1  &  1 &   1 & 11 & 23 &  78 & 1 & $\bigl(\begin{smallmatrix}2&1\\1&1\end{smallmatrix}\bigr)$ &    3 &    $-1$ \\
+2  &  1 &   2 & 12 & 47 & 125 & 2 & $\bigl(\begin{smallmatrix}5&3\\3&2\end{smallmatrix}\bigr)$ &    7 &    $-5$ \\
+3  &  1 &   3 & 13 &  1 & 126 & 3 & $\bigl(\begin{smallmatrix}13&8\\8&5\end{smallmatrix}\bigr)$ &   18 &   $-16$ \\
+4  &  5 &   8 & 14 &  1 & 127 & 4 & $\bigl(\begin{smallmatrix}34&21\\21&13\end{smallmatrix}\bigr)$ &   47 &   $-45$ \\
+5  &  6 &  14 & 15 &  6 & 133 & 5 & $\bigl(\begin{smallmatrix}89&55\\55&34\end{smallmatrix}\bigr)$ &  123 &  $-121$ \\
+6  & 19 &  33 & 16 & 21 & 154 & 6 & $\bigl(\begin{smallmatrix}233&144\\144&89\end{smallmatrix}\bigr)$ &  322 &  $-320$ \\
+7  &  1 &  34 & 17 &  1 & 155 & 7 & $\bigl(\begin{smallmatrix}610&377\\377&233\end{smallmatrix}\bigr)$ &  843 &  $-841$ \\
+8  &  5 &  39 & 18 & 28 & 183 & 8 & $\bigl(\begin{smallmatrix}1597&987\\987&610\end{smallmatrix}\bigr)$ & 2207 & $-2205$ \\
+9  & 10 &  49 & 19 & 39 & 222 &   & & & \\
+10 &  6 &  55 & 20 & 30 & 252 &   & & & \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Lean 4 Formalization and Semantic Alignment}
+
+The complete disproof is formalized in Lean~4 (\texttt{leanprover/lean4:v4.36.0} with Mathlib \texttt{v4.36.0}) in \texttt{lean/Solution/Main.lean}.
+Table~\ref{tab:alignment} records the exact correspondence between the conjecture text and the verified Lean~4 declarations.
+
+\begin{table}[htbp]
+\centering
+\small
+\caption{Semantic alignment between Conjecture \texttt{00000008664} and \texttt{lean/Solution/Main.lean}.}
+\label{tab:alignment}
+\begin{tabular}{@{} >{\raggedright\arraybackslash}p{3.6cm} >{\raggedright\arraybackslash}p{6.6cm} >{\raggedright\arraybackslash}p{4.6cm} @{}}
+\toprule
+\textbf{Conjecture Concept} & \textbf{Lean 4 Declaration} & \textbf{Alignment Notes} \\
+\midrule
+Index-$n$ subgroup count $a_n(G)$ & \texttt{subgroupGrowth G n} & \texttt{Nat.card \{ H : Subgroup G // H.index = n \}} \\
+Pointwise polynomial subgroup growth & \texttt{HasPolynomialSubgroupGrowth G} & Finiteness for all $n \ge 1$ and $\exists C, d,\, a_n(G) \le C n^d$ \\
+Cumulative polynomial growth $s_n(G)$ & \texttt{HasPolynomialCumulative\allowbreak SubgroupGrowth G} & Finiteness for all $n \ge 1$ and $\exists C, d,\, \sum_{k=1}^n a_k(G) \le C n^d$ \\
+Virtually nilpotent group & \texttt{IsVirtuallyNilpotent G} & $\exists H \le G$ with \texttt{H.FiniteIndex} and \texttt{Group.IsNilpotent H} \\
+Counterexample $G = \mathbb{Z}^2 \rtimes_\phi \mathbb{Z}$ & \texttt{CatGroup}, \texttt{catGroup\_fg}, \texttt{catGroup\_torsion\_free} & Finitely generated (\texttt{Group.FG}) and torsion-free \\
+$a_n(G) \le n^6$ and $s_n(G) \le n^7$ & \texttt{catGroup\_subgroupGrowth\_\allowbreak finite\_and\_le}, \texttt{catGroup\_hasPolynomial\allowbreak SubgroupGrowth} & Proves finiteness and explicit degree-$6$ / degree-$7$ bounds \\
+$G$ is not virtually nilpotent & \texttt{catGroup\_not\_virtuallyNilpotent} & Uses Mathlib \texttt{Subgroup.\allowbreak lowerCentralSeries} \\
+Main disproofs (FG, all, cumulative) & \texttt{conjecture\_00000008664\_\allowbreak false\_fg}, \texttt{conjecture\_00000008664\_false}, \texttt{conjecture\_00000008664\_\allowbreak false\_cumulative} & Refutes the biconditional under all standard conventions \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Audit summary.}
+Both \texttt{lake build} and direct strict compilation with \texttt{-DwarningAsError=true} on \texttt{Solution/Main.lean} and \texttt{Solution.lean} exit with status~$0$ and zero warnings.
+Static and kernel axiom audits confirm zero occurrences of \texttt{sorry}, \texttt{admit}, \texttt{native\_decide}, \texttt{unsafe}, or custom axioms, with all $27$ declarations depending solely on the standard Lean axioms \{\texttt{propext}, \texttt{Classical.choice}, \texttt{Quot.sound}\}.
+
+\end{document}
+TEX_EOF'

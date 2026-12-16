@@ -1,0 +1,669 @@
+{
+  "paper": {
+    "paper_id": "arxiv_2602_13663",
+    "title": "Cantor's Powerset Theorem, Graph-Theoretically",
+    "authors": [
+      "Saeed Salehi"
+    ],
+    "source_type": "arxiv",
+    "source_ref": "https://arxiv.org/abs/2602.13663v2",
+    "arxiv_id": "2602.13663",
+    "arxiv_version": "v2",
+    "source_files": [
+      "arXiv-Cantor-graph.tex"
+    ],
+    "char_count": 8201,
+    "outline_count": 1
+  },
+  "mode": "staged",
+  "model": "MiniMax-M4",
+  "passed": true,
+  "converged_iteration": 11,
+  "items": [
+    {
+      "id": "lem_1",
+      "decl_name": "walk_append",
+      "signature_norm": "theorem walk_append {V : Type u} {E : V → V → Prop} {m n : Nat} {v u w : V} (h₁ : Walk E m v u) (h₂ : Walk E n u w) : Walk E (m + n) v w",
+      "status": "proved",
+      "attempts": 2,
+      "duration_sec": 26.31,
+      "tokens": 13357,
+      "last_error": null
+    },
+    {
+      "id": "lem_2",
+      "decl_name": "loop_walk",
+      "signature_norm": "theorem loop_walk {V : Type u} {E : V → V → Prop} {v : V} (h : E v v) (n : Nat) : Walk E n v v",
+      "status": "proved",
+      "attempts": 1,
+      "duration_sec": 6.91,
+      "tokens": 8087,
+      "last_error": null
+    },
+    {
+      "id": "lem_3",
+      "decl_name": "closed_walk_rotate",
+      "signature_norm": "theorem closed_walk_rotate {V : Type u} {E : V → V → Prop} {n : Nat} {v : V} (h : Walk E (n + 1) v v) : ∃ u : V, E v u ∧ Walk E (n + 1) u u",
+      "status": "proved",
+      "attempts": 1,
+      "duration_sec": 7.64,
+      "tokens": 8529,
+      "last_error": null
+    },
+    {
+      "id": "lem_4",
+      "decl_name": "finiteDiag_zero",
+      "signature_norm": "theorem finiteDiag_zero {V : Type u} (E : V → V → Prop) : FiniteDiag E 0 = AntiDiagonal E",
+      "status": "proved",
+      "attempts": 1,
+      "duration_sec": 16.87,
+      "tokens": 9416,
+      "last_error": null
+    },
+    {
+      "id": "thm_1",
+      "decl_name": "antiDiagonal_ne_outgoing",
+      "signature_norm": "theorem antiDiagonal_ne_outgoing {V : Type u} (E : V → V → Prop) (v : V) : AntiDiagonal E ≠ Outgoing E v",
+      "status": "proved",
+      "attempts": 1,
+      "duration_sec": 14.3,
+      "tokens": 9176,
+      "last_error": null
+    },
+    {
+      "id": "thm_2",
+      "decl_name": "finiteDiag_ne_outgoing",
+      "signature_norm": "theorem finiteDiag_ne_outgoing {V : Type u} (E : V → V → Prop) (n : Nat) (v : V) : FiniteDiag E n ≠ Outgoing E v",
+      "status": "proved",
+      "attempts": 1,
+      "duration_sec": 23.76,
+      "tokens": 10351,
+      "last_error": null
+    },
+    {
+      "id": "thm_3",
+      "decl_name": "infiniteDiag_ne_outgoing",
+      "signature_norm": "theorem infiniteDiag_ne_outgoing {V : Type u} (E : V → V → Prop) (v : V) : InfiniteDiag E ≠ Outgoing E v",
+      "status": "proved",
+      "attempts": 1,
+      "duration_sec": 28.49,
+      "tokens": 11263,
+      "last_error": null
+    },
+    {
+      "id": "thm_4",
+      "decl_name": "setDiag_ne_outgoing",
+      "signature_norm": "theorem setDiag_ne_outgoing {V : Type u} (E : V → V → Prop) {S : Set Nat} (hS : S.Nonempty) (v : V) : SetDiag E S ≠ Outgoing E v",
+      "status": "proved",
+      "attempts": 2,
+      "duration_sec": 44.34,
+      "tokens": 18105,
+      "last_error": null
+    },
+    {
+      "id": "cor_1",
+      "decl_name": "no_surjective_to_powerset",
+      "signature_norm": "theorem no_surjective_to_powerset {V : Type u} (f : V → Set V) : ¬ Function.Surjective f",
+      "status": "proved",
+      "attempts": 1,
+      "duration_sec": 9.28,
+      "tokens": 10109,
+      "last_error": null
+    }
+  ],
+  "iterations": [],
+  "usage": {
+    "calls": 17,
+    "prompt_tokens": 116762,
+    "completion_tokens": 53917,
+    "reasoning_tokens": 36262,
+    "total_tokens": 170679
+  },
+  "plan": {
+    "paper_title": "Cantor's Powerset Theorem, Graph--Theoretically",
+    "paper_summary": "The paper gives a graph-theoretic diagonal proof of Cantor's theorem: in any directed graph, the set of vertices without self-loops cannot be the outgoing neighborhood of any vertex. It extends the construction to vertices without finite closed walks of prescribed lengths, vertices without infinite outgoing paths, and intersections of the finite-walk diagonals indexed by a nonempty set of natural numbers.",
+    "mathlib_queries": [
+      "Set",
+      "Set.Subset",
+      "Set.Nonempty",
+      "Set.mem_iInter",
+      "Set.ext",
+      "Function.Surjective",
+      "Classical.byContradiction",
+      "Classical.not_not"
+    ],
+    "items": [
+      {
+        "id": "def_1",
+        "kind": "definition",
+        "source_ref": "“there are no w_1,⋯,w_n with vEw_1E⋯Ew_nEv”",
+        "lean_name": "Walk",
+        "informal_statement": "For a relation E on a type V, Walk E n v w means that there is a directed E-path of exactly n edges from v to w. Define it recursively by Walk E 0 v w := v = w and Walk E (n+1) v w := ∃ u, E v u ∧ Walk E n u w.",
+        "depends_on": []
+      },
+      {
+        "id": "def_2",
+        "kind": "definition",
+        "source_ref": "“The outgoing set of a vertex v is the set of all the vertices to which v is E-connected.”",
+        "lean_name": "Outgoing",
+        "informal_statement": "For E : V → V → Prop and v : V, Outgoing E v is the set {w : V | E v w}.",
+        "depends_on": []
+      },
+      {
+        "id": "def_3",
+        "kind": "definition",
+        "source_ref": "“Cantor's (anti-)diagonal set is the set of all unlooped vertices.”",
+        "lean_name": "AntiDiagonal",
+        "informal_statement": "For a relation E on V, AntiDiagonal E is the set {v : V | ¬ E v v}.",
+        "depends_on": []
+      },
+      {
+        "id": "def_4",
+        "kind": "definition",
+        "source_ref": "“Let D_n be the set of all the vertices that are not connected to themselves by an E-path of length n+1.”",
+        "lean_name": "FiniteDiag",
+        "informal_statement": "For E on V and n : Nat, FiniteDiag E n is the set {v : V | ¬ Walk E (n+1) v v}. Thus FiniteDiag E 0 is intended to be the ordinary anti-diagonal.",
+        "depends_on": [
+          "def_1"
+        ]
+      },
+      {
+        "id": "def_5",
+        "kind": "definition",
+        "source_ref": "“Let D_∞ be the set of all the vertices for which there is no infinite path starting from them.”",
+        "lean_name": "InfiniteDiag",
+        "informal_statement": "For E on V, InfiniteDiag E is the set of vertices v for which there is no function f : Nat → V satisfying f 0 = v and E (f n) (f (n+1)) for every n : Nat.",
+        "depends_on": []
+      },
+      {
+        "id": "def_6",
+        "kind": "definition",
+        "source_ref": "“D_S = ⋂_{n∈S} D_n with the convention D_0 = D.”",
+        "lean_name": "SetDiag",
+        "informal_statement": "For E on V and S : Set Nat, SetDiag E S is the intersection ⋂ n ∈ S, FiniteDiag E n.",
+        "depends_on": [
+          "def_4"
+        ]
+      },
+      {
+        "id": "lem_1",
+        "kind": "lemma",
+        "source_ref": "“w_1E⋯Ew_nEvEw_1” in the finite-path diagonal argument",
+        "lean_name": "walk_append",
+        "informal_statement": "If Walk E m v u and Walk E n u w, then Walk E (m+n) v w.",
+        "depends_on": [
+          "def_1"
+        ]
+      },
+      {
+        "id": "lem_2",
+        "kind": "lemma",
+        "source_ref": "“vEvE⋯EvE⋯” in the proof that looped vertices are excluded from the diagonal sets",
+        "lean_name": "loop_walk",
+        "informal_statement": "If E v v, then Walk E n v v for every n : Nat.",
+        "depends_on": [
+          "def_1"
+        ]
+      },
+      {
+        "id": "lem_3",
+        "kind": "lemma",
+        "source_ref": "“w_1E⋯Ew_nEvEw_1” in the proof for D_n and D_S",
+        "lean_name": "closed_walk_rotate",
+        "informal_statement": "If Walk E (n+1) v v, then there exists u : V such that E v u and Walk E (n+1) u u.",
+        "depends_on": [
+          "def_1",
+          "lem_1"
+        ]
+      },
+      {
+        "id": "lem_4",
+        "kind": "lemma",
+        "source_ref": "“with the convention D_0 = D.”",
+        "lean_name": "finiteDiag_zero",
+        "informal_statement": "For every relation E on V, FiniteDiag E 0 = AntiDiagonal E.",
+        "depends_on": [
+          "def_1",
+          "def_3",
+          "def_4"
+        ]
+      },
+      {
+        "id": "thm_1",
+        "kind": "theorem",
+        "source_ref": "“Therefore, we have D ≠ Out(v) for each and every vertex v∈V.”",
+        "lean_name": "antiDiagonal_ne_outgoing",
+        "informal_statement": "For every relation E on V and every v : V, AntiDiagonal E ≠ Outgoing E v.",
+        "depends_on": [
+          "def_2",
+          "def_3"
+        ]
+      },
+      {
+        "id": "thm_2",
+        "kind": "theorem",
+        "source_ref": "“We now prove that none of D_n/D_∞/D_S can be the outgoing set of a vertex.”",
+        "lean_name": "finiteDiag_ne_outgoing",
+        "informal_statement": "For every relation E on V, every n : Nat, and every v : V, FiniteDiag E n ≠ Outgoing E v. This includes the convention n = 0.",
+        "depends_on": [
+          "def_2",
+          "def_4",
+          "lem_2",
+          "lem_3"
+        ]
+      },
+      {
+        "id": "thm_3",
+        "kind": "theorem",
+        "source_ref": "“We now prove that none of D_n/D_∞/D_S can be the outgoing set of a vertex.”",
+        "lean_name": "infiniteDiag_ne_outgoing",
+        "informal_statement": "For every relation E on V and every v : V, InfiniteDiag E ≠ Outgoing E v.",
+        "depends_on": [
+          "def_2",
+          "def_5"
+        ]
+      },
+      {
+        "id": "thm_4",
+        "kind": "theorem",
+        "source_ref": "“Fix S to be a nonempty set of natural numbers” and “none of D_n/D_∞/D_S can be the outgoing set of a vertex.”",
+        "lean_name": "setDiag_ne_outgoing",
+        "informal_statement": "Let E be a relation on V and let S : Set Nat be nonempty. For every v : V, SetDiag E S ≠ Outgoing E v.",
+        "depends_on": [
+          "def_2",
+          "def_4",
+          "def_6",
+          "lem_2",
+          "lem_3"
+        ]
+      },
+      {
+        "id": "cor_1",
+        "kind": "corollary",
+        "source_ref": "“Cantor's Powerset Theorem, Graph--Theoretically”",
+        "lean_name": "no_surjective_to_powerset",
+        "informal_statement": "For every type V and every function f : V → Set V, f is not surjective. Equivalently, no function from V onto its powerset exists.",
+        "depends_on": [
+          "def_2",
+          "def_3",
+          "thm_1"
+        ]
+      }
+    ],
+    "formalization_strategy": "Represent a directed graph by an arbitrary type V and relation E : V → V → Prop, which avoids unnecessary graph-wrapper structures. Use a recursively defined exact-length Walk predicate; prove concatenation, repeated-loop walks, and rotation of closed walks once, then reuse them for all finite and indexed diagonal arguments. The ordinary diagonal theorem follows by splitting on E v v. For finite diagonals, assume inclusion in Outgoing E v: a loop supplies a counterexample immediately, while a non-loop forces a closed walk whose first successor is an outgoing vertex lying outside the diagonal. For the infinite case, use the constant sequence in the looped case and the shifted tail of a witness sequence in the non-looped case. For SetDiag, use S.Nonempty and classical logic to extract an index n ∈ S for which a nonmember has a closed walk, then rotate that walk. Finally, specialize E to the relation induced by f v, namely E v w iff w ∈ f v; Outgoing E v is then f v, so the anti-diagonal theorem directly gives Cantor's non-surjectivity result. All proofs use standard Lean/Mathlib classical logic and no custom axioms."
+  },
+  "audit": {
+    "project_dir": "papers/arxiv_2602_13663",
+    "config": {
+      "ok": true,
+      "config_file": "lakefile.toml",
+      "toolchain": "leanprover/lean4:v4.36.0",
+      "errors": []
+    },
+    "static_scan": {
+      "ok": true,
+      "violations": []
+    },
+    "lake_build": {
+      "ok": true,
+      "skipped": true
+    },
+    "axiom_audit": {
+      "ok": true,
+      "checked_count": 10,
+      "disallowed": {},
+      "results": {
+        "Paper.nonvacuity_witness": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "Paper.closed_walk_rotate": [],
+        "Paper.loop_walk": [],
+        "Paper.finiteDiag_zero": [
+          "propext",
+          "Quot.sound"
+        ],
+        "Paper.setDiag_ne_outgoing": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "Paper.no_surjective_to_powerset": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "Paper.walk_append": [],
+        "Paper.infiniteDiag_ne_outgoing": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "Paper.antiDiagonal_ne_outgoing": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "Paper.finiteDiag_ne_outgoing": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ]
+      },
+      "kernel_hygiene_ok": true,
+      "kernel_issues": [],
+      "disproof_junk_uses": [],
+      "nonvacuity_witnesses": [
+        "Paper.nonvacuity_witness"
+      ],
+      "note": null
+    },
+    "linter_audit": {
+      "ok": true,
+      "skipped": false,
+      "checked_decls": 22,
+      "linters_run": 15,
+      "issues": []
+    },
+    "submission": null,
+    "passed": true
+  },
+  "alignment": {
+    "overall_verdict": "minor_notes",
+    "misformalization_detected": false,
+    "nonvacuity_checked": "verified",
+    "junk_value_risk": "none",
+    "summary": "The main constructions and non-equality results are faithfully represented, including the length offset, the n = 0 convention, infinite chains, and the essential nonemptiness of S. The Lean statements harmlessly allow empty carrier types and include the standard arbitrary-function form of Cantor's theorem. The only notable omission is the paper's explicit observation D_infinity ⊆ D_n ⊆ D for n > 0, for which no final declaration is listed.",
+    "discrepancies": [
+      {
+        "paper_item": "Explicit inclusion observation after the main proof",
+        "lean_declaration": "none",
+        "severity": "minor",
+        "paper_claim": "D_infinity ⊆ D_n ⊆ D for every n > 0, and D_S = ⋂_{n∈S} D_n with D_0 = D.",
+        "blind_lean_meaning": "The definitions make the intersection identity and D_0 = D explicit, but no listed theorem states the two nontrivial inclusions D_infinity ⊆ D_n and D_n ⊆ D.",
+        "explanation": "These are valid consequences of the definitions and Paper.loop_walk, but they are not formalized as standalone declarations. This is an omitted secondary observation rather than a failure to capture the paper's main non-equality results."
+      },
+      {
+        "paper_item": "Definition of D_n and later convention D_0 = D",
+        "lean_declaration": "Paper.finiteDiag_ne_outgoing",
+        "severity": "none",
+        "paper_claim": "The paper initially introduces D_n for positive integers n and later adopts the convention D_0 = D.",
+        "blind_lean_meaning": "FiniteDiag E n is defined for every natural n, including n = 0, and Paper.finiteDiag_zero identifies FiniteDiag E 0 with AntiDiagonal E.",
+        "explanation": "This is a harmless and exact extension of the paper's convention. The theorem for all natural n includes the paper's positive-n claim and additionally proves the n = 0 case."
+      },
+      {
+        "paper_item": "Definition of a directed graph",
+        "lean_declaration": "Paper.Outgoing",
+        "severity": "none",
+        "paper_claim": "A directed graph has a nonempty vertex set V and edge relation E ⊆ V².",
+        "blind_lean_meaning": "The Lean development uses an arbitrary type V and relation E : V → V → Prop, without a bundled nonemptiness field.",
+        "explanation": "A Prop-valued relation is equivalent to a subset of V². Allowing V to be empty is a harmless generalization; the graph non-equality theorems quantify over a vertex v, so every substantive graph instance is nonempty. The remaining definitions and standard Cantor theorem also remain valid for empty types."
+      }
+    ],
+    "entries": [
+      {
+        "paper_item": "Finite E-path notation",
+        "paper_quote": "vEw_1E⋯Ew_nEv",
+        "lean_declaration": "Paper.Walk",
+        "hypotheses_match": "exact",
+        "conclusion_match": "exact",
+        "status": "aligned",
+        "notes": "Walk E k v w correctly represents an E-walk of exactly k edges, allowing repetitions. The zero-length case is reflexivity, as needed for path concatenation."
+      },
+      {
+        "paper_item": "Outgoing-set definition",
+        "paper_quote": "Out(v) = {w ∈ V | vEw}",
+        "lean_declaration": "Paper.Outgoing",
+        "hypotheses_match": "exact",
+        "conclusion_match": "exact",
+        "status": "aligned",
+        "notes": "The Lean set is precisely the collection of vertices reached by one outgoing edge from v."
+      },
+      {
+        "paper_item": "Cantor anti-diagonal construction",
+        "paper_quote": "D = {u ∈ V | ¬uEu}",
+        "lean_declaration": "Paper.AntiDiagonal",
+        "hypotheses_match": "exact",
+        "conclusion_match": "exact",
+        "status": "aligned",
+        "notes": "AntiDiagonal E is exactly the set of unlooped vertices."
+      },
+      {
+        "paper_item": "Finite diagonal construction",
+        "paper_quote": "D_n = {v ∈ V | there are no w_1,⋯,w_n with vEw_1E⋯Ew_nEv}",
+        "lean_declaration": "Paper.FiniteDiag",
+        "hypotheses_match": "exact",
+        "conclusion_match": "exact",
+        "status": "aligned",
+        "notes": "The Lean definition excludes a closed walk of exactly n + 1 edges. This matches the paper's n intermediate vertices and the stated length n + 1."
+      },
+      {
+        "paper_item": "Infinite diagonal construction",
+        "paper_quote": "D_infinity = {v ∈ V | there are no w_1,⋯,w_n,⋯ with vEw_1E⋯Ew_nE⋯}",
+        "lean_declaration": "Paper.InfiniteDiag",
+        "hypotheses_match": "exact",
+        "conclusion_match": "exact",
+        "status": "aligned",
+        "notes": "The function f with f 0 = v and E (f n) (f (n + 1)) is exactly the paper's Nat-indexed infinite E-chain. No injectivity condition is added, correctly allowing repeated vertices."
+      },
+      {
+        "paper_item": "Set-indexed diagonal construction",
+        "paper_quote": "D_S = ⋂_{n∈S} D_n with the convention D_0 = D",
+        "lean_declaration": "Paper.SetDiag",
+        "hypotheses_match": "exact",
+        "conclusion_match": "exact",
+        "status": "aligned",
+        "notes": "SetDiag E S is the intersection of FiniteDiag E n over n ∈ S. Since FiniteDiag E 0 is the anti-diagonal, this exactly implements the paper's convention."
+      },
+      {
+        "paper_item": "Finite-path concatenation used implicitly in the proof",
+        "paper_quote": "w_1E⋯Ew_nEvEw_1",
+        "lean_declaration": "Paper.walk_append",
+        "hypotheses_match": "exact",
+        "conclusion_match": "exact",
+        "status": "aligned",
+        "notes": "The declaration correctly composes walks of lengths m and n into one of length m + n, with no hidden relation assumptions."
+      },
+      {
+        "paper_item": "Looped vertices are outside every variant of the diagonal",
+        "paper_quote": "vEvE⋯EvE⋯",
+        "lean_declaration": "Paper.loop_walk",
+        "hypotheses_match": "exact",
+        "conclusion_match": "exact",
+        "status": "aligned",
+        "notes": "A self-loop yields closed walks of every natural length by repetition, including the zero-length case by reflexivity. This supports the paper's argument for D_n, D_infinity, and D_S."
+      },
+      {
+        "paper_item": "Rotation of a closed finite walk",
+        "paper_quote": "w_1E⋯Ew_nEvEw_1",
+        "lean_declaration": "Paper.closed_walk_rotate",
+        "hypotheses_match": "exact",
+        "conclusion_match": "exact",
+        "status": "aligned",
+        "notes": "From a closed walk of length n + 1 based at v, the declaration obtains the first successor u and a closed walk of the same length based at u. This is precisely the rotation used in the paper."
+      },
+      {
+        "paper_item": "Convention D_0 = D",
+        "paper_quote": "with the convention D_0 = D",
+        "lean_declaration": "Paper.finiteDiag_zero",
+        "hypotheses_match": "exact",
+        "conclusion_match": "exact",
+        "status": "aligned",
+        "notes": "A one-edge closed walk at v is exactly a self-loop E v v, so FiniteDiag E 0 equals AntiDiagonal E."
+      },
+      {
+        "paper_item": "Cantor anti-diagonal is not an outgoing set",
+        "paper_quote": "Therefore, we have D ≠ Out(v) for each and every vertex v ∈ V.",
+        "lean_declaration": "Paper.antiDiagonal_ne_outgoing",
+        "hypotheses_match": "exact",
+        "conclusion_match": "exact",
+        "status": "aligned",
+        "notes": "The theorem states the paper's conclusion for every vertex and arbitrary relation, without invented assumptions."
+      },
+      {
+        "paper_item": "Finite diagonal is not an outgoing set",
+        "paper_quote": "none of D_n/D_infinity/D_S can be the outgoing set of a vertex",
+        "lean_declaration": "Paper.finiteDiag_ne_outgoing",
+        "hypotheses_match": "weaker",
+        "conclusion_match": "exact",
+        "status": "aligned",
+        "notes": "The paper initially takes n positive, whereas Lean treats every n : Nat. The extra n = 0 case is exactly the anti-diagonal case and is not a misformalization."
+      },
+      {
+        "paper_item": "Infinite diagonal is not an outgoing set",
+        "paper_quote": "none of D_n/D_infinity/D_S can be the outgoing set of a vertex",
+        "lean_declaration": "Paper.infiniteDiag_ne_outgoing",
+        "hypotheses_match": "exact",
+        "conclusion_match": "exact",
+        "status": "aligned",
+        "notes": "The theorem exactly expresses the paper's claim for D_infinity and does not require finiteness, decidability, or choice principles as hypotheses."
+      },
+      {
+        "paper_item": "Set-indexed diagonal is not an outgoing set",
+        "paper_quote": "Fix S to be a nonempty set of natural numbers",
+        "lean_declaration": "Paper.setDiag_ne_outgoing",
+        "hypotheses_match": "exact",
+        "conclusion_match": "exact",
+        "status": "aligned",
+        "notes": "The explicit S.Nonempty hypothesis matches the paper and is necessary: for empty S, SetDiag E S is all of V and may equal an outgoing set."
+      },
+      {
+        "paper_item": "Nonemptiness of the graph instances and assumptions",
+        "paper_quote": "A directed graph is a pair G = (V,E), where V is a nonempty set of vertices",
+        "lean_declaration": "Paper.nonvacuity_witness",
+        "hypotheses_match": "exact",
+        "conclusion_match": "stronger",
+        "status": "aligned",
+        "notes": "The existential witness supplies a vertex, hence a nonempty carrier, together with a nonempty S and simultaneous instances of all diagonal non-equality statements. Its restriction to Type 0 is only a smallness choice and does not create vacuity."
+      },
+      {
+        "paper_item": "Cantor's powerset theorem",
+        "paper_quote": "there should exist a set of vertices that is not the outgoing set of any vertex",
+        "lean_declaration": "Paper.no_surjective_to_powerset",
+        "hypotheses_match": "weaker",
+        "conclusion_match": "stronger",
+        "status": "aligned",
+        "notes": "This is the standard stronger form of Cantor's theorem for an arbitrary f : V → Set V. It includes empty and infinite types and is not used as a replacement for the paper's explicit graph-theoretic diagonal theorems, which are also present."
+      }
+    ],
+    "formalization_notes": [
+      "The finite-walk length convention is correct: D_n excludes closed walks of length n + 1.",
+      "FiniteDiag E 0 = AntiDiagonal E exactly implements the paper's D_0 convention.",
+      "InfiniteDiag correctly models infinite Nat-indexed chains and permits repeated vertices and edges.",
+      "SetDiag is exactly the intersection over S, and its S.Nonempty theorem hypothesis faithfully matches the source.",
+      "The empty-S behavior is not hidden: SetDiag E ∅ = V, and the main set-diagonal theorem excludes this case for good mathematical reason.",
+      "Allowing empty Lean carrier types is a harmless extension; all graph non-equality results quantify over a vertex and therefore instantiate only nonempty carriers.",
+      "No totalized junk values, partial operations, or vacuous False hypotheses are present.",
+      "The paper's explicit inclusion observation D_infinity ⊆ D_n ⊆ D for n > 0 has no dedicated final theorem among the listed declarations."
+    ],
+    "audit_method": "blind_backtranslation",
+    "blind_backtranslation": {
+      "definitions": [
+        {
+          "lean_name": "Paper.Walk",
+          "mathematical_meaning": "For any universe u, type V : Type u, and binary relation E : V → V → Prop, Walk E : Nat → V → V → Prop is recursively defined as follows. Walk E 0 v w holds exactly when v = w. Walk E (n + 1) v w holds exactly when there exists u : V such that E v u and Walk E n u w. Thus Walk E n v w asserts the existence of an E-walk of exactly n directed edges from v to w, with repeated vertices and edges allowed.",
+          "edge_cases_or_caveats": "At length 0, the endpoints must be equal; this is not an empty-walk relation between arbitrary endpoints. At positive length, the relation is existentially quantified and need not be deterministic or functional. There are no assumptions such as reflexivity, irreflexivity, transitivity, decidability, or finiteness."
+        },
+        {
+          "lean_name": "Paper.Outgoing",
+          "mathematical_meaning": "For any type V : Type u, relation E : V → V → Prop, and vertex v : V, Outgoing E v is the set {w : V | E v w}; that is, the set of all vertices w to which E has an edge from v.",
+          "edge_cases_or_caveats": "The set may be empty or arbitrary. There is no totality or finiteness assumption on E or V."
+        },
+        {
+          "lean_name": "Paper.AntiDiagonal",
+          "mathematical_meaning": "For any type V : Type u and relation E : V → V → Prop, AntiDiagonal E is the set {v : V | ¬ E v v}; that is, the set of vertices that do not have an E-loop to themselves.",
+          "edge_cases_or_caveats": "This tests only the single edge E v v. It imposes no condition on edges between distinct vertices."
+        },
+        {
+          "lean_name": "Paper.FiniteDiag",
+          "mathematical_meaning": "For any type V : Type u, relation E : V → V → Prop, and natural number n : Nat, FiniteDiag E n is the set {v : V | ¬ Walk E (n + 1) v v}. Thus v belongs to FiniteDiag E n exactly when there is no E-walk of exactly n + 1 edges starting and ending at v.",
+          "edge_cases_or_caveats": "The parameter n is offset by one: FiniteDiag E 0 excludes vertices having a closed walk of length 1, not length 0. Since every vertex has a length-0 closed walk by the definition of Walk, no length-0 case is tested. Repeated vertices and edges are allowed in the excluded walks."
+        },
+        {
+          "lean_name": "Paper.InfiniteDiag",
+          "mathematical_meaning": "For any type V : Type u and relation E : V → V → Prop, InfiniteDiag E is the set {v : V | ¬ ∃ f : Nat → V, f 0 = v ∧ ∀ n : Nat, E (f n) (f (n + 1))}. Thus v belongs to InfiniteDiag E exactly when there is no infinite Nat-indexed E-chain f starting at v and satisfying E (f n) (f (n + 1)) for every natural n.",
+          "edge_cases_or_caveats": "The function f is not required to be injective, periodic-free, or otherwise constrained; vertices and edges may repeat. The chain starts at index 0 and follows one E-edge at every successive index. No choice, finiteness, or decidability assumptions are present."
+        },
+        {
+          "lean_name": "Paper.SetDiag",
+          "mathematical_meaning": "For any type V : Type u, relation E : V → V → Prop, and set S : Set Nat, SetDiag E S is the set {v : V | ∀ n ∈ S, v ∈ FiniteDiag E n}. Equivalently, it is the intersection over n ∈ S of FiniteDiag E n: v belongs to SetDiag E S exactly when, for every n in S, there is no closed E-walk of length n + 1 based at v.",
+          "edge_cases_or_caveats": "If S is empty, the universal condition is vacuous, so SetDiag E S is all of V. For each n ∈ S, the tested closed-walk length is n + 1."
+        }
+      ],
+      "theorems": [
+        {
+          "lean_name": "Paper.walk_append",
+          "ambient_assumptions": "For every universe u, type V : Type u, relation E : V → V → Prop, natural numbers m n : Nat, and vertices v u w : V. There are no typeclass assumptions.",
+          "hypotheses_plain": "Walk E m v u holds, and Walk E n u w holds.",
+          "conclusion_plain": "Walk E (m + n) v w holds.",
+          "suspicious_weakening_or_vacuity": "none"
+        },
+        {
+          "lean_name": "Paper.loop_walk",
+          "ambient_assumptions": "For every universe u, type V : Type u, relation E : V → V → Prop, vertex v : V, and natural number n : Nat. There are no typeclass assumptions.",
+          "hypotheses_plain": "E v v holds.",
+          "conclusion_plain": "Walk E n v v holds.",
+          "suspicious_weakening_or_vacuity": "none; this includes n = 0, where the conclusion follows from v = v, and every positive n, where the self-loop can be repeated."
+        },
+        {
+          "lean_name": "Paper.closed_walk_rotate",
+          "ambient_assumptions": "For every universe u, type V : Type u, relation E : V → V → Prop, natural number n : Nat, and vertex v : V. There are no typeclass assumptions.",
+          "hypotheses_plain": "Walk E (n + 1) v v holds.",
+          "conclusion_plain": "There exists u : V such that E v u holds and Walk E (n + 1) u u holds.",
+          "suspicious_weakening_or_vacuity": "none; the conclusion retains the closed-walk length n + 1 rather than reducing it to n. The n = 0 case is included."
+        },
+        {
+          "lean_name": "Paper.finiteDiag_zero",
+          "ambient_assumptions": "For every universe u, type V : Type u, and relation E : V → V → Prop. There are no typeclass assumptions.",
+          "hypotheses_plain": "None.",
+          "conclusion_plain": "FiniteDiag E 0 = AntiDiagonal E as sets of vertices.",
+          "suspicious_weakening_or_vacuity": "none; this includes empty types and arbitrary relations."
+        },
+        {
+          "lean_name": "Paper.antiDiagonal_ne_outgoing",
+          "ambient_assumptions": "For every universe u, type V : Type u, relation E : V → V → Prop, and vertex v : V. There are no typeclass assumptions.",
+          "hypotheses_plain": "None beyond the ambient type, relation, and distinguished vertex.",
+          "conclusion_plain": "AntiDiagonal E ≠ Outgoing E v; the set of vertices without self-loops is not equal to the outgoing-neighbor set of v.",
+          "suspicious_weakening_or_vacuity": "none"
+        },
+        {
+          "lean_name": "Paper.finiteDiag_ne_outgoing",
+          "ambient_assumptions": "For every universe u, type V : Type u, relation E : V → V → Prop, natural number n : Nat, and vertex v : V. There are no typeclass assumptions.",
+          "hypotheses_plain": "None beyond the ambient type, relation, natural number, and distinguished vertex.",
+          "conclusion_plain": "FiniteDiag E n ≠ Outgoing E v; the set of vertices having no closed walk of length n + 1 is not equal to the outgoing-neighbor set of v.",
+          "suspicious_weakening_or_vacuity": "none; the statement covers every n : Nat, including n = 0."
+        },
+        {
+          "lean_name": "Paper.infiniteDiag_ne_outgoing",
+          "ambient_assumptions": "For every universe u, type V : Type u, relation E : V → V → Prop, and vertex v : V. There are no typeclass assumptions.",
+          "hypotheses_plain": "None beyond the ambient type, relation, and distinguished vertex.",
+          "conclusion_plain": "InfiniteDiag E ≠ Outgoing E v; the set of vertices from which no infinite Nat-indexed E-chain starts is not equal to the outgoing-neighbor set of v.",
+          "suspicious_weakening_or_vacuity": "none"
+        },
+        {
+          "lean_name": "Paper.setDiag_ne_outgoing",
+          "ambient_assumptions": "For every universe u, type V : Type u, relation E : V → V → Prop, set S : Set Nat, and vertex v : V. There are no typeclass assumptions.",
+          "hypotheses_plain": "S.Nonempty, meaning there exists a natural number n such that n ∈ S.",
+          "conclusion_plain": "SetDiag E S ≠ Outgoing E v.",
+          "suspicious_weakening_or_vacuity": "The nonemptiness hypothesis is an explicit restriction and is generally necessary: if S is empty, SetDiag E S is all of V and can equal Outgoing E v, for example when E is the universal relation."
+        },
+        {
+          "lean_name": "Paper.nonvacuity_witness",
+          "ambient_assumptions": "No ambient variables or typeclasses are declared. The existentially quantified carrier V has type Type, i.e. universe 0.",
+          "hypotheses_plain": "None; all required objects and properties are part of the existential conclusion.",
+          "conclusion_plain": "There exist a type V : Type, a relation E : V → V → Prop, a set S : Set Nat, and a vertex v : V such that S is nonempty, SetDiag E S ≠ Outgoing E v, FiniteDiag E 0 ≠ Outgoing E v, AntiDiagonal E ≠ Outgoing E v, and InfiniteDiag E ≠ Outgoing E v.",
+          "suspicious_weakening_or_vacuity": "The witness is required to lie in Type 0 rather than an arbitrary universe Type u. This is a universe restriction, but the assertion is not vacuous and supplies a concrete-smallness witness in the encoded statement."
+        },
+        {
+          "lean_name": "Paper.no_surjective_to_powerset",
+          "ambient_assumptions": "For every universe u, type V : Type u, and function f : V → Set V. There are no typeclass assumptions.",
+          "hypotheses_plain": "None.",
+          "conclusion_plain": "¬ Function.Surjective f; equivalently, there exists a subset A : Set V such that no v : V satisfies f v = A.",
+          "suspicious_weakening_or_vacuity": "none; the statement includes empty and infinite types and assumes neither finiteness nor decidable equality."
+        }
+      ]
+    },
+    "stripped_signatures_chars": 2271
+  }
+}

@@ -1,0 +1,29 @@
+=== Paper Verification Report: arxiv_2612_16887 ===
+Title: A Short Combinatorial Proof of the Eventown Theorem
+Model: MiniMax-M4
+Iterations: 6
+LLM Usage: {"calls": 2, "prompt_tokens": 18566, "completion_tokens": 10783, "total_tokens": 29349}
+Toolchain: leanprover/lean4:v4.36.0
+
+=== Compliance Audit: PASS ===
+[1/4] Config & Toolchain : OK
+[2/4] Forbidden Tokens   : OK (0 violations)
+[3/4] lake build         : OK
+[4/4] Kernel Axiom Audit : OK (checked 9 declarations)
+      - Paper.card_inter_symmDiff_add_two_mul_card_inter: ['propext', 'Classical.choice', 'Quot.sound']
+      - Paper.card_le_two_pow_card_of_distinguishes: ['propext', 'Classical.choice', 'Quot.sound']
+      - Paper.eventown_bound_sharp: ['propext', 'Classical.choice', 'Quot.sound']
+      - Paper.eventown_card_le: ['propext', 'Classical.choice', 'Quot.sound']
+      - Paper.exists_inclusionMinimalDistinguishes: ['propext', 'Classical.choice', 'Quot.sound']
+      - Paper.isEventown_compl_distinguishes: ['propext', 'Classical.choice', 'Quot.sound']
+      - Paper.isEventown_even_card_inter_symmDiff: ['propext', 'Classical.choice', 'Quot.sound']
+      - Paper.pairedUnionFamily_card: ['propext', 'Classical.choice', 'Quot.sound']
+      - Paper.pairedUnionFamily_isEventown: ['propext', 'Classical.choice', 'Quot.sound']
+
+=== SHA-256 Checksums ===
+1179fa3849e7501423843c2450cb1a19a7dacbfcf75ff9a2342167ea10e55b6a  README.md
+da8c2a2fc56f00fa7e00ae15fc945d9324fba7761cdefd815c4582158a6a259a  formalization.yaml
+582a63f8f9c5128067b688778c1051cf1464c3ca9d57b9325025c051c29b774a  lean-toolchain
+e807cea8d13dcf105d1630c2d4a21a64df54417b4bb57f5b2cf175f6dbf40819  lakefile.toml
+3a70cb28303a116fc9fd24bbef17669941fd76c802d3a774c379b65f52d01a8e  Paper.lean
+729e936618fab085b2c5e3232f8f026dfa53aea4a0c44a528aa2817c9a58c903  Paper/Main.lean

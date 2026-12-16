@@ -1,0 +1,41 @@
+=== Conjecture 00000009493 Verification Report ===
+Toolchain: leanprover/lean4:v4.36.0
+
+=== 1. Lean 4 Full Build & Compliance Audit ===
+=== Lean 4 Compliance Audit: PASS ===
+Project: ./lean
+[1/4] Config & Toolchain : OK (leanprover/lean4:v4.36.0)
+[2/4] Forbidden Tokens   : OK (0 violations)
+[3/4] lake build         : OK
+[4/4] Kernel Axiom Audit : OK (checked 6 declarations)
+      - Solution.TLMC.DeMilloLipton.zeroCount_mul: ['propext', 'Classical.choice', 'Quot.sound']
+      - Solution.TLMC.DeMilloLipton.totalDegree_mul_eq: ['propext', 'Classical.choice', 'Quot.sound']
+      - Solution.TLMC.DeMilloLipton.zeroCount_bound: ['propext', 'Classical.choice', 'Quot.sound']
+      - Solution.TLMC.DeMilloLipton.product_zero_control: ['propext', 'Classical.choice', 'Quot.sound']
+      - Solution.TLMC.DeMilloLipton.no_full_grid_zero: ['propext', 'Classical.choice', 'Quot.sound']
+      - Solution.TLMC.DeMilloLipton.coordinate_factor_sharp: ['propext', 'Classical.choice', 'Quot.sound']
+[5/5] Submission Package : OK
+
+=== 2. Strict Direct Compilation Check (-DwarningAsError=true) ===
+STRICT DIRECT COMPILE: PASS (0 warnings, 0 errors)
+
+=== 3. Independent Python Verification (verify.py) ===
+field         grid degree polynomials max Z/bound
+   F2    (2, 2, 2)      2        1023           1
+   F3       (3, 3)      2        1751           1
+    Q       (2, 3)      2        2479           1
+    Q       (3, 3)      2        3207           1
+    Q       (3, 4)      3       62255           1
+
+SUMMARY: 62255 nonzero polynomials, 124 product checks, 14 sharp coordinate-factor checks, 124993 assertions
+maximum observed Z/bound ratio: 1
+
+=== 4. SHA-256 Checksums ===
+cd36a2e5041bb0a998222692b4fff1c744d288861e5ed9a27a743e6135d4170b  README.md
+30ace79ffe115e5040b923ea8763a3f7ff9b6047a77dae5518ff10dfa45b54c8  proof.tex
+ae2d5863d481e4cf3635f752fa101ddecbac1ae58417d76075a1a2847f7eb5ee  proof.pdf
+dced3673eaaf4a494464b9c412f3a4303e09e2b422131c2b8d2c02a68f800d04  verify.py
+582a63f8f9c5128067b688778c1051cf1464c3ca9d57b9325025c051c29b774a  lean/lean-toolchain
+1335c0933bcaf4e844482621e7295ba5755f9e3897aabdcfebe55358a2d4ee66  lean/lakefile.toml
+8ed30a086236b2f777329ce360919b94075d4d3218db1c67cf24444e259abe49  lean/Solution.lean
+254e25a5442315f73307634c4765786b7f86e810e3d0afcfa44baefccd12f423  lean/Solution/Main.lean

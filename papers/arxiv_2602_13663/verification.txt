@@ -1,0 +1,32 @@
+=== Paper Verification Report: arxiv_2602_13663 ===
+Title: Cantor's Powerset Theorem, Graph-Theoretically
+Mode: staged
+Model: MiniMax-M4
+Attempts: 11
+LLM Usage: {"calls": 17, "prompt_tokens": 116762, "completion_tokens": 53917, "reasoning_tokens": 36262, "total_tokens": 170679}
+Toolchain: leanprover/lean4:v4.36.0
+
+=== Compliance Audit: PASS ===
+[1/5] Config & Toolchain : OK
+[2/5] Forbidden Tokens   : OK (0 violations)
+[3/5] lake build         : OK
+[4/5] Kernel Axiom Audit : OK (checked 10 declarations)
+[5/5] Official Linter    : OK (15 linters, 0 issues)
+      - Paper.antiDiagonal_ne_outgoing: ['propext', 'Classical.choice', 'Quot.sound']
+      - Paper.closed_walk_rotate: ['(none)']
+      - Paper.finiteDiag_ne_outgoing: ['propext', 'Classical.choice', 'Quot.sound']
+      - Paper.finiteDiag_zero: ['propext', 'Quot.sound']
+      - Paper.infiniteDiag_ne_outgoing: ['propext', 'Classical.choice', 'Quot.sound']
+      - Paper.loop_walk: ['(none)']
+      - Paper.no_surjective_to_powerset: ['propext', 'Classical.choice', 'Quot.sound']
+      - Paper.nonvacuity_witness: ['propext', 'Classical.choice', 'Quot.sound']
+      - Paper.setDiag_ne_outgoing: ['propext', 'Classical.choice', 'Quot.sound']
+      - Paper.walk_append: ['(none)']
+
+=== SHA-256 Checksums ===
+77af565e30d2e526160c44014657f2154ed98b5ccc7c35a7fef3a6d2b51ac595  README.md
+8083d1df4729200027c585e1d87eb44b3e6456e7780b55bc999b849a7b47f4b2  formalization.yaml
+582a63f8f9c5128067b688778c1051cf1464c3ca9d57b9325025c051c29b774a  lean-toolchain
+37a44de3514c2b69ad92db0fe6dccfbe34a2768c8a33580981f01fe3fdb53736  lakefile.toml
+3a70cb28303a116fc9fd24bbef17669941fd76c802d3a774c379b65f52d01a8e  Paper.lean
+3d2ab7e4f40e2f0311b8ef24d93247c563886e4754f6eb29fa7859d274e724ba  Paper/Main.lean

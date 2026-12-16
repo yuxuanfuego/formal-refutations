@@ -1,0 +1,48 @@
+# Machine-stamped formalization metadata (v0.4 schema, aligned with formal-papers)
+version: "v0.4"
+
+project:
+  name: "arxiv_2606_10331"
+  library: "Paper"
+  toolchain: "leanprover/lean4:v4.36.0"
+  description: "Complete pure-Mathlib v4.36.0 formalization of Choudhury and Wei (arXiv:2606.10331v4): prime-quadruplet construction, squarefree-semiprime characterization, unconditional p(p+8) ≡ 65 (mod 72) congruence and refutation of Stephan's 64 (mod 72) slip, full prime-power exclusion (Theorem 3.1), conditional McCranie implications, Empirical.lean (n < 65 minimality, Section 4 sieve criterion & OEIS A007530 prefix completeness, boundary counterexamples n=5/45/4 & k=1, and kernel-certified verification of all 166 Appendix A solutions < 10^12), plus BridgeCheck.lean (20 machine-checked theorems proving exact equivalence with Google formal-papers-2026 signatures)."
+
+sources:
+  - title: "Prime Quadruplets and Jump Conditions on Arithmetic Functions"
+    type: "arxiv"
+    ref: "https://arxiv.org/abs/2606.10331v4"
+    arxiv_id: "2606.10331"
+    arxiv_version: "v4"
+    authors:
+      - "Himaghna Roy Choudhury"
+      - "Shicheng Wei"
+
+automation:
+  pipeline: "lean4-math-agent/pipeline/verify_paper.py"
+  mode: "staged"
+  timestamp_utc: "2026-12-15T09:40:52Z"
+  methods:
+    - method: "autonomous"
+      models:
+        - "MiniMax-M4"
+    - method: "agent-assisted"
+      models:
+        - "Antigravity"
+
+status:
+  audit_passed: true
+  sorry_count: 0
+  checked_declarations: 63
+  staged_items_proved: 12
+  staged_items_total: 12
+  axioms:
+    - "Classical.choice"
+    - "Quot.sound"
+    - "propext"
+
+fidelity:
+  overall_verdict: "minor_notes"
+  summary: "Blind Back-Translation audit confirms all mathematical definitions, structural theorems, n < 65 minimality, Section 4 sieve criterion, boundary counterexamples, and all 166 Appendix A soundness/provenance certificates are faithfully aligned and kernel-verified equivalent to Google formal-papers-2026 (Paper/BridgeCheck.lean). Documented scope boundary (independently flagged by Blind Back-Translation and matching Google's README): the negative exhaustiveness claim that no other composite solutions exist in [65, 10^12) originates from the authors' external 32-core C++ sieve run and is not re-executed inside Lean."
+
+review:
+  status: "agent-reviewed"

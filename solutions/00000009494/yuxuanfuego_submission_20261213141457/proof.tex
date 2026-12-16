@@ -1,0 +1,175 @@
+\documentclass[11pt]{article}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amssymb,amsthm,booktabs,geometry,array}
+\geometry{margin=1in}
+
+\newtheorem{theorem}{Theorem}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+\newtheorem{definition}[theorem]{Definition}
+
+\title{Proof of Conjecture 00000009494\\
+\large The Schwartz--Zippel Lemma: Nonvanishing Probability Lower Bound and Sharpness}
+\author{yuxuanfuego}
+\date{December 13, 2026}
+
+\begin{document}
+\maketitle
+
+\section{Official Conjecture Statement and Scope}
+
+Conjecture \texttt{00000009494} (English statement) reads:
+\begin{quote}
+\emph{Definition:} Schwartz--Zippel: randomized zero testing.
+
+\emph{Conjecture:} The SZ zero probability: the nonvanishing probability of random points, with the lower bound of the probability degree ratios.
+\end{quote}
+The companion Chinese statement states identically that Schwartz--Zippel concerns randomized zero testing, and asserts that the nonvanishing probability at random points is bounded below by the corresponding degree-ratio bound.
+
+\paragraph{Scope of the proof.}
+We prove the standard \textbf{Schwartz--Zippel Lemma} over an arbitrary integral domain $R$ in full generality (both on uniform cubes $S^n$ and on general product grids $S_1 \times \dots \times S_n$):
+\begin{enumerate}
+  \item \textbf{Zero-probability upper bound}: for any nonzero $p \in R[X_0, \dots, X_{n-1}]$ of total degree $d = \deg(p)$ and any finite nonempty subset $S \subseteq R$,
+  \[
+    \Pr_{x \sim \mathrm{Unif}(S^n)}[p(x) = 0] \le \frac{\deg(p)}{|S|},
+  \]
+  and on a product grid $\prod_{i=0}^{n-1} S_i$,
+  \[
+    \Pr_{x \sim \mathrm{Unif}(\prod_i S_i)}[p(x) = 0] \le \sum_{i=0}^{n-1} \frac{\deg_{X_i}(p)}{|S_i|}.
+  \]
+  \item \textbf{Nonvanishing-probability lower bound}: taking complements yields
+  \[
+    \Pr_{x \sim \mathrm{Unif}(S^n)}[p(x) \ne 0] \ge 1 - \frac{\deg(p)}{|S|}
+    \qquad \text{and} \qquad
+    \Pr_{x \sim \mathrm{Unif}(\prod_i S_i)}[p(x) \ne 0] \ge 1 - \sum_{i=0}^{n-1} \frac{\deg_{X_i}(p)}{|S_i|}
+  \]
+  (established in exact rational arithmetic over $\mathbb{Q}$ and cast to $\mathbb{R}$).
+  \item \textbf{Randomized identity-testing guarantee}: whenever $\deg(p) < |S|$, the nonvanishing probability is strictly positive and there exists $x \in S^n$ with $p(x) \ne 0$.
+  \item \textbf{Exact sharpness}: for every $n \ge 1$, nonempty finite $S \subseteq R$, and subset $T \subseteq S$ of size $d$, the explicit polynomial $p_T(x) = \prod_{t \in T}(X_0 - t)$ is nonzero of exact total degree $d$ and attains exact equality $\Pr[p_T(x) = 0] = d/|S|$ and $\Pr[p_T(x) \ne 0] = 1 - d/|S|$.
+\end{enumerate}
+
+\section{Definitions}
+
+Let $R$ be an integral domain (\texttt{CommRing R}, \texttt{IsDomain R}) and $n \in \mathbb{N}$.
+For finite nonempty subsets $S_0, \dots, S_{n-1} \subseteq R$ and $p \in R[X_0, \dots, X_{n-1}]$, let $G = \prod_{i=0}^{n-1} S_i$ (so $|G| = \prod_{i=0}^{n-1} |S_i| > 0$).
+Define the exact uniform zero and nonvanishing probabilities:
+\[
+  \mathbb{P}_{G}(p = 0) := \frac{|\{ x \in G : p(x) = 0 \}|}{\prod_{i=0}^{n-1} |S_i|} \in \mathbb{Q},
+  \qquad
+  \mathbb{P}_{G}(p \ne 0) := \frac{|\{ x \in G : p(x) \ne 0 \}|}{\prod_{i=0}^{n-1} |S_i|} \in \mathbb{Q}.
+\]
+When $S_i = S$ for all $i$, we denote these by $\mathbb{P}_{S^n}(p = 0)$ and $\mathbb{P}_{S^n}(p \ne 0)$.
+Partitioning $G$ into $\{x \in G : p(x) = 0\}$ and $\{x \in G : p(x) \ne 0\}$ immediately gives
+\begin{equation}
+\label{eq:complement}
+  \mathbb{P}_{G}(p = 0) + \mathbb{P}_{G}(p \ne 0) = 1.
+\end{equation}
+
+\section{Proof of the Schwartz--Zippel Lemma}
+
+\begin{theorem}[Schwartz--Zippel Lemma]
+\label{thm:sz}
+Let $R$ be an integral domain, let $n \in \mathbb{N}$, and let $p \in R[X_0, \dots, X_{n-1}]$ be a nonzero polynomial.
+\begin{enumerate}
+  \item For any finite nonempty subsets $S_0, \dots, S_{n-1} \subseteq R$,
+  \[
+    \mathbb{P}_{\prod_i S_i}(p = 0) \le \max_{m \in \operatorname{supp}(p)} \sum_{i=0}^{n-1} \frac{m_i}{|S_i|} \le \sum_{i=0}^{n-1} \frac{\deg_{X_i}(p)}{|S_i|},
+  \]
+  and consequently
+  \[
+    \mathbb{P}_{\prod_i S_i}(p \ne 0) \ge 1 - \sum_{i=0}^{n-1} \frac{\deg_{X_i}(p)}{|S_i|}.
+  \]
+  \item For any finite nonempty subset $S \subseteq R$,
+  \[
+    \mathbb{P}_{S^n}(p = 0) \le \frac{\deg(p)}{|S|}
+    \qquad \text{and} \qquad
+    \mathbb{P}_{S^n}(p \ne 0) \ge 1 - \frac{\deg(p)}{|S|}.
+  \]
+\end{enumerate}
+\end{theorem}
+\begin{proof}
+We establish the sharp monomial-supremum bound by induction on $n$.
+For $n = 0$, $p$ is a nonzero constant in $R$, so $p$ has no zeros on the unique empty tuple and $\mathbb{P}(p = 0) = 0 \le 0$.
+
+For $n + 1$, view $p$ via the canonical isomorphism $R[X_0, \dots, X_n] \cong (R[X_1, \dots, X_n])[X_0]$ as a univariate polynomial $p'(X_0)$ over $R[X_1, \dots, X_n]$.
+Let $k = \deg_{X_0}(p')$ and let $p_k \in R[X_1, \dots, X_n]$ be the leading coefficient of $p'$ in $X_0$; since $p \ne 0$, we have $p_k \ne 0$.
+Partition the zero set $\{x = (x_0, x') \in S_0 \times G' : p(x) = 0\}$ (where $G' = \prod_{i=1}^{n} S_i$) according to whether $p_k(x') = 0$:
+\begin{itemize}
+  \item \textbf{Case $p_k(x') = 0$}: for each $x' \in G'$ with $p_k(x') = 0$, there are at most $|S_0|$ choices of $x_0 \in S_0$.
+  Dividing by $|S_0| \cdot |G'|$ cancels $|S_0|$ and yields at most $\mathbb{P}_{G'}(p_k = 0)$.
+  By the induction hypothesis applied to $p_k \ne 0$, this is at most $\max_{m' \in \operatorname{supp}(p_k)} \sum_{i=1}^{n} m'_i / |S_i|$.
+  \item \textbf{Case $p_k(x') \ne 0$}: for each such $x' \in G'$, the univariate specialization $p_{x'}(X_0) = p'(X_0)(x') \in R[X_0]$ has leading coefficient $p_k(x') \ne 0$ in the integral domain $R$, so $p_{x'} \ne 0$ and $\deg(p_{x'}) = k$.
+  Over an integral domain, a nonzero univariate polynomial of degree $k$ has at most $k$ roots in $S_0$.
+  Summing over all at most $|G'|$ choices of $x'$ and dividing by $|S_0| \cdot |G'|$ contributes at most $k / |S_0|$.
+\end{itemize}
+Since every monomial $m' \in \operatorname{supp}(p_k)$ lifts to $(k, m') \in \operatorname{supp}(p)$, adding the two contributions gives
+\[
+  \mathbb{P}_{S_0 \times G'}(p = 0)
+  \le \max_{m' \in \operatorname{supp}(p_k)} \left(\frac{k}{|S_0|} + \sum_{i=1}^{n} \frac{m'_i}{|S_i|}\right)
+  \le \max_{m \in \operatorname{supp}(p)} \sum_{i=0}^{n} \frac{m_i}{|S_i|}.
+\]
+This completes the induction.
+Since $m_i \le \deg_{X_i}(p)$ for every $m \in \operatorname{supp}(p)$, we obtain the coordinate-degree sum bound $\sum_i \deg_{X_i}(p) / |S_i|$.
+When $S_i = S$ for all $i$, $\max_{m \in \operatorname{supp}(p)} \sum_i m_i / |S| = \deg(p) / |S|$.
+Finally, applying the complement identity~\eqref{eq:complement} yields both nonvanishing probability lower bounds.
+\end{proof}
+
+\begin{corollary}[Randomized zero-testing guarantee]
+If $p \in R[X_0, \dots, X_{n-1}]$ is nonzero and $\deg(p) < |S|$, then $\mathbb{P}_{S^n}(p \ne 0) > 0$, and in particular there exists $x \in S^n$ such that $p(x) \ne 0$.
+\end{corollary}
+\begin{proof}
+Since $|S| > \deg(p) \ge 0$, we have $|S| > 0$ and $\deg(p)/|S| < 1$.
+By Theorem~\ref{thm:sz}(2), $\mathbb{P}_{S^n}(p \ne 0) \ge 1 - \deg(p)/|S| > 0$, so the set $\{x \in S^n : p(x) \ne 0\}$ has positive cardinality and is nonempty.
+\end{proof}
+
+\section{Exact Sharpness}
+
+\begin{theorem}[Sharpness of the Schwartz--Zippel bound]
+\label{thm:tight}
+Let $R$ be an integral domain, $n \ge 1$, $S \subseteq R$ finite and nonempty, and $T \subseteq S$ any subset of size $d = |T|$.
+Define $p_T(X_0, \dots, X_{n-1}) := \prod_{t \in T} (X_0 - t) \in R[X_0, \dots, X_{n-1}]$.
+Then $p_T \ne 0$, $\deg(p_T) = d$, and
+\[
+  \mathbb{P}_{S^n}(p_T = 0) = \frac{d}{|S|}, \qquad
+  \mathbb{P}_{S^n}(p_T \ne 0) = 1 - \frac{d}{|S|}.
+\]
+\end{theorem}
+\begin{proof}
+Because $R$ is an integral domain and each factor $X_0 - t$ has coefficient $1$ on $X_0$, each factor is nonzero and so $p_T \ne 0$.
+Each factor has total degree at most $1$, giving $\deg(p_T) \le d$; conversely, viewing $p_T$ as a monic polynomial in $X_0$ over $R[X_1, \dots, X_{n-1}]$ shows that the coefficient of $X_0^d$ is $1 \ne 0$, hence $\deg(p_T) = d$.
+For any $x \in S^n$, $p_T(x) = \prod_{t \in T} (x_0 - t) = 0$ if and only if $x_0 \in T$ (again because $R$ is an integral domain), while $x_1, \dots, x_{n-1} \in S$ are unconstrained.
+Thus $|\{x \in S^n : p_T(x) = 0\}| = |T| \cdot |S|^{n-1} = d |S|^{n-1}$, whence $\mathbb{P}_{S^n}(p_T = 0) = d/|S|$ and $\mathbb{P}_{S^n}(p_T \ne 0) = 1 - d/|S|$.
+\end{proof}
+
+\section{Computational Verification and Semantic Alignment}
+
+The companion script \texttt{verify.py} exhaustively evaluates exact rational zero and nonvanishing probabilities over finite grids in $\mathbb{Z}$ and $\mathbb{F}_p$ ($p \in \{5, 7\}$), confirming the Schwartz--Zippel lower bound on multivariate polynomials of degrees $2$ and $3$ and exact equality on $p_T$ for $n \in \{1, 2, 3\}$ and all $0 \le d \le |S| = 6$.
+
+The complete proof is formalized in Lean~4 (\texttt{leanprover/lean4:v4.36.0} with Mathlib \texttt{v4.36.0}) in \texttt{lean/Solution/Main.lean}.
+Table~\ref{tab:alignment} records the semantic correspondence between Conjecture \texttt{00000009494} and verified Lean~4 declarations.
+
+\begin{table}[htbp]
+\centering
+\small
+\caption{Semantic alignment between Conjecture \texttt{00000009494} and \texttt{lean/Solution/Main.lean}.}
+\label{tab:alignment}
+\begin{tabular}{@{} >{\raggedright\arraybackslash}p{3.8cm} >{\raggedright\arraybackslash}p{6.4cm} >{\raggedright\arraybackslash}p{4.6cm} @{}}
+\toprule
+\textbf{Conjecture Concept} & \textbf{Lean 4 Declaration} & \textbf{Alignment Notes} \\
+\midrule
+Zero / nonvanishing probabilities on $S^n$ & \texttt{zeroProb}, \texttt{nonvanishingProb}, \texttt{nonvanishingProbReal} & Exact uniform ratio over \texttt{Fintype.piFinset} in $\mathbb{Q}$ and $\mathbb{R}$ \\
+Zero-probability upper bound & \texttt{schwartz\_zippel\_zeroProb\_le}, \texttt{schwartz\_zippel\_grid\_\allowbreak zeroProb\_le} & $\mathbb{P}[p(x)=0] \le \deg(p)/|S|$ and $\le \sum_i \deg_i(p)/|S_i|$ \\
+Nonvanishing lower bound (degree ratio) & \texttt{schwartz\_zippel\_\allowbreak nonvanishingProb\_ge}, \texttt{schwartz\_zippel\_\allowbreak nonvanishingProb\_real\_ge} & $\mathbb{P}[p(x)\ne 0] \ge 1 - \deg(p)/|S|$ over $\mathbb{Q}$ and $\mathbb{R}$ \\
+Product-grid nonvanishing bound & \texttt{schwartz\_zippel\_grid\_\allowbreak nonvanishingProb\_ge} & $\mathbb{P}[p(x)\ne 0] \ge 1 - \sum_i \deg_i(p)/|S_i|$ \\
+Randomized zero-testing guarantee & \texttt{schwartz\_zippel\_\allowbreak nonvanishing\_pos\_and\_exists} & $\deg(p) < |S| \implies \mathbb{P}[p\ne 0] > 0 \land \exists x,\, p(x)\ne 0$ \\
+Exact tightness witness & \texttt{tightnessPoly}, \texttt{schwartz\_zippel\_tight} & Explicit $p_T(x)=\prod_{t\in T}(X_0 - t)$ attaining $1 - d/|S|$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Audit summary.}
+Both \texttt{lake build} and direct strict compilation with \texttt{-DwarningAsError=true} on \texttt{Solution/Main.lean} and \texttt{Solution.lean} exit with status~$0$ and zero warnings.
+Static and kernel axiom audits confirm zero occurrences of \texttt{sorry}, \texttt{admit}, \texttt{native\_decide}, \texttt{unsafe}, or custom axioms, with all $14$ declarations depending solely on the standard Lean axioms \{\texttt{propext}, \texttt{Classical.choice}, \texttt{Quot.sound}\}.
+
+\end{document}

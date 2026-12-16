@@ -1,0 +1,74 @@
+=== SHA-256 Checksums ===
+e6c49e0a14eca20aa947b9bd3dfd7b3db199dcfbfb1a23ca79cca7226f95d781  lean/Solution/Main.lean
+8ed30a086236b2f777329ce360919b94075d4d3218db1c67cf24444e259abe49  lean/Solution.lean
+20f678b5739a8bb23a7efec6619939d5a76d94fc98be586b0e444795f7db5499  lean/lakefile.toml
+582a63f8f9c5128067b688778c1051cf1464c3ca9d57b9325025c051c29b774a  lean/lean-toolchain
+c8febb625d2a6466f5cb04754d03b4bf18252addf197219db923dd248a1066ad  verify.py
+efb4e7e0f90e0e198e35ab9a8af727dfc2043815e8775ec4447086a1d29d6d9a  proof.tex
+
+=== verify.py Output ===
+=== Conjecture 00000007716 Disproof Verification ===
+n=2: face-sharing half-cube neighbors of Q_0 =    8 (formula n*2^n =    8) > claimed N(n,1/2) =    6  [DISPROVED]
+  Explicit 8 neighbors of [0,1]^2 in R^2:
+    k=(-1, 0) -> [-1/2, 0] x [0, 1/2]
+    k=(-1, 1) -> [-1/2, 0] x [1/2, 1]
+    k=(0, -1) -> [0, 1/2] x [-1/2, 0]
+    k=(0, 2) -> [0, 1/2] x [1, 3/2]
+    k=(1, -1) -> [1/2, 1] x [-1/2, 0]
+    k=(1, 2) -> [1/2, 1] x [1, 3/2]
+    k=(2, 0) -> [1, 3/2] x [0, 1/2]
+    k=(2, 1) -> [1, 3/2] x [1/2, 1]
+n=3: face-sharing half-cube neighbors of Q_0 =   24 (formula n*2^n =   24) > claimed N(n,1/2) =   13  [DISPROVED]
+n=4: face-sharing half-cube neighbors of Q_0 =   64 (formula n*2^n =   64) > claimed N(n,1/2) =   26  [DISPROVED]
+n=5: face-sharing half-cube neighbors of Q_0 =  160 (formula n*2^n =  160) > claimed N(n,1/2) =   51  [DISPROVED]
+
+Asymptotic comparison for n = 6..10:
+n= 6: n*2^n =    384 > claimed =   100  (excess = +284)
+n= 7: n*2^n =    896 > claimed =   197  (excess = +699)
+n= 8: n*2^n =   2048 > claimed =   390  (excess = +1658)
+n= 9: n*2^n =   4608 > claimed =   775  (excess = +3833)
+n=10: n*2^n =  10240 > claimed =  1544  (excess = +8696)
+
+ALL COMPUTATIONAL CHECKS PASSED.
+
+=== audit_lean.py Output ===
+=== Lean 4 Compliance Audit: PASS ===
+Project: ./lean
+[1/4] Config & Toolchain : OK (leanprover/lean4:v4.36.0)
+[2/4] Forbidden Tokens   : OK (0 violations)
+[3/4] lake build         : OK
+[4/4] Kernel Axiom Audit : OK (checked 33 declarations)
+      - Solution.Cube.openInterior_eq_interior: ['propext', 'Classical.choice', 'Quot.sound']
+      - Solution.IsMixedCubeTiling.sides: ['propext', 'Classical.choice', 'Quot.sound']
+      - Solution.Cube.side_pos: ['propext', 'Classical.choice', 'Quot.sound']
+      - Solution.strict_full_facet_cannot_reach_six: ['propext', 'Classical.choice', 'Quot.sound']
+      - Solution.Cube.mk.congr_simp: ['propext', 'Classical.choice', 'Quot.sound']
+      - Solution.conjecture_00000007716_counterexample: ['propext', 'Classical.choice', 'Quot.sound']
+      - Solution.Cube.ext_iff: ['propext', 'Classical.choice', 'Quot.sound']
+      - Solution.Cube.ext: ['propext', 'Classical.choice', 'Quot.sound']
+      - Solution.neighborCube_mem: ['propext', 'Classical.choice', 'Quot.sound']
+      - Solution.Cube.mk.inj: ['propext', 'Classical.choice', 'Quot.sound']
+      - Solution.fullFacetAdjacent_card_le: ['propext', 'Classical.choice', 'Quot.sound']
+      - Solution.FaceSharing.inter_nonempty: ['propext', 'Classical.choice', 'Quot.sound']
+      - Solution.IsMixedCubeTiling.covers: ['propext', 'Classical.choice', 'Quot.sound']
+      - Solution.neighborCube_injective: ['propext', 'Classical.choice', 'Quot.sound']
+      - Solution.dyadicMixedTiling_periodic: ['propext', 'Classical.choice', 'Quot.sound']
+      - Solution.IsMixedCubeTiling.disjoint_interiors: ['propext', 'Classical.choice', 'Quot.sound']
+      - Solution.claimedContactNumber_three: ['propext']
+      - Solution.IsMixedCubeTiling.has_unit: ['propext', 'Classical.choice', 'Quot.sound']
+      - Solution.neighborCube_faceSharing: ['propext', 'Classical.choice', 'Quot.sound']
+      - Solution.Cube.mk.sizeOf_spec: ['propext', 'Classical.choice', 'Quot.sound']
+      - Solution.Cube.mk.injEq: ['propext', 'Classical.choice', 'Quot.sound']
+      - Solution.dyadicMixedTiling_isMixedCubeTiling: ['propext', 'Classical.choice', 'Quot.sound']
+      - Solution.conjecture_00000007716_false_per_tile: ['propext', 'Classical.choice', 'Quot.sound']
+      - Solution.FaceSharing.ne: ['propext', 'Classical.choice', 'Quot.sound']
+      - Solution.claimedContactNumber_lt_mul_two_pow: ['propext', 'Classical.choice', 'Quot.sound']
+      - Solution.FaceSharing.symm: ['propext', 'Classical.choice', 'Quot.sound']
+      - Solution.claimedContactNumber_two: ['propext']
+      - Solution.neighborFinset_card: ['propext', 'Classical.choice', 'Quot.sound']
+      - Solution.IsMixedCubeTiling.has_scaled: ['propext', 'Classical.choice', 'Quot.sound']
+      - Solution.conjecture_00000007716_false_n2: ['propext', 'Classical.choice', 'Quot.sound']
+      - Solution.neighborCube_side: ['propext', 'Classical.choice', 'Quot.sound']
+      - Solution.neighborFinset_spec: ['propext', 'Classical.choice', 'Quot.sound']
+      - Solution.conjecture_00000007716_false_global_pairs: ['propext', 'Classical.choice', 'Quot.sound']
+[5/5] Submission Package : OK

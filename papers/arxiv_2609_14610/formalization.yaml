@@ -1,0 +1,44 @@
+# Machine-stamped formalization metadata (v0.4 schema, aligned with formal-papers)
+version: "v0.4"
+
+project:
+  name: "arxiv_2609_14610"
+  library: "Paper"
+  toolchain: "leanprover/lean4:v4.36.0"
+  description: "Two short proofs of incompatibility for correlation matrices: (1) using Reznick's 11-term quartic identity on R^4 to show that the Spearman-compatible set S_d is strictly smaller than the elliptope P_d for every d >= 11; and (2) using the 6 diagonals of the regular icosahedron on R^3 together with an unconditional self-contained proof of the Devroye-Letac theorem for d <= 5 to show that S_d^F = P_d iff d <= 5 for standardized arcsine margins F."
+
+sources:
+  - title: "Two short proofs of incompatibility for correlation matrices"
+    type: "arxiv"
+    ref: "https://arxiv.org/abs/2609.14610v1"
+    arxiv_id: "2609.14610"
+    arxiv_version: "v1"
+    authors:
+      - "Cedric Phillips"
+
+automation:
+  pipeline: "lean4-math-agent/pipeline/verify_paper.py"
+  timestamp_utc: "2026-12-13T14:30:23Z"
+  methods:
+    - method: "autonomous"
+      models:
+        - "MiniMax-M4"
+    - method: "agent-assisted"
+      models:
+        - "Antigravity"
+
+status:
+  audit_passed: true
+  sorry_count: 0
+  checked_declarations: 22
+  axioms:
+    - "Classical.choice"
+    - "Quot.sound"
+    - "propext"
+
+fidelity:
+  overall_verdict: "minor_notes"
+  summary: "Every lemma, quartic cubature identity, counterexample matrix, and main theorem (`lem:www`, `lem:pad`, `eq:reznick`/`eq:cub11`, `thm:11`, `eq:icos`, and `thm:arcsine`) is formalized and proved unconditionally under standard Lean axioms, including a complete from-scratch proof of the cited Devroye-Letac (2015, §4) direction (`d <= 5 -> S_d^F = P_d` for arcsine margins) via spectral rank reduction, mixture convexity, and circle rotation invariance. Minor definitional note: `S_d d` is defined directly as `S_dF uniformLaw ... d`, matching the paper's Section 1 & Section 3 identification `S_d = S_d^u`."
+
+review:
+  status: "agent-reviewed"

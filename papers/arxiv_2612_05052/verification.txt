@@ -1,0 +1,20 @@
+=== Lean 4 Compliance Audit: PASS ===
+Project: papers/arxiv_2612_05052
+[1/4] Config & Toolchain : OK (leanprover/lean4:v4.36.0)
+[2/4] Source Policy Scan : OK (0 violations)
+[3/4] lake build         : OK
+[4/4] Kernel & Axioms    : OK (checked 13 decls, hygiene=OK)
+      - Paper.nonvacuity_witness: ['propext', 'Classical.choice', 'Quot.sound']
+      - Paper.friedrichsCos_eq_sup_projection_norm: ['propext', 'Classical.choice', 'Quot.sound']
+      - Paper.projected_orthogonal_norm_estimate: ['propext', 'Classical.choice', 'Quot.sound']
+      - Paper.friedrichs_angle_duality: ['propext', 'Classical.choice', 'Quot.sound']
+      - Paper.closure_projected_reduced_subspace: ['propext', 'Classical.choice', 'Quot.sound']
+      - Paper.sum_closed_iff_projected_subspace_closed: ['propext', 'Classical.choice', 'Quot.sound']
+      - Paper.reducedProjection_properties: ['propext', 'Classical.choice', 'Quot.sound']
+      - Paper.sum_closed_iff_friedrichsCos_lt_one: ['propext', 'Classical.choice', 'Quot.sound']
+      - Paper.friedrichsCos_orthogonal_le: ['propext', 'Classical.choice', 'Quot.sound']
+      - Paper.friedrichsCos_basic: ['propext', 'Classical.choice', 'Quot.sound']
+      - Paper.orthProj.congr_simp: ['propext', 'Classical.choice', 'Quot.sound']
+      - Paper.friedrichsCos.congr_simp: ['propext', 'Classical.choice', 'Quot.sound']
+      - Paper.isClosed_range_iff_boundedBelow: ['propext', 'Classical.choice', 'Quot.sound']
+      Non-vacuity witnesses: ['Paper.nonvacuity_witness']

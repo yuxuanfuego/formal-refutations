@@ -1,0 +1,28 @@
+\documentclass[11pt]{article}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amssymb,amsthm,geometry}
+\geometry{margin=1in}
+
+\title{Proof / Disproof of Conjecture CONJECTURE_ID}
+\author{GITHUB_ID}
+\date{\today}
+
+\begin{document}
+\maketitle
+
+\section{Conjecture Statement}
+% Quote the original conjecture statement faithfully here.
+
+\section{Main Result (Counterexample / Proof)}
+% State clearly whether the conjecture is proven or disproven, and present the explicit construction or proof.
+
+\section{Verification and Reproducibility}
+\begin{itemize}
+  \item \textbf{Lean 4 formalization}: located in the accompanying Lean 4 project (\texttt{lean/}), compiled cleanly via \texttt{lake build} with zero \texttt{sorry}, zero \texttt{native\_decide}, and only standard core axioms (\texttt{propext}, \texttt{Classical.choice}, \texttt{Quot.sound}).
+  \item \textbf{Auxiliary computation}: \texttt{verify.py} reproduces the numerical / combinatorial search independently.
+\end{itemize}
+
+\section{Semantic Alignment Checklist}
+% Map each hypothesis and conclusion in the Lean 4 theorem statement to the exact wording of the conjecture.
+
+\end{document}

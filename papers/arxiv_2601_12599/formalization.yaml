@@ -1,0 +1,45 @@
+# Machine-stamped formalization metadata (v0.4 schema, aligned with formal-papers)
+version: "v0.4"
+
+project:
+  name: "arxiv_2601_12599"
+  library: "Paper"
+  toolchain: "leanprover/lean4:v4.36.0"
+  description: "Elementary proofs of commutativity theorems for nonunital rings: n-potent rings (x^n = x) for n in {2, 3, 4, 5, 7}, the infinite family of (2^i + 2^j)-potent rings (including (2^i + 2)-potent rings such as n = 6, 10, 18, ...), and fixed-exponent Herstein rings ([x^n - x, y] = 0) for n in {2, 4, 8}."
+
+sources:
+  - title: "Elementary proofs of ring commutativity theorems"
+    type: "arxiv"
+    ref: "https://arxiv.org/abs/2601.12599v1"
+    arxiv_id: "2601.12599"
+    arxiv_version: "v1"
+    authors:
+      - "Michael Kinyon"
+      - "Desmond MacHale"
+
+automation:
+  pipeline: "lean4-math-agent/pipeline/verify_paper.py"
+  timestamp_utc: "2026-12-13T14:30:23Z"
+  methods:
+    - method: "autonomous"
+      models:
+        - "MiniMax-M4"
+    - method: "agent-assisted"
+      models:
+        - "Antigravity"
+
+status:
+  audit_passed: true
+  sorry_count: 0
+  checked_declarations: 19
+  axioms:
+    - "Classical.choice"
+    - "Quot.sound"
+    - "propext"
+
+fidelity:
+  overall_verdict: "minor_notes"
+  summary: "All main theorems and supporting lemmas of Sections 2 and 3 are faithfully formalized over arbitrary nonunital rings (`NonUnitalRing R`) with non-vacuity witness `ZMod 2`. Minor scope note: in Section 3, Lemmas `Lem:even`, `Lem:NL`, and `Lem:idem` are stated for all even fixed-exponent Herstein rings (`1 < n ∧ Even n`, covering n = 2, 4, 8 and every even monomial case of condition (E)), rather than arbitrary even integer polynomials q(t^2) t^2; all main theorems (`Thm:x2=x`, `thm:x3=x`, `Thm:x4=x`, `Thm:x5=x`, `Thm:x7=x`, `Thm:xgen=x`, `Cor:x6or10=x`, `Lem:equiv`, `Thm:sq`, `Thm:fourth`, `Thm:exp8`) hold with exact hypotheses and conclusions."
+
+review:
+  status: "agent-reviewed"

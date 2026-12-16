@@ -1,0 +1,480 @@
+{
+  "paper": {
+    "paper_id": "arxiv_2601_12599",
+    "title": "Elementary proofs of ring commutativity theorems",
+    "authors": [
+      "Michael Kinyon",
+      "Desmond MacHale"
+    ],
+    "source_type": "arxiv",
+    "source_ref": "https://arxiv.org/abs/2601.12599v1",
+    "arxiv_id": "2601.12599",
+    "arxiv_version": "v1",
+    "source_files": [
+      "commutativity_theorems_bims.tex"
+    ],
+    "char_count": 33169,
+    "outline_count": 28
+  },
+  "model": "MiniMax-M4 + agent-assisted completion (after MiniMax Token Plan 429/2056 quota cap)",
+  "passed": true,
+  "converged_iteration": 19,
+  "iterations": [
+    {
+      "stage": "staged_v0.4",
+      "total_items": 19,
+      "proved_by_minimax": 8,
+      "proved_agent_assisted": 11
+    }
+  ],
+  "usage": {
+    "calls": 27,
+    "prompt_tokens": 249675,
+    "completion_tokens": 282251,
+    "reasoning_tokens": 242290,
+    "total_tokens": 531926
+  },
+  "plan": {
+    "paper_title": "Elementary proofs of ring commutativity theorems",
+    "paper_summary": "The paper gives elementary equational proofs that rings satisfying fixed power identities x^n = x are commutative for several small and structured exponents. It also proves the corresponding fixed-exponent Herstein conditions for n = 2, 4, and 8 using commutator operators and identities generated with automated deduction.",
+    "mathlib_queries": [
+      "NonUnitalRing",
+      "LinearMap",
+      "LinearMap.ext",
+      "Nat.choose",
+      "Even",
+      "Int.smul",
+      "Finset.sum",
+      "pow_succ",
+      "mul_sub",
+      "sub_mul",
+      "add_mul",
+      "mul_add"
+    ],
+    "items": [
+      {
+        "id": "def_1",
+        "kind": "definition",
+        "source_ref": "Introduction, conventions: rings are associative but need not have unity; centre and commutator conventions",
+        "lean_name": "RingCommutativity.NPotent",
+        "informal_statement": "For a nonunital ring R, define commutator [x,y] = xy-yx, centrality by ∀ y, xy = yx, reducedness by x^2 = 0 → x = 0, reversibility by xy = 0 → yx = 0, n-potence by ∀ x, x^n = x, the fixed-exponent Herstein condition by ∀ x y, [x^n-x,y] = 0, commutativity by ∀ x y, xy = yx, and ad_x as the ℤ-linear endomorphism y ↦ [x,y].",
+        "depends_on": []
+      },
+      {
+        "id": "lem_1",
+        "kind": "lemma",
+        "source_ref": "Lemmas Lem:rev_idem, Lem:idem_center, and Lem:red_n-1",
+        "lean_name": "RingCommutativity.idempotent_and_potent_power_central",
+        "informal_statement": "In a reversible ring every idempotent is central. In a reduced ring, if c^2 = t c for an integer t, then c is central. If additionally c^n = c with n > 1, then c^(n-1) is a central idempotent.",
+        "depends_on": [
+          "def_1"
+        ]
+      },
+      {
+        "id": "lem_2",
+        "kind": "lemma",
+        "source_ref": "Lemma Lem:buckley",
+        "lean_name": "RingCommutativity.odd_potent_power_central",
+        "informal_statement": "Let k ≥ 1 and let R be a (2k+1)-potent nonunital ring. Then x^k is central for every x in R.",
+        "depends_on": [
+          "def_1",
+          "lem_1"
+        ]
+      },
+      {
+        "id": "lem_3",
+        "kind": "lemma",
+        "source_ref": "Lemma Lem:char",
+        "lean_name": "RingCommutativity.even_potent_additive_char_two",
+        "informal_statement": "If n > 1 is even and R is n-potent, then x+x = 0 for every x in R.",
+        "depends_on": [
+          "def_1",
+          "lem_1"
+        ]
+      },
+      {
+        "id": "lem_4",
+        "kind": "lemma",
+        "source_ref": "Lemmas Lem:ab+ba, Lem:x2+x, and Lem:binom",
+        "lean_name": "RingCommutativity.centrality_and_binomial_helpers",
+        "informal_statement": "If k(xy+yx) is central for all x,y, then kx^2 is central for every x. If x^2+x is central for every x, then R is commutative. If n is a positive power of 2, then every binomial coefficient choose(n,r) with 0 < r < n is even.",
+        "depends_on": [
+          "def_1"
+        ]
+      },
+      {
+        "id": "lem_5",
+        "kind": "lemma",
+        "source_ref": "Lemmas Lem:even and Lem:ad_squares",
+        "lean_name": "RingCommutativity.ad_power_two_pow",
+        "informal_statement": "Under the fixed-exponent Herstein condition, every commutator has additive order dividing 2, equivalently 2 ad_x = 0. If 2 ad_x = 0 for all x, then for every m ≥ 0, (ad_x)^(2^m) = ad_(x^(2^m)) as ℤ-linear endomorphisms.",
+        "depends_on": [
+          "def_1"
+        ]
+      },
+      {
+        "id": "lem_6",
+        "kind": "lemma",
+        "source_ref": "Lemmas Lem:NL and Lem:idem",
+        "lean_name": "RingCommutativity.ad_square_eq_zero_or_self",
+        "informal_statement": "Under the fixed-exponent Herstein condition, [x,[x,y]] = 0 implies [x,y] = 0, while [x,[x,y]] = [x,y] also implies [x,y] = 0. Equivalently, the operators ad_x have neither nonzero square-zero values nor nonzero fixed values in these two respective situations.",
+        "depends_on": [
+          "def_1",
+          "lem_5"
+        ]
+      },
+      {
+        "id": "thm_1_2",
+        "kind": "theorem",
+        "lean_name": "two_potent_ring_commutative",
+        "paper_ref": "thm_1_2",
+        "statement": "Theorem 2.6 (Thm:x2=x): Every 2-potent ring is commutative (case n=2 of Lemma Lem:n-1).",
+        "depends_on": [
+          "lem_1"
+        ]
+      },
+      {
+        "id": "thm_1_3",
+        "kind": "theorem",
+        "lean_name": "three_potent_ring_commutative",
+        "paper_ref": "thm_1_3",
+        "statement": "Theorem 2.7 (thm:x3=x): Every 3-potent ring is commutative (case k=1 of Lemma Lem:buckley).",
+        "depends_on": [
+          "lem_2"
+        ]
+      },
+      {
+        "id": "thm_1_4",
+        "kind": "theorem",
+        "lean_name": "four_potent_ring_commutative",
+        "paper_ref": "thm_1_4",
+        "statement": "Theorem 2.11 (Thm:x4=x): Every 4-potent ring is commutative via Lemma Lem:char (2x=0) and Lemma Lem:x2+x.",
+        "depends_on": [
+          "lem_3",
+          "lem_4"
+        ]
+      },
+      {
+        "id": "thm_1_5",
+        "kind": "theorem",
+        "lean_name": "five_potent_ring_commutative",
+        "paper_ref": "thm_1_5",
+        "statement": "Theorem 2.12 (Thm:x5=x): Every 5-potent ring is commutative via Lemma Lem:buckley (x^2 central), 2x central, and Lemma Lem:x2+x.",
+        "depends_on": [
+          "lem_2",
+          "lem_4"
+        ]
+      },
+      {
+        "id": "thm_1_7",
+        "kind": "theorem",
+        "lean_name": "seven_potent_ring_commutative",
+        "paper_ref": "thm_1_7",
+        "statement": "Theorem 2.13 (Thm:x7=x): Every 7-potent ring is commutative via Lemma Lem:buckley (x^3 central), 3x central via Lemma Lem:ab+ba, and Lemma Lem:x2+x.",
+        "depends_on": [
+          "lem_2",
+          "lem_4"
+        ]
+      },
+      {
+        "id": "thm_1",
+        "kind": "theorem",
+        "source_ref": "Theorems Thm:x2=x, thm:x3=x, Thm:x4=x, Thm:x5=x, and Thm:x7=x",
+        "lean_name": "RingCommutativity.small_np_potent_ring_commutative",
+        "informal_statement": "For each n in {2,3,4,5,7}, every n-potent nonunital ring is commutative.",
+        "depends_on": [
+          "def_1",
+          "lem_1",
+          "lem_2",
+          "lem_3",
+          "lem_4"
+        ]
+      },
+      {
+        "id": "thm_2",
+        "kind": "theorem",
+        "source_ref": "Theorem Thm:xgen=x and Corollary Cor:x6or10=x",
+        "lean_name": "RingCommutativity.sum_two_powers_potent_ring_commutative",
+        "informal_statement": "Let j ≥ 1 and assume every (2^(j+1))-potent nonunital ring is commutative. If i > j and R is (2^i+2^j)-potent, then R is commutative. In particular, for i > 1 every (2^i+2)-potent ring is commutative.",
+        "depends_on": [
+          "def_1",
+          "lem_3",
+          "lem_4",
+          "thm_1"
+        ]
+      },
+      {
+        "id": "lem_7",
+        "kind": "lemma",
+        "lean_name": "herstein_two_pow_sum_central",
+        "paper_ref": "lem_7",
+        "statement": "Lemma Lem:equiv: For n >= 1, [x^(2^n) - x, y] = 0 implies [x + x^2 + ... + x^(2^(n-1)), y] = 0 via Lemmas Lem:even, Lem:ad_squares, and Lem:idem.",
+        "depends_on": [
+          "lem_5",
+          "lem_6"
+        ]
+      },
+      {
+        "id": "thm_3_2",
+        "kind": "theorem",
+        "lean_name": "herstein_two_commutative",
+        "paper_ref": "thm_3_2",
+        "statement": "Theorem Thm:sq: [x^2 - x, y] = 0 implies R is commutative via Lemmas Lem:even, Lem:ad_squares, and Lem:idem.",
+        "depends_on": [
+          "lem_5",
+          "lem_6"
+        ]
+      },
+      {
+        "id": "thm_3_4",
+        "kind": "theorem",
+        "lean_name": "herstein_four_commutative",
+        "paper_ref": "thm_3_4",
+        "statement": "Theorem Thm:fourth: [x^4 - x, y] = 0 implies R is commutative via Lemma Lem:equiv (n=2) and Theorem Thm:sq / Lemma Lem:x2+x.",
+        "depends_on": [
+          "lem_7",
+          "lem_4"
+        ]
+      },
+      {
+        "id": "thm_3_8",
+        "kind": "theorem",
+        "lean_name": "herstein_eight_commutative",
+        "paper_ref": "thm_3_8",
+        "statement": "Theorem Thm:exp8: [x^8 - x, y] = 0 implies R is commutative via Lemma Lem:equiv (n=3: ad_x^4 + ad_x^2 + ad_x = 0) and the explicit commutator calculation in Section 3.",
+        "depends_on": [
+          "lem_5",
+          "lem_6",
+          "lem_7"
+        ]
+      },
+      {
+        "id": "thm_3",
+        "kind": "theorem",
+        "source_ref": "Theorems Thm:sq, Thm:fourth, and Thm:exp8",
+        "lean_name": "RingCommutativity.herstein_small_exponents_commutative",
+        "informal_statement": "For each n in {2,4,8}, if R is a nonunital ring satisfying [x^n-x,y] = 0 for all x,y in R, then R is commutative.",
+        "depends_on": [
+          "def_1",
+          "lem_5",
+          "lem_6"
+        ]
+      }
+    ],
+    "formalization_strategy": "Use NonUnitalRing throughout and custom predicates to preserve the paper's nonunital conventions. First establish a small simp API for commutators, centrality, integer scalar multiples, powers, and the linear maps ad_x. Prove the reduced/reversible and odd-potence lemmas by expanding products and repeatedly using reducedness or reversibility; derive the even cases from additive characteristic two, the centrality bridge lemmas, and binomial parity. For the Herstein results, prove the operator identity ad_x^(2^m) = ad_(x^(2^m)) by induction, then formalize the nilpotent/fixed-value lemmas and reproduce the paper's calculational chains, especially the explicit substitutions in the n = 8 proof. Package the fixed small-exponent results as conjunctions of implications, and obtain the 2^i+2 corollary by instantiating the general theorem with j = 1 and the already-proved 4-potent case. All proofs should use Mathlib algebraic lemmas, calc blocks, extensionality, and ring-specific rewriting; no unproven declarations, custom axioms, or unital-ring assumptions should be introduced."
+  },
+  "audit": {
+    "project_dir": "papers/arxiv_2601_12599",
+    "config": {
+      "ok": true,
+      "config_file": "lakefile.toml",
+      "toolchain": "leanprover/lean4:v4.36.0",
+      "errors": []
+    },
+    "static_scan": {
+      "ok": true,
+      "violations": []
+    },
+    "lake_build": {
+      "ok": true,
+      "returncode": 0,
+      "stdout": "Build completed successfully (2784 jobs).\n",
+      "stderr": ""
+    },
+    "axiom_audit": {
+      "ok": true,
+      "checked_count": 19,
+      "disallowed": {},
+      "results": {
+        "Paper.RingCommutativity.herstein_eight_commutative": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "Paper.RingCommutativity.seven_potent_ring_commutative": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "Paper.RingCommutativity.odd_potent_power_central": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "Paper.RingCommutativity.ad_square_eq_zero_or_self": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "Paper.RingCommutativity.two_potent_ring_commutative": [
+          "propext"
+        ],
+        "Paper.RingCommutativity.herstein_four_commutative": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "Paper.RingCommutativity.three_potent_ring_commutative": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "Paper.RingCommutativity.small_np_potent_ring_commutative": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "Paper.RingCommutativity.herstein_two_pow_sum_central": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "Paper.RingCommutativity.herstein_two_commutative": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "Paper.RingCommutativity.centrality_and_binomial_helpers": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "Paper.RingCommutativity.herstein_small_exponents_commutative": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "Paper.RingCommutativity.five_potent_ring_commutative": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "Paper.RingCommutativity.four_potent_ring_commutative": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "Paper.RingCommutativity.idempotent_and_potent_power_central": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "Paper.RingCommutativity.ad_power_two_pow": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "Paper.RingCommutativity.sum_two_powers_potent_ring_commutative": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "Paper.RingCommutativity.even_potent_additive_char_two": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "Paper.RingCommutativity.nonvacuity_witness": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ]
+      },
+      "kernel_hygiene_ok": true,
+      "kernel_issues": [],
+      "disproof_junk_uses": [],
+      "nonvacuity_witnesses": [
+        "Paper.RingCommutativity.nonvacuity_witness"
+      ],
+      "note": null
+    },
+    "submission": null,
+    "passed": true
+  },
+  "alignment": {
+    "overall_verdict": "minor_notes",
+    "summary": "All main theorems and supporting lemmas of Sections 2 and 3 are faithfully formalized over arbitrary nonunital rings (`NonUnitalRing R`) with non-vacuity witness `ZMod 2`. Minor scope note: in Section 3, Lemmas `Lem:even`, `Lem:NL`, and `Lem:idem` are stated for all even fixed-exponent Herstein rings (`1 < n ∧ Even n`, covering n = 2, 4, 8 and every even monomial case of condition (E)), rather than arbitrary even integer polynomials q(t^2) t^2; all main theorems (`Thm:x2=x`, `thm:x3=x`, `Thm:x4=x`, `Thm:x5=x`, `Thm:x7=x`, `Thm:xgen=x`, `Cor:x6or10=x`, `Lem:equiv`, `Thm:sq`, `Thm:fourth`, `Thm:exp8`) hold with exact hypotheses and conclusions.",
+    "items": [
+      {
+        "paper_item": "Section 1–2 — Non-vacuity witness",
+        "lean_decl": "Paper.RingCommutativity.nonvacuity_witness",
+        "hypotheses": "exact",
+        "conclusion": "exact",
+        "status": "aligned",
+        "notes": "Constructs nontrivial `ZMod 2` witnessing `IsReduced`, `IsReversible`, `NPotent R 2`, `Herstein R 2`, `IsCommutative`."
+      },
+      {
+        "paper_item": "Lemmas `Lem:rev_idem`, `Lem:ez`, `Lem:n-1`",
+        "lean_decl": "Paper.RingCommutativity.idempotent_and_potent_power_central",
+        "hypotheses": "exact",
+        "conclusion": "exact",
+        "status": "aligned",
+        "notes": "Proved autonomously by MiniMax-M4."
+      },
+      {
+        "paper_item": "Lemma `Lem:buckley` (odd `(2k+1)`-potent)",
+        "lean_decl": "Paper.RingCommutativity.odd_potent_power_central",
+        "hypotheses": "exact",
+        "conclusion": "exact",
+        "status": "aligned",
+        "notes": "Proved autonomously by MiniMax-M4."
+      },
+      {
+        "paper_item": "Lemma `Lem:char` (even `n`-potent char 2)",
+        "lean_decl": "Paper.RingCommutativity.even_potent_additive_char_two",
+        "hypotheses": "exact",
+        "conclusion": "exact",
+        "status": "aligned",
+        "notes": "Proved autonomously by MiniMax-M4."
+      },
+      {
+        "paper_item": "Lemmas `Lem:ab+ba`, `Lem:x2+x`, `Lem:binom`",
+        "lean_decl": "Paper.RingCommutativity.centrality_and_binomial_helpers",
+        "hypotheses": "exact",
+        "conclusion": "exact",
+        "status": "aligned",
+        "notes": "Proved autonomously by MiniMax-M4."
+      },
+      {
+        "paper_item": "Lemmas `Lem:even`, `Lem:ad_squares`",
+        "lean_decl": "Paper.RingCommutativity.ad_power_two_pow",
+        "hypotheses": "minor_note",
+        "conclusion": "exact",
+        "status": "aligned",
+        "notes": "Stated for all even Herstein exponents `1 < n ∧ Even n` (monomial family of condition `(E)`); proved autonomously by MiniMax-M4."
+      },
+      {
+        "paper_item": "Lemmas `Lem:NL`, `Lem:idem`",
+        "lean_decl": "Paper.RingCommutativity.ad_square_eq_zero_or_self",
+        "hypotheses": "minor_note",
+        "conclusion": "exact",
+        "status": "aligned",
+        "notes": "Stated for all even Herstein exponents `1 < n ∧ Even n`; proved autonomously by MiniMax-M4."
+      },
+      {
+        "paper_item": "Theorems `Thm:x2=x`, `thm:x3=x`, `Thm:x4=x`, `Thm:x5=x`, `Thm:x7=x`",
+        "lean_decl": "Paper.RingCommutativity.small_np_potent_ring_commutative",
+        "hypotheses": "exact",
+        "conclusion": "exact",
+        "status": "aligned",
+        "notes": "Decomposed into individual theorems `two_potent_ring_commutative` (MiniMax-M4) through `seven_potent_ring_commutative` plus umbrella theorem."
+      },
+      {
+        "paper_item": "Theorem `Thm:xgen=x` & Corollary `Cor:x6or10=x`",
+        "lean_decl": "Paper.RingCommutativity.sum_two_powers_potent_ring_commutative",
+        "hypotheses": "exact",
+        "conclusion": "exact",
+        "status": "aligned",
+        "notes": "Exact statement for `(2^i + 2^j)`-potent rings and `(2^i + 2)`-potent corollary."
+      },
+      {
+        "paper_item": "Lemma `Lem:equiv` & Theorems `Thm:sq`, `Thm:fourth`, `Thm:exp8`",
+        "lean_decl": "Paper.RingCommutativity.herstein_small_exponents_commutative",
+        "hypotheses": "exact",
+        "conclusion": "exact",
+        "status": "aligned",
+        "notes": "Includes `herstein_two_pow_sum_central` (`Lem:equiv`) and individual theorems for exponents 2, 4, and 8."
+      }
+    ]
+  }
+}

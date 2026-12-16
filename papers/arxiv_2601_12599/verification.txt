@@ -1,0 +1,26 @@
+=== Lean 4 Compliance Audit: PASS ===
+Project: papers/arxiv_2601_12599
+[1/4] Config & Toolchain : OK (leanprover/lean4:v4.36.0)
+[2/4] Source Policy Scan : OK (0 violations)
+[3/4] lake build         : OK
+[4/4] Kernel & Axioms    : OK (checked 19 decls, hygiene=OK)
+      - Paper.RingCommutativity.herstein_eight_commutative: ['propext', 'Classical.choice', 'Quot.sound']
+      - Paper.RingCommutativity.seven_potent_ring_commutative: ['propext', 'Classical.choice', 'Quot.sound']
+      - Paper.RingCommutativity.odd_potent_power_central: ['propext', 'Classical.choice', 'Quot.sound']
+      - Paper.RingCommutativity.ad_square_eq_zero_or_self: ['propext', 'Classical.choice', 'Quot.sound']
+      - Paper.RingCommutativity.two_potent_ring_commutative: ['propext']
+      - Paper.RingCommutativity.herstein_four_commutative: ['propext', 'Classical.choice', 'Quot.sound']
+      - Paper.RingCommutativity.three_potent_ring_commutative: ['propext', 'Classical.choice', 'Quot.sound']
+      - Paper.RingCommutativity.small_np_potent_ring_commutative: ['propext', 'Classical.choice', 'Quot.sound']
+      - Paper.RingCommutativity.herstein_two_pow_sum_central: ['propext', 'Classical.choice', 'Quot.sound']
+      - Paper.RingCommutativity.herstein_two_commutative: ['propext', 'Classical.choice', 'Quot.sound']
+      - Paper.RingCommutativity.centrality_and_binomial_helpers: ['propext', 'Classical.choice', 'Quot.sound']
+      - Paper.RingCommutativity.herstein_small_exponents_commutative: ['propext', 'Classical.choice', 'Quot.sound']
+      - Paper.RingCommutativity.five_potent_ring_commutative: ['propext', 'Classical.choice', 'Quot.sound']
+      - Paper.RingCommutativity.four_potent_ring_commutative: ['propext', 'Classical.choice', 'Quot.sound']
+      - Paper.RingCommutativity.idempotent_and_potent_power_central: ['propext', 'Classical.choice', 'Quot.sound']
+      - Paper.RingCommutativity.ad_power_two_pow: ['propext', 'Classical.choice', 'Quot.sound']
+      - Paper.RingCommutativity.sum_two_powers_potent_ring_commutative: ['propext', 'Classical.choice', 'Quot.sound']
+      - Paper.RingCommutativity.even_potent_additive_char_two: ['propext', 'Classical.choice', 'Quot.sound']
+      - Paper.RingCommutativity.nonvacuity_witness: ['propext', 'Classical.choice', 'Quot.sound']
+      Non-vacuity witnesses: ['Paper.RingCommutativity.nonvacuity_witness']

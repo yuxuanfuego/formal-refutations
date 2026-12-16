@@ -1,0 +1,87 @@
+=== Paper Verification Report: arxiv_2606_10331 ===
+Title: Prime Quadruplets and Jump Conditions on Arithmetic Functions
+Mode: staged
+Model: MiniMax-M4
+Attempts: 36
+LLM Usage: {"calls": 2, "prompt_tokens": 24926, "completion_tokens": 24289, "reasoning_tokens": 11426, "total_tokens": 49215}
+Toolchain: leanprover/lean4:v4.36.0
+
+=== Compliance Audit: PASS ===
+[1/5] Config & Toolchain : OK
+[2/5] Forbidden Tokens   : OK (0 violations)
+[3/5] lake build         : OK
+[4/5] Kernel Axiom Audit : OK (checked 63 declarations)
+[5/5] Official Linter    : OK (15 linters, 0 issues)
+      - Paper.BridgeCheck.bridge_mccranie_implies_stephan_iff: ['propext', 'Classical.choice', 'Quot.sound']
+      - Paper.BridgeCheck.bridge_mccranie_infinitude_iff: ['propext', 'Classical.choice', 'Quot.sound']
+      - Paper.BridgeCheck.bridge_no_prime_power_iff: ['propext', 'Classical.choice', 'Quot.sound']
+      - Paper.BridgeCheck.bridge_quadruplet_forward_iff: ['propext', 'Classical.choice', 'Quot.sound']
+      - Paper.BridgeCheck.bridge_quadruplet_residue_iff: ['propext', 'Classical.choice', 'Quot.sound']
+      - Paper.BridgeCheck.bridge_semiprime_ordered_iff: ['propext', 'Classical.choice', 'Quot.sound']
+      - Paper.BridgeCheck.def_compositeJumpSolution_iff: ['propext', 'Classical.choice', 'Quot.sound']
+      - Paper.BridgeCheck.def_isComposite_iff: ['propext']
+      - Paper.BridgeCheck.def_jumpConditions_iff: ['propext', 'Classical.choice', 'Quot.sound']
+      - Paper.BridgeCheck.def_mcCranieConjecture_iff: ['propext', 'Classical.choice', 'Quot.sound']
+      - Paper.BridgeCheck.def_primeQuadruplet_iff: ['propext']
+      - Paper.BridgeCheck.def_primeQuadrupletsInfinite_iff: ['propext', 'Classical.choice', 'Quot.sound']
+      - Paper.BridgeCheck.google_empirical_and_appendixA_bridge: ['propext', 'Classical.choice', 'Quot.sound']
+      - Paper.BridgeCheck.google_infinite_isCompositeJumpSolution_of_primeQuadrupletsInfinite: ['propext', 'Classical.choice', 'Quot.sound']
+      - Paper.BridgeCheck.google_isCompositeJumpSolution_mul_add_eight_of_isPrimeQuadruplet: ['propext', 'Classical.choice', 'Quot.sound']
+      - Paper.BridgeCheck.google_mul_add_eight_modEq_65_of_isPrimeQuadruplet: ['propext', 'Classical.choice', 'Quot.sound']
+      - Paper.BridgeCheck.google_not_isPrimePow_of_isCompositeJumpSolution: ['propext', 'Classical.choice', 'Quot.sound']
+      - Paper.BridgeCheck.google_primeQuadrupletsInfinite_of_mcCranieConjecture: ['propext', 'Classical.choice', 'Quot.sound']
+      - Paper.BridgeCheck.google_satisfiesJumpConditions_of_isSemiprime_squarefree_iff: ['propext', 'Classical.choice', 'Quot.sound']
+      - Paper.BridgeCheck.google_stephanResidueConjecture_of_mcCranieConjecture: ['propext', 'Classical.choice', 'Quot.sound']
+      - Paper.a007530Prefix_complete: ['propext', 'Classical.choice', 'Quot.sound']
+      - Paper.appendixASolutions_eq_map: ['propext']
+      - Paper.appendixASolutions_length: ['propext']
+      - Paper.appendixASolutions_lt_ten_pow_twelve: ['propext', 'Quot.sound']
+      - Paper.appendixASolutions_pairwise_lt: ['propext', 'Classical.choice', 'Quot.sound']
+      - Paper.arith_mul_distinct_primes: ['propext', 'Classical.choice', 'Quot.sound']
+      - Paper.composite_jump_solution_65: ['propext', 'Classical.choice', 'Quot.sound']
+      - Paper.forall_mem_a007530Prefix_primeQuadruplet: ['propext', 'Classical.choice', 'Quot.sound']
+      - Paper.forall_mem_appendixASeeds_primeQuadruplet: ['propext', 'Classical.choice', 'Quot.sound']
+      - Paper.forall_mem_appendixASolutions_composite_jump: ['propext', 'Classical.choice', 'Quot.sound']
+      - Paper.forall_mem_appendixASolutions_exists_quadruplet: ['propext', 'Classical.choice', 'Quot.sound']
+      - Paper.forall_mem_appendixASolutions_isSemiprime_squarefree: ['propext', 'Classical.choice', 'Quot.sound']
+      - Paper.forall_mem_appendixASolutions_modEq_65: ['propext', 'Classical.choice', 'Quot.sound']
+      - Paper.infinitely_many_quadruplets_of_mccranie: ['propext', 'Classical.choice', 'Quot.sound']
+      - Paper.jumpConditions_of_prime_add_twelve: ['propext', 'Classical.choice', 'Quot.sound']
+      - Paper.mccranie_implies_residue: ['propext', 'Classical.choice', 'Quot.sound']
+      - Paper.no_composite_jump_solution_lt_65: ['propext', 'Classical.choice', 'Quot.sound']
+      - Paper.no_odd_prime_even_exponent_jump_solution: ['propext', 'Classical.choice', 'Quot.sound']
+      - Paper.no_odd_prime_odd_exponent_jump_solution: ['propext', 'Classical.choice', 'Quot.sound']
+      - Paper.no_power_of_two_jump_solution: ['propext', 'Classical.choice', 'Quot.sound']
+      - Paper.no_prime_power_jump_solution: ['propext', 'Classical.choice', 'Quot.sound']
+      - Paper.nonredundancy_composite_four: ['propext', 'Classical.choice', 'Quot.sound']
+      - Paper.nonredundancy_prime_five: ['propext', 'Classical.choice', 'Quot.sound']
+      - Paper.nonredundancy_totient_only_45: ['propext', 'Classical.choice', 'Quot.sound']
+      - Paper.nonvacuity_witness: ['propext', 'Classical.choice', 'Quot.sound']
+      - Paper.not_primeQuadruplet_3: ['propext', 'Classical.choice', 'Quot.sound']
+      - Paper.not_primeQuadruplet_7: ['propext', 'Classical.choice', 'Quot.sound']
+      - Paper.not_stephan_printed_64_mod_72: ['propext', 'Classical.choice', 'Quot.sound']
+      - Paper.primeQuadruplet_11: ['propext', 'Classical.choice', 'Quot.sound']
+      - Paper.primeQuadruplet_5: ['propext', 'Classical.choice', 'Quot.sound']
+      - Paper.primeQuadruplet_composite_mul: ['propext', 'Classical.choice', 'Quot.sound']
+      - Paper.primeQuadruplet_five_le: ['propext', 'Classical.choice', 'Quot.sound']
+      - Paper.primeQuadruplet_five_or_mod_thirty: ['propext', 'Classical.choice', 'Quot.sound']
+      - Paper.primeQuadruplet_isSemiprime_squarefree: ['propext', 'Classical.choice', 'Quot.sound']
+      - Paper.prime_factor_shift_classification: ['propext', 'Classical.choice', 'Quot.sound']
+      - Paper.prime_power_jump_identities: ['propext', 'Classical.choice', 'Quot.sound']
+      - Paper.quadruplet_jump_conditions: ['propext', 'Classical.choice', 'Quot.sound']
+      - Paper.quadruplet_product_residue: ['propext', 'Classical.choice', 'Quot.sound']
+      - Paper.semiprime_jump_characterization: ['propext', 'Classical.choice', 'Quot.sound']
+      - Paper.shifted_semiprime_jumps_iff_sum_eq: ['propext', 'Classical.choice', 'Quot.sound']
+      - Paper.sieve_primality_criterion: ['propext', 'Classical.choice', 'Quot.sound']
+      - Paper.smallest_composite_jump_solution_65: ['propext', 'Classical.choice', 'Quot.sound']
+      - Paper.zero_totient_eq_sub_one_not_prime: ['propext', 'Classical.choice', 'Quot.sound']
+
+=== SHA-256 Checksums ===
+631d624a58add4fe8d9c64ecc266cd7c809849433eebf3f2c3f7613bc45da613  README.md
+6ea9269994511c370ff5003cb3132ca38693948bb892cf6bad6c6a409fdbdb37  formalization.yaml
+582a63f8f9c5128067b688778c1051cf1464c3ca9d57b9325025c051c29b774a  lean-toolchain
+70f91c9ceb05fed9149a08d9048b999f8f2213a8a336639a83a13ec6737b2a06  lakefile.toml
+9d8cf7894cc874a73b03d564b32bd68df436681bf6d4219336ba7a7aa95ec554  Paper.lean
+0ceda810b5cdfa634726005b03ce85ff6fc95eab2cffd69d69d10cae92e83608  Paper/BridgeCheck.lean
+cc963e7489548789e06ec2cde7fd32dc32334d9c7c3823d3c990b401caed6e31  Paper/Empirical.lean
+28420af74c7c47701a33929540f2df0c1c214bdb707f53bcbe8ef5f8dfd282c0  Paper/Main.lean

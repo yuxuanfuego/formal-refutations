@@ -1,0 +1,214 @@
+\documentclass[11pt]{article}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amssymb,amsthm,booktabs,geometry,array}
+\geometry{margin=1in}
+
+\newtheorem{theorem}{Theorem}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+\newtheorem{definition}[theorem]{Definition}
+
+\title{Proof of Conjecture 00000009491\\
+\large Alon's Combinatorial Nullstellensatz: Nonvanishing Degree Criterion and Grid-Cover Bounds}
+\author{yuxuanfuego}
+\date{December 13, 2026}
+
+\begin{document}
+\maketitle
+
+\section{Official Conjecture Statement and Scope}
+
+Conjecture \texttt{00000009491} (English statement) reads:
+\begin{quote}
+\emph{Definition:} The combinatorial Nullstellensatz: polynomial combinatorial zeros.
+
+\emph{Conjecture:} Alon's combinatorial nulltheorem: the degree criterion of nonvanishing, with the combination of the criterion grid covers.
+\end{quote}
+The companion Chinese statement conveys the identical mathematical content: the Combinatorial Nullstellensatz studies polynomial zeros on combinatorial grids, asserting Alon's Combinatorial Nullstellensatz---both its degree criterion for nonvanishing and its combination with grid-cover criteria.
+
+\paragraph{Scope of the proof.}
+We prove \textbf{Alon's Combinatorial Nullstellensatz} (Alon 1999, Theorems 1.1 and 1.2) together with the associated \textbf{grid-cover degree criterion} and its \textbf{exact sharpness}, 100\% from scratch in Lean 4 without invoking any preexisting Nullstellensatz lemma from Mathlib:
+\begin{enumerate}
+  \item \textbf{Theorem~\ref{thm:ideal} (Alon 1999, Theorem 1.1 --- Grid-Cover Ideal Representation)}:
+  Over any integral domain $R$, if $f \in R[X_0, \dots, X_{n-1}]$ vanishes on the Cartesian grid $G = \prod_{i=0}^{n-1} S_i$ of finite nonempty sets $S_i \subseteq R$, then
+  \[
+    f(X_0, \dots, X_{n-1}) = \sum_{i=0}^{n-1} h_i(X_0, \dots, X_{n-1}) \, g_i(X_i),
+    \qquad g_i(X_i) := \prod_{s \in S_i} (X_i - s),
+  \]
+  where every nonzero quotient polynomial $h_i$ satisfies $\deg(h_i) + |S_i| \le \deg(f)$.
+  \item \textbf{Theorem~\ref{thm:nonvanishing} (Alon 1999, Theorem 1.2 --- Degree Criterion for Nonvanishing)}:
+  Over any integral domain $R$, if $\deg(f) = \sum_{i=0}^{n-1} t_i$, the coefficient of $\prod_{i=0}^{n-1} X_i^{t_i}$ in $f$ is nonzero, and $t_i < |S_i|$ for all $i$, then there exists $a \in \prod_{i=0}^{n-1} S_i$ such that $f(a) \ne 0$.
+  \item \textbf{Theorem~\ref{thm:grid-cover} (Grid-Cover Degree Lower Bound)}:
+  For any field $K$, if a polynomial $f \in K[X_0, \dots, X_{n-1}]$ vanishes at every point of $\prod_{i=0}^{n-1} S_i$ except $a^*$ while $f(a^*) \ne 0$, then
+  \[
+    \deg(f) \ge \sum_{i=0}^{n-1} (|S_i| - 1).
+  \]
+  In particular, any set of hypersurfaces covering every point of the grid except $a^*$ must have sum of degrees at least $\sum_{i=0}^{n-1} (|S_i| - 1)$.
+  \item \textbf{Proposition~\ref{prop:tight} (Exact Sharpness)}:
+  Over any integral domain $R$, the canonical grid-cover polynomial
+  $q(X) = \prod_{i=0}^{n-1} \prod_{s \in S_i \setminus \{a^*_i\}} (X_i - s)$
+  achieves $\deg(q) = \sum_{i=0}^{n-1} (|S_i| - 1)$, vanishes on $(\prod_i S_i) \setminus \{a^*\}$, and satisfies $q(a^*) \ne 0$.
+\end{enumerate}
+
+\section{Preliminaries and Total-Degree-Preserving Division}
+
+Let $R$ be an integral domain and $n \in \mathbb{N}$. For $f \in R[X_0, \dots, X_{n-1}]$, write $\deg(f)$ for its total degree (with the standard convention $\deg(0) = 0$) and $[X^m]f$ for the coefficient of the monomial $X^m = \prod_{i=0}^{n-1} X_i^{m_i}$. Given finite subsets $S_0, \dots, S_{n-1} \subseteq R$, define the $i$-th coordinate grid polynomial
+\[
+  g_i(X) := \prod_{s \in S_i} (X_i - s) \in R[X_0, \dots, X_{n-1}].
+\]
+For $n + 1$ variables, identify $R[X_0, \dots, X_n] \cong (R[X_1, \dots, X_n])[X_0]$ via the ring isomorphism $\Phi$ separating $X_0$. For a univariate polynomial $P = \sum_j c_j X_0^j \in (R[X_1, \dots, X_n])[X_0]$, a polynomial $f = \Phi^{-1}(P)$ has total degree $\deg(f) \le d$ if and only if
+\[
+  \forall j \in \mathbb{N}, \quad c_j \ne 0 \implies \deg(c_j) + j \le d.
+\]
+We write $\mathrm{PolyDegLe}(d, P)$ for this condition.
+
+\begin{lemma}[Total-Degree-Preserving Monic Division]
+\label{lem:div}
+Let $S_0 \subseteq R$ be finite and nonempty, and let $u_0(X_0) = \prod_{s \in S_0} (X_0 - s) \in (R[X_1, \dots, X_n])[X_0]$. For every $d \in \mathbb{N}$ and $P \in (R[X_1, \dots, X_n])[X_0]$ satisfying $\mathrm{PolyDegLe}(d, P)$, there exist $Q, \widetilde{R} \in (R[X_1, \dots, X_n])[X_0]$ such that:
+\begin{enumerate}
+  \item $P = Q \cdot u_0 + \widetilde{R}$;
+  \item either $\widetilde{R} = 0$ or $\deg_{X_0}(\widetilde{R}) < |S_0|$;
+  \item either $Q = 0$, or both $|S_0| \le d$ and $\mathrm{PolyDegLe}(d - |S_0|, Q)$;
+  \item $\mathrm{PolyDegLe}(d, \widetilde{R})$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+We proceed by strong induction on $k = \deg_{X_0}(P)$. If $P = 0$ or $k < |S_0|$, set $Q = 0$ and $\widetilde{R} = P$; all four conditions hold immediately.
+
+Otherwise $P \ne 0$ and $k \ge |S_0| \ge 1$. Let $c = [X_0^k] P \in R[X_1, \dots, X_n]$ be the leading coefficient; then $c \ne 0$ and $\mathrm{PolyDegLe}(d, P)$ yields $\deg(c) + k \le d$, whence $|S_0| \le d$. Set
+\[
+  \mathrm{step} := c X_0^{k - |S_0|}, \qquad P' := P - \mathrm{step} \cdot u_0.
+\]
+Because $u_0$ is monic of $X_0$-degree $|S_0|$ with constant coefficients in $R$ (having total degree $0$ in $X_1, \dots, X_n$), every nonzero coefficient of $\mathrm{step} \cdot u_0$ at $X_0^j$ has $k - |S_0| \le j \le k$ and coefficient total degree at most $\deg(c)$, so
+\[
+  \deg([X_0^j](\mathrm{step} \cdot u_0)) + j \le \deg(c) + k \le d.
+\]
+Thus $\mathrm{PolyDegLe}(d, \mathrm{step} \cdot u_0)$ and therefore $\mathrm{PolyDegLe}(d, P')$. Moreover, for $j = k$ the leading terms cancel ($c - c \cdot 1 = 0$), and for $j > k$ both $P$ and $\mathrm{step} \cdot u_0$ have coefficient $0$. Hence $\deg_{X_0}(P') < k$.
+
+By the induction hypothesis applied to $P'$, there exist $Q', \widetilde{R}$ with $P' = Q' u_0 + \widetilde{R}$, $(\widetilde{R} = 0 \lor \deg_{X_0}(\widetilde{R}) < |S_0|)$, $(Q' = 0 \lor (|S_0| \le d \land \mathrm{PolyDegLe}(d - |S_0|, Q')))$, and $\mathrm{PolyDegLe}(d, \widetilde{R})$. Setting $Q := Q' + \mathrm{step}$ gives $P = Q u_0 + \widetilde{R}$. Since $\deg(c) + (k - |S_0|) \le d - |S_0|$, we have $\mathrm{PolyDegLe}(d - |S_0|, \mathrm{step})$, and closure of $\mathrm{PolyDegLe}(d - |S_0|, \cdot)$ under addition establishes $\mathrm{PolyDegLe}(d - |S_0|, Q)$.
+\end{proof}
+
+\section{Alon's Combinatorial Nullstellensatz (Theorems 1.1 and 1.2)}
+
+\begin{theorem}[Alon 1999, Theorem 1.1 --- Ideal / Grid-Cover Form]
+\label{thm:ideal}
+Let $R$ be an integral domain, $n \in \mathbb{N}$, and $S_0, \dots, S_{n-1} \subseteq R$ finite nonempty subsets. If $f \in R[X_0, \dots, X_{n-1}]$ satisfies $f(a) = 0$ for all $a \in \prod_{i=0}^{n-1} S_i$, then there exist polynomials $h_0, \dots, h_{n-1} \in R[X_0, \dots, X_{n-1}]$ such that
+\[
+  f = \sum_{i=0}^{n-1} h_i g_i,
+  \qquad \text{and for every } i, \quad
+  h_i = 0 \;\lor\; \deg(h_i) + |S_i| \le \deg(f).
+\]
+\end{theorem}
+
+\begin{proof}
+We induct on $n$. For $n = 0$, $f$ is a constant $c \in R$, and vanishing at the unique empty tuple gives $c = 0$, matching the empty sum.
+
+For the inductive step from $n$ to $n+1$, apply Lemma~\ref{lem:div} to $P = \Phi(f)$ with $d = \deg(f)$ and $S_0$, obtaining $Q, \widetilde{R}$ such that
+\[
+  f = h_0 g_0 + r, \qquad h_0 := \Phi^{-1}(Q), \quad r := \Phi^{-1}(\widetilde{R}),
+\]
+with $\mathrm{PolyDegLe}(\deg(f), \widetilde{R})$, $(\widetilde{R} = 0 \lor \deg_{X_0}(\widetilde{R}) < |S_0|)$, and $(h_0 = 0 \lor \deg(h_0) + |S_0| \le \deg(f))$.
+
+Fix any $a' = (a_1, \dots, a_n) \in \prod_{k=1}^n S_k$, and consider the univariate specialization $u(X_0) := \widetilde{R}(X_0; a') \in R[X_0]$. For every $s \in S_0$, $g_0(s) = 0$ and $f(s, a') = 0$, so $u(s) = r(s, a') = 0$. Since $R$ is an integral domain, a nonzero polynomial $u \in R[X_0]$ has at most $\deg(u)$ roots; yet $u$ vanishes on the $|S_0|$ distinct elements of $S_0$, while $\deg(u) \le \deg_{X_0}(\widetilde{R}) < |S_0|$ whenever $\widetilde{R} \ne 0$. Hence $u = 0$ identically, so every coefficient $r_j := [X_0^j]\widetilde{R} \in R[X_1, \dots, X_n]$ satisfies $r_j(a') = 0$ for all $a' \in \prod_{k=1}^n S_k$.
+
+Applying the induction hypothesis to each $r_j$ ($0 \le j < |S_0|$) produces $h_{j,k} \in R[X_1, \dots, X_n]$ ($1 \le k \le n$) such that
+\[
+  r_j = \sum_{k=1}^n h_{j,k} g_k, \qquad h_{j,k} = 0 \;\lor\; \deg(h_{j,k}) + |S_k| \le \deg(r_j).
+\]
+Define $H_0 := h_0$ and, for $1 \le k \le n$,
+\[
+  H_k(X_0, \dots, X_n) := \sum_{j=0}^{|S_0|-1} X_0^j \, h_{j,k}(X_1, \dots, X_n).
+\]
+Summing $r = \sum_{j=0}^{|S_0|-1} X_0^j r_j$ and interchanging finite sums gives $f = h_0 g_0 + r = \sum_{i=0}^n H_i g_i$. For each $k \ge 1$ with $H_k \ne 0$, every nonzero summand $X_0^j h_{j,k}$ has $r_j \ne 0$ (since $|S_k| \ge 1$) and therefore
+\[
+  \deg(X_0^j h_{j,k}) + |S_k| \le \deg(h_{j,k}) + j + |S_k| \le \deg(r_j) + j \le \deg(f),
+\]
+where the final inequality follows from $\mathrm{PolyDegLe}(\deg(f), \widetilde{R})$. Taking the maximum over $j$ gives $\deg(H_k) + |S_k| \le \deg(f)$.
+\end{proof}
+
+\begin{theorem}[Alon 1999, Theorem 1.2 --- Degree Criterion for Nonvanishing]
+\label{thm:nonvanishing}
+Let $R$ be an integral domain, $n \in \mathbb{N}$, $f \in R[X_0, \dots, X_{n-1}]$, and $t_0, \dots, t_{n-1} \in \mathbb{N}$. Suppose:
+\begin{enumerate}
+  \item $\deg(f) = \sum_{i=0}^{n-1} t_i$,
+  \item the coefficient $[X^t]f$ of $\prod_{i=0}^{n-1} X_i^{t_i}$ in $f$ is nonzero, and
+  \item $S_0, \dots, S_{n-1} \subseteq R$ are finite subsets with $|S_i| > t_i$ for all $i$.
+\end{enumerate}
+Then there exists $a \in \prod_{i=0}^{n-1} S_i$ such that $f(a) \ne 0$.
+\end{theorem}
+
+\begin{proof}
+Suppose for contradiction that $f(a) = 0$ for all $a \in \prod_{i=0}^{n-1} S_i$. Each $S_i$ is nonempty since $|S_i| > t_i \ge 0$, so Theorem~\ref{thm:ideal} yields $h_0, \dots, h_{n-1}$ with $f = \sum_{i=0}^{n-1} h_i g_i$ and $h_i = 0 \lor \deg(h_i) + |S_i| \le \deg(f)$.
+
+We show that $[X^t](h_i g_i) = 0$ for every $i$. If $h_i = 0$ this is trivial. Otherwise, any contributing pair of monomials $(\alpha, \beta)$ with $\alpha + \beta = t$, $[X^\alpha]h_i \ne 0$, and $[X^\beta]g_i \ne 0$ must satisfy:
+\begin{itemize}
+  \item $|\alpha| := \sum_{j=0}^{n-1} \alpha_j \le \deg(h_i) \le \deg(f) - |S_i|$;
+  \item since $g_i \in R[X_i]$, $\beta = k e_i$ is supported solely at coordinate $i$, so $|\beta| = k = \beta_i \le \alpha_i + \beta_i = t_i < |S_i|$.
+\end{itemize}
+Adding gives $|t| = |\alpha| + |\beta| < (\deg(f) - |S_i|) + |S_i| = \deg(f) = \sum_{j=0}^{n-1} t_j = |t|$, a contradiction. Therefore $[X^t](h_i g_i) = 0$ for all $i$, so $[X^t]f = \sum_i [X^t](h_i g_i) = 0$, contradicting hypothesis (2).
+\end{proof}
+
+\section{Grid-Cover Degree Lower Bound and Exact Sharpness}
+
+\begin{theorem}[Grid-Cover Degree Lower Bound]
+\label{thm:grid-cover}
+Let $K$ be a field, $n \in \mathbb{N}$, $S_0, \dots, S_{n-1} \subseteq K$ finite subsets, and $a^* \in \prod_{i=0}^{n-1} S_i$. If $f \in K[X_0, \dots, X_{n-1}]$ satisfies $f(a^*) \ne 0$ and $f(a) = 0$ for every $a \in (\prod_{i=0}^{n-1} S_i) \setminus \{a^*\}$, then
+\[
+  \sum_{i=0}^{n-1} (|S_i| - 1) \le \deg(f).
+\]
+\end{theorem}
+
+\begin{proof}
+Set $T_i := S_i \setminus \{a^*_i\}$, $t_i := |T_i| = |S_i| - 1$, and define
+\[
+  q(X) := \prod_{i=0}^{n-1} \prod_{s \in T_i} (X_i - s).
+\]
+Then $q(a^*) = \prod_i \prod_{s \in T_i} (a^*_i - s) \ne 0$, while for every $a \in \prod_i S_i$ with $a \ne a^*$ some coordinate satisfies $a_{i_0} \in T_{i_0}$, giving $q(a) = 0$. Expanding the product of coordinatewise monic polynomials shows $\deg(q) \le \sum_i t_i$ and $[X^t]q = 1$.
+
+Suppose for contradiction that $\deg(f) < \sum_{i=0}^{n-1} t_i$. Define
+\[
+  g(X) := q(X) - \frac{q(a^*)}{f(a^*)} f(X) \in K[X_0, \dots, X_{n-1}].
+\]
+Then $g(a) = 0$ for \emph{all} $a \in \prod_{i=0}^{n-1} S_i$ (both at $a = a^*$ and at $a \ne a^*$). Since $\deg(f) < \sum_i t_i$, we have $[X^t]f = 0$, hence $[X^t]g = [X^t]q = 1 \ne 0$ and $\deg(g) = \sum_{i=0}^{n-1} t_i$. Moreover $t_i = |S_i| - 1 < |S_i|$ for all $i$. By Theorem~\ref{thm:nonvanishing}, there exists $a \in \prod_{i=0}^{n-1} S_i$ with $g(a) \ne 0$, a contradiction.
+\end{proof}
+
+\begin{proposition}[Exact Sharpness of the Grid-Cover Bound]
+\label{prop:tight}
+Over any integral domain $R$, for any finite grid $\prod_{i=0}^{n-1} S_i$ and any point $a^* \in \prod_{i=0}^{n-1} S_i$, the polynomial $q(X) = \prod_{i=0}^{n-1} \prod_{s \in S_i \setminus \{a^*_i\}} (X_i - s)$ has exact total degree $\deg(q) = \sum_{i=0}^{n-1} (|S_i| - 1)$, vanishes on $(\prod_i S_i) \setminus \{a^*\}$, and satisfies $q(a^*) \ne 0$.
+\end{proposition}
+
+\begin{proof}
+Immediate from $\deg(q) \le \sum_i t_i$, $[X^t]q = 1 \ne 0$ (which forces $\deg(q) \ge \sum_i t_i$), and the evaluation properties established in the proof of Theorem~\ref{thm:grid-cover}.
+\end{proof}
+
+\section{Formalization and Verification Summary}
+
+All four results above are formally verified in Lean~4 (\texttt{v4.36.0} with Mathlib \texttt{v4.36.0}) inside \texttt{lean/Solution/Main.lean} with zero \texttt{sorry}, zero \texttt{native\_decide}, zero compiler warnings under \texttt{-DwarningAsError=true}, and kernel axiom inspection confirming only the standard Lean axioms \texttt{\{propext, Classical.choice, Quot.sound\}}. An independent Python script \texttt{verify.py} additionally performs constructive coordinatewise reduction for Theorem~\ref{thm:ideal}, nonvanishing witness checks for Theorem~\ref{thm:nonvanishing}, and exact $\mathbb{F}_p$ Gaussian elimination verifying Theorem~\ref{thm:grid-cover} and Proposition~\ref{prop:tight}.
+
+\begin{table}[ht]
+\centering
+\small
+\renewcommand{\arraystretch}{1.25}
+\begin{tabular}{@{} >{\raggedright\arraybackslash}p{0.21\textwidth} >{\raggedright\arraybackslash}p{0.35\textwidth} >{\raggedright\arraybackslash}p{0.36\textwidth} @{}}
+\toprule
+\textbf{Conjecture Element} & \textbf{Mathematical Meaning} & \textbf{Lean~4 Declaration} \\
+\midrule
+Grid polynomial $g_i$ & $\prod_{s \in S_i} (X_i - s)$ & \texttt{Solution.gridPoly} \\
+Ideal / grid-cover form & $f = \sum_i h_i g_i$ with $\deg(h_i)+|S_i|\le \deg(f)$ & \texttt{combinatorial\_\allowbreak nullstellensatz\_\allowbreak ideal} \\
+Nonvanishing degree criterion & $\deg(f)=\sum t_i$, $[X^t]f\ne 0$, $t_i<|S_i|$ $\Rightarrow \exists a\in\prod S_i,\, f(a)\ne 0$ & \texttt{combinatorial\_\allowbreak nullstellensatz} \\
+Grid-cover degree lower bound & $f$ vanishes on $(\prod S_i)\setminus\{a^*\}$, $f(a^*)\ne 0 \Rightarrow \sum(|S_i|-1)\le \deg(f)$ & \texttt{grid\_cover\_\allowbreak degree\_lower\_bound} \\
+Sharpness witness & Exact degree $\sum(|S_i|-1)$ separating $a^*$ & \texttt{grid\_cover\_\allowbreak degree\_tight} \\
+\bottomrule
+\end{tabular}
+\caption{Semantic alignment between Conjecture \texttt{00000009491}, the mathematical proofs, and the Lean~4 formalization.}
+\label{tab:alignment}
+\end{table}
+
+\begin{thebibliography}{1}
+\bibitem{Alon1999}
+N.~Alon, \emph{Combinatorial Nullstellensatz}, Combinatorics, Probability and Computing \textbf{8} (1999), 7--29.
+\end{thebibliography}
+
+\end{document}

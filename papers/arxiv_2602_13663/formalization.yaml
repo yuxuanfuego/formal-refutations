@@ -1,0 +1,44 @@
+# Machine-stamped formalization metadata (inspired by formal-papers formalization.yaml v0.4)
+version: "v0.4"
+
+project:
+  name: "arxiv_2602_13663"
+  library: "Paper"
+  toolchain: "leanprover/lean4:v4.36.0"
+  description: "The paper gives a graph-theoretic diagonal proof of Cantor's theorem: in any directed graph, the set of vertices without self-loops cannot be the outgoing neighborhood of any vertex. It extends the construction to vertices without finite closed walks of prescribed lengths, vertices without infinite outgoing paths, and intersections of the finite-walk diagonals indexed by a nonempty set of natural numbers."
+
+sources:
+  - title: "Cantor's Powerset Theorem, Graph-Theoretically"
+    type: "arxiv"
+    ref: "https://arxiv.org/abs/2602.13663v2"
+    arxiv_id: "2602.13663"
+    arxiv_version: "v2"
+    authors:
+      - "Saeed Salehi"
+
+automation:
+  pipeline: "lean4-math-agent/pipeline/verify_paper.py"
+  mode: "staged"
+  timestamp_utc: "2026-12-15T09:34:40Z"
+  methods:
+    - method: "autonomous"
+      models:
+        - "MiniMax-M4"
+
+status:
+  audit_passed: true
+  sorry_count: 0
+  checked_declarations: 10
+  staged_items_proved: 9
+  staged_items_total: 9
+  axioms:
+    - "Classical.choice"
+    - "Quot.sound"
+    - "propext"
+
+fidelity:
+  overall_verdict: "minor_notes"
+  summary: "The main constructions and non-equality results are faithfully represented, including the length offset, the n = 0 convention, infinite chains, and the essential nonemptiness of S. The Lean statements harmlessly allow empty carrier types and include the standard arbitrary-function form of Cantor's theorem. The only notable omission is the paper's explicit observation D_infinity ⊆ D_n ⊆ D for n > 0, for which no final declaration is listed."
+
+review:
+  status: "agent-reviewed"

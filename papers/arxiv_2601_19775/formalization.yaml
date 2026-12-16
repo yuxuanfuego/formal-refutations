@@ -1,0 +1,44 @@
+# Machine-stamped formalization metadata (v0.4 schema, aligned with formal-papers)
+version: "v0.4"
+
+project:
+  name: "arxiv_2601_19775"
+  library: "Paper"
+  toolchain: "leanprover/lean4:v4.36.0"
+  description: "Pure-Mathlib v4.36.0 formal refutation of the Section 4 conjecture (LargeMinFortMarginalObsConjecture) and downstream Section 4 beta-best threshold in Bjorkman, English, and Koch (arXiv:2601.19775v1) via a brand-new 24-vertex connected simple graph counterexample G24 (minDegree=4, minFortNumber=6, powerDomNumber=3, maxObs=[0,15,18,24], MObs(G24;2)=3<4, beta=1/5 < 2/9). Includes Paper/BridgeCheck.lean proving exact definitional equality (rfl) with Google DeepMind's PaperLib and formal-papers-2026/arxiv/2601.19775, establishing in Lean 4's kernel that both of Google's conditional Section 4 theorems are vacuous (False -> ...) and that dropping the unproved premise yields a provably false beta-best threshold."
+
+sources:
+  - title: "Cost-Benefit Analysis for PMU Placement in Power Grids"
+    type: "arxiv"
+    ref: "https://arxiv.org/abs/2601.19775v1"
+    arxiv_id: "2601.19775"
+    arxiv_version: "v1"
+    authors:
+      - "Beth Bjorkman"
+      - "Sean English"
+      - "Johnathan Koch"
+
+automation:
+  pipeline: "lean4-math-agent/scripts/audit_lean.py"
+  mode: "first-principles-refutation"
+  timestamp_utc: "2026-12-16T01:40:00Z"
+  methods:
+    - method: "agent-assisted"
+      models:
+        - "Antigravity"
+
+status:
+  audit_passed: true
+  sorry_count: 0
+  checked_declarations: 59
+  axioms:
+    - "Classical.choice"
+    - "Quot.sound"
+    - "propext"
+
+fidelity:
+  overall_verdict: "aligned"
+  summary: "Every definition (setClosedNeighborSet, ZeroForces, zeroForcingStep, zeroForcingClosure, powerDomStep, powerDomClosure, IsPowerDominatingSet, powerDomNumber, IsFort, minFortNumber, powerDomMaxObs, marginalObs, pmuCost, IsBetaBest, LargeMinFortMarginalObsConjecture) is proved definitionally equal (rfl / Iff.rfl) to Google DeepMind's PaperLib and Papers.arxiv_2601_19775 in Paper/BridgeCheck.lean. All 59 checked declarations pass 5-stage KernelCheck (hygiene=OK, standard axioms only, zero native_decide/bv_decide) and 15 official Lean/Batteries linters with 0 issues."
+
+review:
+  status: "agent-reviewed"

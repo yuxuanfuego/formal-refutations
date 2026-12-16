@@ -1,0 +1,270 @@
+\documentclass[11pt]{article}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amssymb,amsthm,booktabs,geometry,array}
+\geometry{margin=1in}
+
+\newtheorem{theorem}{Theorem}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+\newtheorem{definition}[theorem]{Definition}
+
+\title{Disproof of Conjecture 00000003959\\
+\large Chromatic Number of High-Girth Graphs Is Unbounded (Erd\H{o}s 1959)}
+\author{yuxuanfuego}
+\date{December 13, 2026}
+
+\begin{document}
+\maketitle
+
+\section{Official Conjecture Statement and Scope}
+
+Conjecture \texttt{00000003959} (English statement) reads:
+\begin{quote}
+\emph{Definition:} High girth means girth at least $g$.
+
+\emph{Conjecture:} There exist graphs of girth $g$ with chromatic number $(1/2 - o(1)) \cdot g/\log g$; every graph of girth $g$ has chromatic number at most $(1 + o(1)) \cdot g/\log g$, so the factor-2 gap genuinely exists and cannot be eliminated.
+\end{quote}
+The companion Chinese statement asserts identically that high girth means girth at least $g$, and conjectures that every graph of girth $g$ has chromatic number bounded above by $(1 + o(1)) \cdot g / \log g$ (together with the matching lower bound $(1/2 - o(1)) \cdot g / \log g$ and the claimed irreducible factor-$2$ gap).
+
+\paragraph{Scope of the disproof.}
+The conjecture mistakes the classical factor-$2$ gap parameterized by \emph{maximum degree} $\Delta$ (where random $\Delta$-regular graphs achieve $\chi \sim \Delta / (2 \log \Delta)$ and Johansson/Molloy's theorem bounds triangle-free or high-girth graphs of maximum degree $\Delta$ by $(1 + o(1)) \Delta / \log \Delta$) for an upper bound in terms of \emph{girth $g$ alone}.
+When no degree restriction is imposed, Erd\H{o}s's 1959 theorem (\emph{Graph theory and probability}, Canad.\ J.\ Math.\ 11 (1959), 34--38) establishes that \textbf{for every $g \ge 3$ and every $k \in \mathbb{N}$, there exists a finite simple graph $G$ of girth $\ge g$---and indeed exact girth $= g$---with chromatic number $\chi(G) > k$}.
+
+Consequently, the upper-bound clause ``every graph of girth $g$ has chromatic number at most $(1 + o(1)) \cdot g / \log g$'' is \textbf{false} under every possible interpretation:
+\begin{enumerate}
+  \item No function $f : \mathbb{N} \to \mathbb{N}$ can eventually upper-bound $\chi(G)$ over all finite simple graphs of \textbf{exact girth $g$}.
+  \item No function $f : \mathbb{N} \to \mathbb{N}$ can eventually upper-bound $\chi(G)$ over all finite simple graphs of \textbf{girth at least $g$} ($\operatorname{egirth}(G) \ge g$).
+  \item In particular, for any function $\varepsilon : \mathbb{N} \to \mathbb{R}$ and any threshold $g_0 \in \mathbb{N}$, the literal bound $\chi(G) \le (1 + \varepsilon(g)) \cdot g / \log g$ fails at every $g \ge \max(g_0, 3)$ (for both exact girth $g$ and girth $\ge g$).
+\end{enumerate}
+Refuting this clause refutes the full conjecture as stated.
+
+\section{Definitions}
+
+Let $G = (V, E)$ be a finite simple graph (undirected, irreflexive, without multiple edges).
+\begin{definition}[Girth and extended girth]
+The \emph{extended girth} $\operatorname{egirth}(G) \in \mathbb{N} \cup \{\infty\}$ is the infimum of the lengths of all cycles (closed simple walks of length $\ge 3$) in $G$, with $\operatorname{egirth}(G) = \infty$ if $G$ is acyclic.
+The \emph{girth} $\operatorname{girth}(G) \in \mathbb{N}$ is $\operatorname{egirth}(G)$ when $G$ contains a cycle, and $0$ when $G$ is acyclic.
+\end{definition}
+
+\begin{definition}[Coloring and chromatic number]
+A \emph{$k$-coloring} of $G$ is a map $C : V \to \{0, \dots, k-1\}$ such that $C(u) \ne C(v)$ whenever $\{u, v\} \in E$.
+$G$ is \emph{$k$-colorable} if it admits a $k$-coloring, and its \emph{chromatic number} is $\chi(G) = \inf \{ k \in \mathbb{N} : G \text{ is } k\text{-colorable} \}$.
+For a finite graph on $V$ vertices, $G$ is $|V|$-colorable via the identity map, so $\chi(G) \le |V| < \infty$.
+\end{definition}
+
+\section{Erd\H{o}s's 1959 Theorem via Elementary Rational Probability}
+
+Rather than appealing to measure theory or real logarithms, we construct an exact finite rational Erd\H{o}s--R\'enyi model over $\mathbb{Q}$ and verify all probabilistic inequalities with pure integer and rational arithmetic.
+
+\begin{lemma}[Exact product weights on $\{0,1\}^I$]
+\label{lem:prod}
+Let $I$ be a finite set, $p \in \mathbb{Q}$ with $0 \le p \le 1$, and define $w_p(\omega) := \prod_{i \in I} f_p(\omega(i))$ for $\omega : I \to \{\mathrm{false}, \mathrm{true}\}$, where $f_p(\mathrm{true}) = p$ and $f_p(\mathrm{false}) = 1 - p$.
+Then $w_p(\omega) \ge 0$ for all $\omega$, $\sum_{\omega} w_p(\omega) = 1$, and for every subset $A \subseteq I$ and every $b \in \{\mathrm{false}, \mathrm{true}\}$,
+\[
+  \sum_{\substack{\omega : I \to \{\mathrm{false}, \mathrm{true}\} \\ \forall i \in A,\; \omega(i) = b}} w_p(\omega) = f_p(b)^{|A|}.
+\]
+\end{lemma}
+\begin{proof}
+Define $g_i(x) = 0$ if $i \in A$ and $x \ne b$, and $g_i(x) = f_p(x)$ otherwise.
+Then $\prod_{i \in I} g_i(\omega(i))$ equals $w_p(\omega)$ when $\omega|_A \equiv b$ and $0$ otherwise.
+Expanding the product of sums gives
+\[
+  \sum_{\omega|_A \equiv b} w_p(\omega)
+  = \sum_{\omega} \prod_{i \in I} g_i(\omega(i))
+  = \prod_{i \in I} \bigl(g_i(\mathrm{true}) + g_i(\mathrm{false})\bigr)
+  = \prod_{i \in A} f_p(b) \cdot \prod_{i \notin A} 1
+  = f_p(b)^{|A|}.
+\]
+Taking $A = \emptyset$ yields $\sum_{\omega} w_p(\omega) = 1$.
+\end{proof}
+
+\begin{lemma}[Elementary Bernoulli and binomial bounds]
+\label{lem:elem}
+\begin{enumerate}
+  \item For every integer $b \ge 1$, letting $p = 1/b \in \mathbb{Q}$, we have $(1 - p)^b \le 1/2$.
+  \item For all integers $m \ge d \ge 0$, $m^d \le (2m)^{\underline{d}} = d! \binom{2m}{d} \le d! \cdot 2^{2m}$, where $(2m)^{\underline{d}} = \prod_{j=0}^{d-1} (2m - j)$ is the descending factorial.
+\end{enumerate}
+\end{lemma}
+\begin{proof}
+For~(1), since $(1 - p)(1 + p) = 1 - p^2 \le 1$ and $1 + p > 0$, we have $0 \le 1 - p \le (1 + p)^{-1}$.
+By Bernoulli's inequality, $(1 + p)^b \ge 1 + b p = 2$, so $(1 - p)^b \le (1 + p)^{-b} \le 1/2$.
+For~(2), each factor $2m - j$ ($0 \le j < d \le m$) satisfies $2m - j \ge m$, so $m^d \le (2m)^{\underline{d}} = d! \binom{2m}{d} \le d! \cdot 2^{2m}$.
+\end{proof}
+
+\begin{theorem}[Erd\H{o}s 1959, girth $\ge g$]
+\label{thm:erdos_ge}
+For every integer $g \ge 3$ and every $k \in \mathbb{N}$, there exist $V \in \mathbb{N}$ and a simple graph $G$ on $\mathrm{Fin}\ V$ such that $\operatorname{egirth}(G) \ge g$ and $\chi(G) > k$.
+\end{theorem}
+\begin{proof}
+Replacing $k$ by $\max(k, 1)$ if necessary, we may assume $k \ge 1$.
+Set explicit integer/rational parameters:
+\[
+  d := 2g + 1, \qquad
+  m := \max\bigl(d,\; 4k \cdot 8^{2g} d! + 2g (2k)^{g-1} + 2\bigr), \qquad
+  r := 2m, \qquad
+  M := 4r = 8m,
+\]
+\[
+  b := M^{2g-1}, \qquad
+  s := M^{2g} = M b, \qquad
+  n := 2 k s, \qquad
+  p := \frac{1}{b} \in \mathbb{Q}.
+\]
+Clearly $m \ge 2$, $M \ge 16$, $b \ge 1$, $s \ge 2$, and $0 < p \le 1$.
+Let $E_n$ be the set of all $\binom{n}{2}$ unordered pairs of distinct vertices in $\mathrm{Fin}\ n$.
+Each outcome $\omega : E_n \to \{\mathrm{false}, \mathrm{true}\}$ determines a simple graph $G_\omega$ on $\mathrm{Fin}\ n$ with $\{u, v\} \in E(G_\omega) \iff \omega(\{u, v\}) = \mathrm{true}$.
+
+\paragraph{Short cycles and vertex deletion.}
+For each $\ell \in \{3, \dots, g-1\}$, an injective tuple $c : \mathrm{Fin}\ \ell \to \mathrm{Fin}\ n$ defines a set $E(c) = \{\{c(i), c((i+1) \bmod \ell)\} : i \in \mathrm{Fin}\ \ell\} \subseteq E_n$ of exactly $\ell$ distinct edges (since $\ell \ge 3$ prevents an edge from matching its own reversal).
+Define the deleted vertex set
+\[
+  D(\omega) := \bigl\{ c(0) \in \mathrm{Fin}\ n : \exists \ell \in \{3, \dots, g-1\},\; \exists c : \mathrm{Fin}\ \ell \hookrightarrow \mathrm{Fin}\ n,\; E(c) \subseteq E(G_\omega) \bigr\}.
+\]
+Every cycle of length $\ell < g$ in the induced subgraph $G_\omega[\mathrm{Fin}\ n \setminus D(\omega)]$ lifts to a cycle in $G_\omega$ whose vertices induce such an injective tuple $c$, placing $c(0) \in D(\omega)$---a contradiction.
+Thus $\operatorname{egirth}(G_\omega[\mathrm{Fin}\ n \setminus D(\omega)]) \ge g$ holds for \emph{every} $\omega$.
+
+Moreover, $|D(\omega)|$ is at most the number of present short injective cycle tuples.
+Swapping summation order and applying Lemma~\ref{lem:prod} to each $E(c)$ (of size $\ell$) gives
+\[
+  \sum_{\omega} w_p(\omega) |D(\omega)|
+  \le \sum_{\ell=3}^{g-1} \sum_{c : \mathrm{Fin}\ \ell \hookrightarrow \mathrm{Fin}\ n} p^\ell
+  \le \sum_{\ell=3}^{g-1} (n p)^\ell
+  = \sum_{\ell=3}^{g-1} (2 k M)^\ell
+  \le g (2 k M)^{g-1}.
+\]
+Because $M = 8m > 2g (2k)^{g-1}$ and $g + 1 \ge 4$, we have $2g (2k)^{g-1} < M \le k M^{g+1}$, and multiplying by $M^{g-1}$ gives $2g (2kM)^{g-1} < k M^{2g} = ks$.
+Let $B_1 := \{\omega : |D(\omega)| \ge k s\}$. By Markov's inequality,
+\[
+  (k s) \sum_{\omega \in B_1} w_p(\omega)
+  \le \sum_{\omega} w_p(\omega) |D(\omega)|
+  \le g (2kM)^{g-1}
+  < \frac{ks}{2}
+  \implies
+  \sum_{\omega \in B_1} w_p(\omega) < \frac{1}{2}.
+\]
+
+\paragraph{Large independent sets.}
+Let $B_2 := \{\omega : \exists S \subseteq \mathrm{Fin}\ n,\; |S| = s,\; S \text{ is independent in } G_\omega\}$.
+For any $s$-element subset $S$, the set $E(S) \subseteq E_n$ of pairs inside $S$ satisfies $2 |E(S)| = s(s-1)$ (each unordered pair covers $2$ ordered pairs in $S^{\mathrm{offDiag}}$).
+Since $s = 4 r b$ and $r b \ge 1$, we have $s - 1 \ge 2 r b$, hence $|E(S)| \ge s r b$.
+By Lemma~\ref{lem:elem}(1),
+\[
+  (1 - p)^{|E(S)|} \le (1 - p)^{s r b} = \bigl((1 - p)^b\bigr)^{s r} \le \left(\frac{1}{2}\right)^{s r} = \left(\frac{1}{2^r}\right)^s.
+\]
+On the other hand, since $m \ge 4k \cdot 8^{2g} d!$ and $m \ge d = 2g + 1$, Lemma~\ref{lem:elem}(2) yields
+\[
+  2 n \cdot d! = \bigl(4k \cdot 8^{2g} d!\bigr) m^{2g} \le m^{2g+1} = m^d \le d! \cdot 2^{2m} = d! \cdot 2^r,
+\]
+so cancelling $d! > 0$ gives $2 n \le 2^r$, i.e., $n / 2^r \le 1/2$.
+Applying the union bound over all $\binom{n}{s} \le n^s$ subsets of size $s$ and Lemma~\ref{lem:prod} ($b = \mathrm{false}$ on $E(S)$) yields
+\[
+  \sum_{\omega \in B_2} w_p(\omega)
+  \le \sum_{|S|=s} (1 - p)^{|E(S)|}
+  \le \binom{n}{s} \left(\frac{1}{2^r}\right)^s
+  \le \left(\frac{n}{2^r}\right)^s
+  \le \left(\frac{1}{2}\right)^s
+  \le \frac{1}{4} < \frac{1}{2}.
+\]
+
+\paragraph{Existence and non-$k$-colorability.}
+Since $\sum_{\omega \in B_1 \cup B_2} w_p(\omega) \le \sum_{\omega \in B_1} w_p(\omega) + \sum_{\omega \in B_2} w_p(\omega) < \frac{1}{2} + \frac{1}{2} = 1 = \sum_{\omega} w_p(\omega)$, there exists $\omega_0 \notin B_1 \cup B_2$.
+Let $V' := \mathrm{Fin}\ n \setminus D(\omega_0)$ and $G' := G_{\omega_0}[V']$.
+Then $\operatorname{egirth}(G') \ge g$ and $|V'| = 2 k s - |D(\omega_0)| > k s$.
+If $G'$ admitted a $k$-coloring $C : V' \to \mathrm{Fin}\ k$, then by the pigeonhole principle some color class $C^{-1}(c)$ would have size $\ge s$, yielding an $s$-element independent set in $G_{\omega_0}$ and contradicting $\omega_0 \notin B_2$.
+Thus $G'$ is not $k$-colorable, so $\chi(G') > k$.
+Transporting $G'$ along a bijection $V' \simeq \mathrm{Fin}\ |V'|$ concludes the proof.
+\end{proof}
+
+\section{Exact Girth $g$ via Disjoint Union with $C_g$}
+
+\begin{lemma}[Girth of the cycle graph and disjoint union]
+\label{lem:cycle_sum}
+\begin{enumerate}
+  \item For every integer $g \ge 3$, the cycle graph $C_g$ on $\mathrm{Fin}\ g$ satisfies $\operatorname{egirth}(C_g) = g$.
+  \item For any two graphs $G_1, G_2$, their disjoint union $G_1 \oplus_g G_2$ satisfies $\operatorname{egirth}(G_1 \oplus_g G_2) = \min(\operatorname{egirth}(G_1), \operatorname{egirth}(G_2))$.
+\end{enumerate}
+\end{lemma}
+\begin{proof}
+For~(1), the canonical cycle in $C_g$ has length $g$, so $\operatorname{egirth}(C_g) \le g$.
+Conversely, let $p$ be any cycle in $C_g$ starting at $u \in \mathrm{Fin}\ g$.
+Each vertex $v$ of $C_g$ has exact neighborhood $\{v - 1, v + 1\}$.
+Reversing $p$ if necessary (since $p_1 \ne p_{\ell-1}$ for any cycle), we may assume $p_1 = u + 1$.
+Since a cycle never backtracks ($p_{j} \ne p_{j+2}$ for $j + 2 \le \ell$), strong induction yields $p_i \equiv u + i \pmod{g}$ for all $0 \le i \le \ell$.
+Setting $i = \ell$ gives $u \equiv u + \ell \pmod{g}$, so $g \mid \ell$ and hence $\ell \ge g$ (as $\ell \ge 3 > 0$).
+
+For~(2), canonical embeddings $G_1 \hookrightarrow G_1 \oplus_g G_2$ and $G_2 \hookrightarrow G_1 \oplus_g G_2$ give $\operatorname{egirth}(G_1 \oplus_g G_2) \le \min(\operatorname{egirth}(G_1), \operatorname{egirth}(G_2))$.
+Conversely, since no edge crosses between the two summands, every cycle in $G_1 \oplus_g G_2$ lies entirely in one summand and lifts to a cycle of the same length in $G_1$ or $G_2$.
+\end{proof}
+
+\begin{theorem}[Erd\H{o}s 1959, exact girth $= g$]
+\label{thm:erdos_exact}
+For every integer $g \ge 3$ and every $k \in \mathbb{N}$, there exist $V \in \mathbb{N}$ and a simple graph $G$ on $\mathrm{Fin}\ V$ such that $\operatorname{girth}(G) = g$, $\operatorname{egirth}(G) = g$, and $\chi(G) > k$.
+\end{theorem}
+\begin{proof}
+Given $g \ge 3$ and $k \in \mathbb{N}$, let $G'$ on $\mathrm{Fin}\ V'$ be the graph from Theorem~\ref{thm:erdos_ge} with $\operatorname{egirth}(G') \ge g$ and $\chi(G') > k$, and set $H := G' \oplus_g C_g$.
+By Lemma~\ref{lem:cycle_sum}, $\operatorname{egirth}(H) = \min(\operatorname{egirth}(G'), g) = g$, hence $\operatorname{girth}(H) = g$.
+Any $k$-coloring of $H$ restricts to a $k$-coloring of $G'$, which is impossible, so $\chi(H) > k$.
+Transporting $H$ along $\mathrm{Fin}\ V' \oplus \mathrm{Fin}\ g \simeq \mathrm{Fin}(V' + g)$ yields the desired graph $G$.
+\end{proof}
+
+\begin{corollary}[Disproof of Conjecture 00000003959]
+There exist neither a function $f : \mathbb{N} \to \mathbb{N}$ nor a function $\varepsilon : \mathbb{N} \to \mathbb{R}$ and threshold $g_0 \in \mathbb{N}$ such that every finite simple graph $G$ of exact girth $g$ (or of girth $\ge g$) satisfies $\chi(G) \le f(g)$ or $\chi(G) \le (1 + \varepsilon(g)) \cdot g / \log g$ for all $g \ge g_0$.
+\end{corollary}
+\begin{proof}
+Given any $f$ (resp.\ $\varepsilon$) and $g_0$, set $g := \max(g_0, 3)$ and $k := f(g)$ (resp.\ $k := \lceil (1 + \varepsilon(g)) \cdot g / \log g \rceil_+$).
+Theorem~\ref{thm:erdos_exact} (resp.\ Theorem~\ref{thm:erdos_ge}) produces a finite simple graph $G$ of exact girth $g$ (resp.\ $\operatorname{egirth}(G) \ge g$) with $\chi(G) > k$, contradicting the claimed upper bound.
+\end{proof}
+
+\section{Computational Verification}
+
+The companion script \texttt{verify.py} performs two independent checks:
+\begin{enumerate}
+  \item \textbf{Concrete small witnesses at girth $4$}: it builds the Mycielski graphs $M_3 = C_5$, $M_4$ (the Gr\"otzsch graph), and $M_5$, and verifies by exact BFS and backtracking both their exact girth and exact chromatic number (Table~\ref{tab:mycielski}). Already at $g = 4$, $g / \log g \approx 2.8854$, whereas $M_4$ has exact girth $4$ and $\chi(M_4) = 4$, $M_5$ has exact girth $4$ and $\chi(M_5) = 5$, and the Mycielski sequence achieves $\chi(M_r) = r \to \infty$ at exact girth $4$.
+  \item \textbf{Exact parameter inequalities}: it verifies the exact integer inequalities of Theorem~\ref{thm:erdos_ge} for all $3 \le g \le 8$ and $1 \le k \le 6$, plus the descending-factorial identity $m^d \le (2m)^{\underline{d}} = d!\binom{2m}{d} \le d! \cdot 2^{2m}$ for all $1 \le d \le m \le 24$.
+\end{enumerate}
+
+\begin{table}[htbp]
+\centering
+\caption{Exact girth and chromatic number of the Mycielski graphs $M_3, M_4, M_5$ computed by \texttt{verify.py}.}
+\label{tab:mycielski}
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+Graph & $|V|$ & $|E|$ & Exact girth $g$ & Exact $\chi(G)$ & $g / \log g$ \\
+\midrule
+$M_3$ ($C_5$) &  5 &  5 & 5 & 3 & 3.1067 \\
+$M_4$ (Gr\"otzsch) & 11 & 20 & 4 & 4 & 2.8854 \\
+$M_5$ & 23 & 71 & 4 & 5 & 2.8854 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Lean 4 Formalization and Semantic Alignment}
+
+The complete disproof is formalized in Lean~4 (\texttt{leanprover/lean4:v4.36.0} with Mathlib \texttt{v4.36.0}) in \texttt{lean/Solution/Main.lean}.
+Table~\ref{tab:alignment} records the exact correspondence between the conjecture concepts and verified Lean~4 declarations.
+
+\begin{table}[htbp]
+\centering
+\small
+\caption{Semantic alignment between Conjecture \texttt{00000003959} and \texttt{lean/Solution/Main.lean}.}
+\label{tab:alignment}
+\begin{tabular}{@{} >{\raggedright\arraybackslash}p{3.6cm} >{\raggedright\arraybackslash}p{6.6cm} >{\raggedright\arraybackslash}p{4.6cm} @{}}
+\toprule
+\textbf{Conjecture Concept} & \textbf{Lean 4 Declaration} & \textbf{Alignment Notes} \\
+\midrule
+Simple graph, girth, high girth $\ge g$ & \texttt{SimpleGraph (Fin V)}, \texttt{G.girth}, \texttt{G.egirth} & Standard Mathlib definitions (\texttt{SimpleGraph.Girth}) \\
+Chromatic number $\chi(G)$ & \texttt{G.chromaticNumber} & Standard Mathlib definition (\texttt{SimpleGraph.Coloring}) \\
+Erd\H{o}s 1959 (girth $\ge g$) & \texttt{erdos\_1959\_ge} & $\forall g \ge 3,\, \forall k,\, \exists V, G,\; g \le G.\texttt{egirth} \land k < G.\texttt{chromaticNumber}$ \\
+Erd\H{o}s 1959 (exact girth $= g$) & \texttt{erdos\_1959\_exact} & $\forall g \ge 3,\, \forall k,\, \exists V, G,\; G.\texttt{girth} = g \land G.\texttt{egirth} = g \land k < G.\texttt{chromaticNumber}$ \\
+Refutation of any bound $f(g)$ & \texttt{conjecture\_00000003959\_\allowbreak false\_no\_bound\_exact}, \texttt{conjecture\_00000003959\_\allowbreak false\_no\_bound\_ge} & Refutes $\exists f, g_0$ bounding $\chi(G)$ for exact girth $g$ and girth $\ge g$ \\
+Refutation of $(1+o(1))g/\log g$ & \texttt{conjecture\_00000003959\_\allowbreak false\_asymptotic\_exact}, \texttt{conjecture\_00000003959\_\allowbreak false\_asymptotic\_ge} & Uses Mathlib \texttt{Real.log} verbatim for any $\varepsilon : \mathbb{N} \to \mathbb{R}$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Audit summary.}
+Both \texttt{lake build} and direct strict compilation with \texttt{-DwarningAsError=true} on \texttt{Solution/Main.lean} and \texttt{Solution.lean} exit with status~$0$ and zero warnings.
+Static and kernel axiom audits confirm zero occurrences of \texttt{sorry}, \texttt{admit}, \texttt{native\_decide}, \texttt{unsafe}, or custom axioms, with all $6$ public theorems depending solely on the standard Lean axioms \{\texttt{propext}, \texttt{Classical.choice}, \texttt{Quot.sound}\}.
+
+\end{document}

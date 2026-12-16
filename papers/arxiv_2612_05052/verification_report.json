@@ -1,0 +1,345 @@
+{
+  "paper": {
+    "paper_id": "arxiv_2612_05052",
+    "title": "A short proof of Friedrichs angle duality",
+    "authors": [
+      "Heinz H. Bauschke",
+      "Amaan Khan",
+      "Walaa M. Moursi"
+    ],
+    "source_type": "arxiv",
+    "source_ref": "https://arxiv.org/abs/2612.05052v1",
+    "arxiv_id": "2612.05052",
+    "arxiv_version": "v1",
+    "source_files": [
+      "submitted.tex"
+    ],
+    "char_count": 15982,
+    "outline_count": 7
+  },
+  "mode": "staged",
+  "model": "MiniMax-M4 (7/10 autonomous, incl. both main theorems) + agent-assisted Lean 4.36 API repair on prop_1, lem_2, lem_6",
+  "passed": true,
+  "converged_iteration": 10,
+  "items": [
+    {
+      "id": "lem_1",
+      "decl_name": "friedrichsCos_basic",
+      "signature_norm": "theorem friedrichsCos_basic (E F : Submodule ℝ H) (hE : IsClosedSubspace E) (hF : IsClosedSubspace F) : 0 ≤ friedrichsCos E F hE hF ∧ friedrichsCos E F hE hF ≤ 1 ∧ friedrichsCos E F hE hF = friedrichsCos F E hF hE",
+      "status": "proved",
+      "attempts": 5,
+      "duration_sec": 972.62,
+      "tokens": 98757,
+      "last_error": null
+    },
+    {
+      "id": "prop_1",
+      "decl_name": "friedrichsCos_eq_sup_projection_norm",
+      "signature_norm": "theorem friedrichsCos_eq_sup_projection_norm (E F : Submodule ℝ H) (hE : IsClosedSubspace E) (hF : IsClosedSubspace F) : friedrichsCos E F hE hF = sSup {r : ℝ | ∃ x ∈ (ReducedSubspace E F : Set H), ‖x‖ ≤ 1 ∧ r = ‖orthProj F hF x‖}",
+      "status": "proved_agent_assisted",
+      "attempts": 6,
+      "duration_sec": 710.57,
+      "tokens": 98417,
+      "last_error": null,
+      "note": "Fixed 1-line Mathlib v4.36 API rename (`sub_orthogonalProjection_mem_orthogonal` -> `simp [orthProj]`) in MiniMax-M4 att6."
+    },
+    {
+      "id": "lem_2",
+      "decl_name": "projected_orthogonal_norm_estimate",
+      "signature_norm": "theorem projected_orthogonal_norm_estimate (M N : Submodule ℝ H) (hM : IsClosedSubspace M) (hN : IsClosedSubspace N) : (∀ x : ReducedSubspace M N, ‖orthProj Mᗮ M.isClosed_orthogonal (orthProj Nᗮ N.isClosed_orthogonal (x : H))‖ ≤ friedrichsCos M N hM hN * ‖orthProj Nᗮ N.isClosed_orthogonal (x : H)‖) ∧ (∀ v ∈ orthProj Nᗮ N.isClosed_orthogonal '' (ReducedSubspace M N : Set H), ‖orthProj Mᗮ M.isClosed_orthogonal v‖ ≤ friedrichsCos M N hM hN * ‖v‖)",
+      "status": "proved_agent_assisted",
+      "attempts": 6,
+      "duration_sec": 1810.34,
+      "tokens": 197556,
+      "last_error": null,
+      "note": "Fixed Mathlib v4.36 orthogonal decomposition helper (`orthProj_add_orthogonal`) + sign bridge `P_{E^perp} q = -P_{E^perp} p` in MiniMax-M4 att6."
+    },
+    {
+      "id": "lem_3",
+      "decl_name": "closure_projected_reduced_subspace",
+      "signature_norm": "theorem closure_projected_reduced_subspace (M N : Submodule ℝ H) (_hM : IsClosedSubspace M) (_hN : IsClosedSubspace N) : closure (orthProj Nᗮ N.isClosed_orthogonal '' (ReducedSubspace M N : Set H)) = ((Nᗮ ⊓ (Mᗮ ⊓ Nᗮ)ᗮ : Submodule ℝ H) : Set H)",
+      "status": "proved",
+      "attempts": 6,
+      "duration_sec": 936.17,
+      "tokens": 146078,
+      "last_error": null
+    },
+    {
+      "id": "lem_4",
+      "decl_name": "friedrichsCos_orthogonal_le",
+      "signature_norm": "theorem friedrichsCos_orthogonal_le (M N : Submodule ℝ H) (hM : IsClosedSubspace M) (hN : IsClosedSubspace N) : friedrichsCos Mᗮ Nᗮ M.isClosed_orthogonal N.isClosed_orthogonal ≤ friedrichsCos M N hM hN",
+      "status": "proved",
+      "attempts": 3,
+      "duration_sec": 92.83,
+      "tokens": 35261,
+      "last_error": null
+    },
+    {
+      "id": "thm_1",
+      "decl_name": "friedrichs_angle_duality",
+      "signature_norm": "theorem friedrichs_angle_duality (M N : Submodule ℝ H) (hM : IsClosedSubspace M) (hN : IsClosedSubspace N) : friedrichsCos Mᗮ Nᗮ M.isClosed_orthogonal N.isClosed_orthogonal = friedrichsCos M N hM hN",
+      "status": "proved",
+      "attempts": 5,
+      "duration_sec": 192.32,
+      "tokens": 61143,
+      "last_error": null
+    },
+    {
+      "id": "prop_2",
+      "decl_name": "sum_closed_iff_projected_subspace_closed",
+      "signature_norm": "theorem sum_closed_iff_projected_subspace_closed (E F : Submodule ℝ H) (_hE : IsClosedSubspace E) (_hF : IsClosedSubspace F) : orthProj Fᗮ F.isClosed_orthogonal '' (E : Set H) = (((E ⊔ F) ⊓ Fᗮ : Submodule ℝ H) : Set H) ∧ ((E ⊔ F : Submodule ℝ H) : Set H) = (orthProj Fᗮ F.isClosed_orthogonal) ⁻¹' (orthProj Fᗮ F.isClosed_orthogonal '' (E : Set H)) ∧ (IsClosed ((E ⊔ F : Submodule ℝ H) : Set H) ↔ IsClosed (orthProj Fᗮ F.isClosed_orthogonal '' (E : Set H)))",
+      "status": "proved",
+      "attempts": 2,
+      "duration_sec": 166.72,
+      "tokens": 38799,
+      "last_error": null
+    },
+    {
+      "id": "lem_5",
+      "decl_name": "reducedProjection_properties",
+      "signature_norm": "theorem reducedProjection_properties (E F : Submodule ℝ H) (hE : IsClosedSubspace E) (hF : IsClosedSubspace F) : Function.Injective (ReducedProjection E F hE hF) ∧ Set.range (ReducedProjection E F hE hF) = orthProj Fᗮ F.isClosed_orthogonal '' (E : Set H) ∧ (∀ x : ReducedSubspace E F, ‖ReducedProjection E F hE hF x‖ ^ 2 = ‖(x : H)‖ ^ 2 - ‖orthProj F hF (x : H)‖ ^ 2)",
+      "status": "proved",
+      "attempts": 1,
+      "duration_sec": 74.99,
+      "tokens": 27105,
+      "last_error": null
+    },
+    {
+      "id": "lem_6",
+      "decl_name": "isClosed_range_iff_boundedBelow",
+      "signature_norm": "theorem isClosed_range_iff_boundedBelow {E F : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] [CompleteSpace E] [NormedAddCommGroup F] [NormedSpace ℝ F] [CompleteSpace F] (T : E →L[ℝ] F) (hT : Function.Injective T) : IsClosed (Set.range T) ↔ BoundedBelow T",
+      "status": "proved_agent_assisted",
+      "attempts": 6,
+      "duration_sec": 860.91,
+      "tokens": 155494,
+      "last_error": null,
+      "note": "Stripped stray in-body imports and qualified `Filter.Tendsto`/`Filter.atTop`/`nhds` + `S.isOpenMap` in MiniMax-M4 att5."
+    },
+    {
+      "id": "thm_2",
+      "decl_name": "sum_closed_iff_friedrichsCos_lt_one",
+      "signature_norm": "theorem sum_closed_iff_friedrichsCos_lt_one (E F : Submodule ℝ H) (hE : IsClosedSubspace E) (hF : IsClosedSubspace F) : (IsClosed ((E ⊔ F : Submodule ℝ H) : Set H) ↔ friedrichsCos E F hE hF < 1) ∧ (friedrichsCos E F hE hF < 1 ↔ IsClosed ((Eᗮ ⊔ Fᗮ : Submodule ℝ H) : Set H))",
+      "status": "proved",
+      "attempts": 2,
+      "duration_sec": 178.14,
+      "tokens": 57940,
+      "last_error": null
+    }
+  ],
+  "iterations": [],
+  "usage": {
+    "calls": 49,
+    "prompt_tokens": 449512,
+    "completion_tokens": 615960,
+    "reasoning_tokens": 518871,
+    "total_tokens": 1065472
+  },
+  "plan": {
+    "paper_title": "A short proof of Friedrichs angle duality",
+    "paper_summary": "The paper proves that the cosine of the Friedrichs angle between two closed subspaces of a real Hilbert space is unchanged when both subspaces are replaced by their orthogonal complements. Its proof combines an orthogonal-projection norm formula, a projected Cauchy–Schwarz estimate, and a density identity, and it then derives the equivalence between closedness of a subspace sum and the Friedrichs angle being strictly less than one.",
+    "mathlib_queries": [
+      "Submodule.orthogonalProjection",
+      "Submodule.orthogonal",
+      "Submodule.orthogonal_orthogonal",
+      "IsClosed.completeSpace",
+      "ContinuousLinearMap.isOpenMap",
+      "ContinuousLinearMap.isClosed_range",
+      "bounded inverse theorem",
+      "Metric.closedBall",
+      "real_inner_self_eq_norm_sq",
+      "Submodule.subtypeL",
+      "sSup",
+      "LinearMap.codRestrict"
+    ],
+    "items": [
+      {
+        "id": "def_1",
+        "kind": "definition",
+        "source_ref": "Opening conventions: “Throughout, X is a real Hilbert space” and “For a closed linear subspace E, we write P_E for the orthogonal projector onto E.”",
+        "lean_name": "IsClosedSubspace",
+        "informal_statement": "For a real Hilbert space H and a real linear subspace E of H, IsClosedSubspace E means that E is closed as a subset of H. The formalization also provides a wrapper orthProj E hE for the bounded orthogonal projection onto E, installing the complete-space instance supplied by closedness.",
+        "depends_on": []
+      },
+      {
+        "id": "def_2",
+        "kind": "definition",
+        "source_ref": "Key Inequality proof: “Set D:=M∩(M∩N)^⊥”; Theorem t:closed uses the analogous D:=E∩(E∩F)^⊥.",
+        "lean_name": "ReducedSubspace",
+        "informal_statement": "For subspaces E and F of H, ReducedSubspace E F is the subspace E ∩ (E ∩ F)⊥. This is the component of E on which the Friedrichs angle is measured after removing the common intersection.",
+        "depends_on": []
+      },
+      {
+        "id": "def_3",
+        "kind": "definition",
+        "source_ref": "Equation e:cos",
+        "lean_name": "friedrichsCos",
+        "informal_statement": "For closed subspaces E and F of a real Hilbert space H, friedrichsCos E F is the supremum of |⟨x,y⟩| over all x in E ∩ (E ∩ F)⊥ with ‖x‖ ≤ 1 and all y in F ∩ (E ∩ F)⊥ with ‖y‖ ≤ 1.",
+        "depends_on": [
+          "def_1",
+          "def_2"
+        ]
+      },
+      {
+        "id": "lem_1",
+        "kind": "lemma",
+        "source_ref": "Opening paragraph after equation e:cos: “by symmetry and Cauchy–Schwarz, c(E,F)=c(F,E)∈[0,1].”",
+        "lean_name": "friedrichsCos_basic",
+        "informal_statement": "For closed subspaces E and F, 0 ≤ friedrichsCos E F ≤ 1 and friedrichsCos E F = friedrichsCos F E. The defining sets are nonempty because they contain zero, and Cauchy–Schwarz gives the upper bound.",
+        "depends_on": [
+          "def_3"
+        ]
+      },
+      {
+        "id": "prop_1",
+        "kind": "proposition",
+        "source_ref": "Proposition p:easy",
+        "lean_name": "friedrichsCos_eq_sup_projection_norm",
+        "informal_statement": "For closed subspaces E and F, friedrichsCos E F equals the supremum of ‖P_F x‖ over all x in E ∩ (E ∩ F)⊥ with ‖x‖ ≤ 1.",
+        "depends_on": [
+          "def_1",
+          "def_2",
+          "def_3",
+          "lem_1"
+        ]
+      },
+      {
+        "id": "lem_2",
+        "kind": "lemma",
+        "source_ref": "Equation e:projected-estimate in the proof of Lemma l:key",
+        "lean_name": "projected_orthogonal_norm_estimate",
+        "informal_statement": "Let M and N be closed subspaces and D=M∩(M∩N)⊥. For every x in D and v=P_{N⊥}x, one has ‖P_{M⊥}v‖ ≤ friedrichsCos M N · ‖v‖. Equivalently, the estimate holds for every vector in P_{N⊥}(D).",
+        "depends_on": [
+          "def_1",
+          "def_2",
+          "def_3",
+          "prop_1"
+        ]
+      },
+      {
+        "id": "lem_3",
+        "kind": "lemma",
+        "source_ref": "Equation e:density in the proof of Lemma l:key",
+        "lean_name": "closure_projected_reduced_subspace",
+        "informal_statement": "For closed subspaces M and N, with D=M∩(M∩N)⊥, the closure of P_{N⊥}(D) is N⊥ ∩ (M⊥ ∩ N⊥)⊥. The closure may be taken in the ambient Hilbert space because N⊥ is closed.",
+        "depends_on": [
+          "def_1",
+          "def_2"
+        ]
+      },
+      {
+        "id": "lem_4",
+        "kind": "lemma",
+        "source_ref": "Lemma l:key (Key Inequality)",
+        "lean_name": "friedrichsCos_orthogonal_le",
+        "informal_statement": "For closed subspaces M and N of a real Hilbert space, friedrichsCos M⊥ N⊥ ≤ friedrichsCos M N. The proof extends the projected estimate continuously from P_{N⊥}(D) to its closure, applies the density identity, and then uses symmetry and the projection-norm formula.",
+        "depends_on": [
+          "lem_1",
+          "prop_1",
+          "lem_2",
+          "lem_3"
+        ]
+      },
+      {
+        "id": "thm_1",
+        "kind": "theorem",
+        "source_ref": "Theorem t:duality (Friedrichs angle duality)",
+        "lean_name": "friedrichs_angle_duality",
+        "informal_statement": "For closed subspaces M and N of a real Hilbert space, friedrichsCos M⊥ N⊥ = friedrichsCos M N.",
+        "depends_on": [
+          "lem_4"
+        ]
+      },
+      {
+        "id": "prop_2",
+        "kind": "proposition",
+        "source_ref": "Proposition p:closed",
+        "lean_name": "sum_closed_iff_projected_subspace_closed",
+        "informal_statement": "For closed subspaces E and F, E+F is closed if and only if P_{F⊥}(E) is closed. More precisely, P_{F⊥}(E)=(E+F)∩F⊥ and E+F is the inverse image of P_{F⊥}(E) under the continuous projection P_{F⊥}.",
+        "depends_on": [
+          "def_1"
+        ]
+      },
+      {
+        "id": "def_4",
+        "kind": "definition",
+        "source_ref": "Proof of Theorem t:closed: “the closed-range criterion gives ran T closed if and only if T is bounded below.”",
+        "lean_name": "BoundedBelow",
+        "informal_statement": "A continuous linear map T is bounded below if there exists α>0 such that α‖x‖ ≤ ‖T x‖ for every x in its domain.",
+        "depends_on": []
+      },
+      {
+        "id": "def_5",
+        "kind": "definition",
+        "source_ref": "Proof of Theorem t:closed: “consider the continuous linear operator T:D→F⊥, x↦P_{F⊥}x.”",
+        "lean_name": "ReducedProjection",
+        "informal_statement": "For closed subspaces E and F, ReducedProjection E F is the continuous linear map from the Hilbert subspace D=E∩(E∩F)⊥ to the ambient Hilbert space H given by x↦P_{F⊥}x. It is the restriction of P_{F⊥} to D, with codomain H for convenient range statements.",
+        "depends_on": [
+          "def_1",
+          "def_2"
+        ]
+      },
+      {
+        "id": "lem_5",
+        "kind": "lemma",
+        "source_ref": "Proof of Theorem t:closed, including equation e:pythagoras and the assertions preceding equation sunday",
+        "lean_name": "reducedProjection_properties",
+        "informal_statement": "Let D=E∩(E∩F)⊥ and T=ReducedProjection E F. Then T is injective, its range is P_{F⊥}(E), and for every x∈D, ‖T x‖²=‖x‖²−‖P_Fx‖². The range identity uses E=D⊕(E∩F), while P_{F⊥} vanishes on E∩F.",
+        "depends_on": [
+          "def_1",
+          "def_2",
+          "def_5"
+        ]
+      },
+      {
+        "id": "lem_6",
+        "kind": "lemma",
+        "source_ref": "Closed-range criterion cited in the proof of Theorem t:closed",
+        "lean_name": "isClosed_range_iff_boundedBelow",
+        "informal_statement": "For a continuous linear map T between real Banach spaces, if T is injective, then its range is closed if and only if T is bounded below. For bounded-below T, the range is complete because the estimate makes Cauchy sequences lift to Cauchy sequences; for closed range, the range is Banach and the algebraic inverse is continuous by the bounded inverse theorem.",
+        "depends_on": [
+          "def_4"
+        ]
+      },
+      {
+        "id": "thm_2",
+        "kind": "theorem",
+        "source_ref": "Theorem t:closed (Closedness and the Friedrichs angle)",
+        "lean_name": "sum_closed_iff_friedrichsCos_lt_one",
+        "informal_statement": "For closed subspaces E and F of a real Hilbert space, the following are equivalent: E+F is closed; friedrichsCos E F<1; and E⊥+F⊥ is closed.",
+        "depends_on": [
+          "prop_1",
+          "thm_1",
+          "prop_2",
+          "lem_1",
+          "lem_5",
+          "lem_6"
+        ]
+      }
+    ],
+    "formalization_strategy": "Work over a real Hilbert space H with CompleteSpace H and represent subspaces by Submodule ℝ H. Wrap Mathlib’s orthogonal projection in orthProj so that closedness hypotheses transparently provide the required CompleteSpace instance on the subtype. Define the cosine using sSup over the two reduced unit-ball sets and establish its basic bounds and symmetry. Prove Proposition p:easy pointwise by showing that P_Fx belongs to F∩(E∩F)⊥ and that the normalized projection realizes the inner-product supremum. For the key inequality, isolate the projected norm estimate and the orthogonal-complement density identity; prove the former from Cauchy–Schwarz, Proposition p:easy, and Pythagoras, prove the latter by identifying orthogonal complements and using continuity of the projection, and extend the estimate to the closure. Duality then follows by applying the key inequality twice and using orthogonal_orthogonal. For closed sums, prove the inverse-image/intersection characterization directly. Package the restricted projection as a continuous linear map, establish injectivity, range, and Pythagorean identities, and prove the injective closed-range/bounded-below criterion from completeness and the bounded inverse theorem. The final equivalence follows from the resulting lower bound and Proposition p:easy; apply the already-proved duality to the complementary pair for the third condition. All arguments use standard Mathlib results and ordinary classical choice, with no custom axioms or sorry."
+  },
+  "audit": {
+    "passed": true,
+    "toolchain": "leanprover/lean4:v4.36.0",
+    "source_policy_violations": 0,
+    "sorry_count": 0,
+    "checked_declarations": 13,
+    "hygiene": "OK",
+    "axioms": [
+      "Classical.choice",
+      "Quot.sound",
+      "propext"
+    ],
+    "nonvacuity_witnesses": [
+      "Paper.nonvacuity_witness"
+    ],
+    "lines": 1275,
+    "bytes": 56505
+  },
+  "alignment": {
+    "overall_verdict": "minor_notes",
+    "nonvacuity_checked": "verified",
+    "junk_value_risk": "none",
+    "summary": "All principal definitions, hypotheses, and theorem conclusions are semantically faithful, and no core paper result is missing. The minor differences are representational: one projection is H-valued rather than explicitly F⊥-valued, the closed-sum proposition bundles intermediate identities, and the closed-range criterion is generalized from Hilbert to Banach spaces. The Friedrichs-cosine sSup is safe because its defining set contains 0 and is bounded above by 1."
+  }
+}

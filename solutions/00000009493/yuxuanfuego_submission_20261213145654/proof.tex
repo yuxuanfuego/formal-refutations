@@ -1,0 +1,470 @@
+\documentclass[11pt]{article}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amssymb,amsthm,booktabs,geometry,array}
+\geometry{margin=1in}
+\setlength{\emergencystretch}{3em}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\Grid}{G}
+\newcommand{\Ngrid}{N}
+\newcommand{\minside}{m}
+\newcommand{\Z}{\operatorname{Z}}
+\newcommand{\degf}{\operatorname{deg}}
+\newcommand{\ev}{\operatorname{ev}}
+\newcommand{\K}{K}
+
+\title{\textbf{Proof of Conjecture 00000009493}\\[0.4em]
+\large DeMillo--Lipton Grid Zero-Count and Product Formula}
+\author{yuxuanfuego}
+\date{}
+
+\begin{document}
+\maketitle
+
+\section{Official Conjecture Statement, Verdict, and Scope}
+
+The official English statement is:
+
+\begin{quote}
+Definition: DeMillo-Lipton: low-degree polynomials on grids. Conjecture: DL
+zero control: the zero control of low degrees, with the combination of the
+control product formulas. (DeMillo-Lipton product low-degree zero control
+grid)
+\end{quote}
+
+The companion Chinese statement says, in substance, that low-degree
+polynomials on finite Cartesian grids have controlled zero sets and that the
+zero-count and degree controls combine according to product formulas.
+
+\begin{center}
+\textbf{Verdict: Proven.}
+\end{center}
+
+We prove the standard quantitative interpretation over an arbitrary field.
+Let \(\K\) be a field, let \(n\geq 1\), and let
+\[
+A_1,\ldots,A_n\subseteq\K
+\]
+be finite nonempty sets. Put
+\[
+\Grid=A_1\times\cdots\times A_n,\qquad
+\Ngrid=|\Grid|=\prod_{i=1}^{n}|A_i|,\qquad
+\minside=\min_{1\leq i\leq n}|A_i|.
+\]
+For \(f\in\K[X_1,\ldots,X_n]\), let
+\[
+\Z_{\Grid}(f)
+ =\bigl|\{x\in\Grid:f(x)=0\}\bigr|.
+\]
+The main result is
+\[
+\minside\,\Z_{\Grid}(f)
+ \leq \degf(f)\,\Ngrid
+\]
+for every nonzero \(f\). Thus a nonzero polynomial of degree strictly less
+than \(\minside\) cannot vanish on the entire grid. We also prove the exact
+product formula
+\[
+\Z_{\Grid}(fg)
+ =\Z_{\Grid}(f)+\Z_{\Grid}(g)-\Z_{\Grid}(f,g),
+\]
+where \(\Z_{\Grid}(f,g)\) counts common grid zeros, together with
+\[
+\degf(fg)=\degf(f)+\degf(g)
+\]
+for nonzero \(f,g\). Coordinate factors show that the zero-count bound is
+sharp.
+
+\section{The Grid Zero-Count Bound}
+
+\begin{lemma}\label{lem:univariate}
+If \(p\in\K[T]\) is nonzero of degree \(d\) and \(S\subseteq\K\) is finite,
+then
+\[
+\bigl|\{a\in S:p(a)=0\}\bigr|\leq d.
+\]
+\end{lemma}
+
+\begin{proof}
+The assertion follows by induction on \(d\). A nonzero constant has no
+roots. If \(p(a)=0\), the factor theorem gives
+\[
+p(T)=(T-a)q(T)
+\]
+with \(\degf(q)=d-1\). Distinct roots of \(p\) other than \(a\) are roots of
+\(q\), so the induction hypothesis applies.
+\end{proof}
+
+\begin{lemma}\label{lem:degree-product}
+If \(R\) is an integral domain and \(f,g\in R[X_1,\ldots,X_n]\) are
+nonzero, then
+\[
+\degf(fg)=\degf(f)+\degf(g).
+\]
+\end{lemma}
+
+\begin{proof}
+Choose an admissible monomial order. If \(\operatorname{LM}(f)\) and
+\(\operatorname{LM}(g)\) are the leading monomials, then
+\[
+\operatorname{LM}(fg)
+ =\operatorname{LM}(f)\operatorname{LM}(g).
+\]
+Indeed, the coefficient of this monomial is the product of the two nonzero
+leading coefficients, which is nonzero because \(R\) is an integral domain;
+no other pair of monomials can produce the same leading product. The total
+degree of a product of monomials is the sum of their total degrees. Hence
+the leading monomial of \(fg\) has degree
+\(\degf(f)+\degf(g)\). No monomial in \(fg\) has larger total degree, proving
+the equality.
+\end{proof}
+
+\begin{theorem}[DeMillo--Lipton grid bound]\label{thm:grid-bound}
+Let \(\K\) be a field, let \(n\geq1\), and let
+\(\Grid=A_1\times\cdots\times A_n\), where every \(A_i\) is finite and
+nonempty. Set
+\[
+\Ngrid=\prod_{i=1}^{n}|A_i|,
+\qquad
+\minside=\min_i|A_i|.
+\]
+If \(f\in\K[X_1,\ldots,X_n]\) is nonzero, then
+\[
+\minside\,\Z_{\Grid}(f)
+ \leq \degf(f)\,\Ngrid.
+\]
+\end{theorem}
+
+\begin{proof}
+We induct on \(n\). For \(n=1\), the result is exactly
+Lemma~\ref{lem:univariate}, since
+\[
+\minside=\Ngrid=|A_1|.
+\]
+
+Assume \(n\geq2\) and that the result holds on grids with \(n-1\)
+coordinates. Choose an index \(i\) such that
+\[
+|A_i|=\minside.
+\]
+Write \(d=\degf(f)\). Regarding \(f\) as a polynomial in \(X_i\), there are
+polynomials \(f_0,\ldots,f_k\), independent of \(X_i\), such that
+\[
+f=\sum_{r=0}^{k}X_i^r f_r,\qquad f_k\neq0,
+\]
+and
+\[
+\degf(f_r)\leq d-r.
+\]
+In particular,
+\[
+\degf(f_k)\leq d-k.
+\]
+
+Let
+\[
+\Grid'=\prod_{j\ne i}A_j,\qquad
+\Ngrid'=|\Grid'|,\qquad
+\minside'=\min_{j\ne i}|A_j|.
+\]
+Then
+\[
+\Ngrid=\minside\,\Ngrid',
+\qquad
+\minside'\geq\minside.
+\]
+For \(y\in\Grid'\), define the univariate specialization
+\[
+p_y(T)=f\bigl(y_1,\ldots,y_{i-1},T,y_{i+1},\ldots,y_n\bigr).
+\]
+If \(f_k(y)\neq0\), then \(p_y\) is nonzero of degree exactly \(k\), so
+Lemma~\ref{lem:univariate} gives at most \(k\) values of \(a\in A_i\) for
+which \(p_y(a)=0\). If \(f_k(y)=0\), there are at most
+\(|A_i|=\minside\) such values. Consequently,
+\[
+\Z_{\Grid}(f)
+ \leq k\Ngrid'+\minside\,\Z_{\Grid'}(f_k).
+\]
+The induction hypothesis applied to the nonzero polynomial \(f_k\) gives
+\[
+\minside'\,\Z_{\Grid'}(f_k)
+ \leq \degf(f_k)\Ngrid'
+ \leq (d-k)\Ngrid'.
+\]
+Since \(\minside\leq\minside'\),
+\[
+\minside\,\Z_{\Grid'}(f_k)
+ \leq (d-k)\Ngrid'.
+\]
+Therefore
+\[
+\Z_{\Grid}(f)
+ \leq k\Ngrid'+(d-k)\Ngrid'
+ =d\Ngrid'.
+\]
+Multiplying by \(\minside\) and using
+\(\Ngrid=\minside\Ngrid'\) yields
+\[
+\minside\,\Z_{\Grid}(f)\leq d\Ngrid,
+\]
+as required.
+\end{proof}
+
+\begin{corollary}[Low-degree nonvanishing]\label{cor:nonvanishing}
+If \(f\neq0\) and \(\degf(f)<\minside\), then there exists
+\(x\in\Grid\) such that \(f(x)\neq0\).
+\end{corollary}
+
+\begin{proof}
+If \(f\) vanished on all of \(\Grid\), then
+\(\Z_{\Grid}(f)=\Ngrid\). Theorem~\ref{thm:grid-bound} would give
+\[
+\minside\Ngrid
+ \leq \degf(f)\Ngrid
+ <\minside\Ngrid,
+\]
+a contradiction.
+\end{proof}
+
+\section{Product Formula and Sharpness}
+
+\begin{theorem}[Exact product zero-count formula]\label{thm:product-count}
+For arbitrary \(f,g\in\K[X_1,\ldots,X_n]\),
+\[
+\Z_{\Grid}(fg)
+ =\Z_{\Grid}(f)+\Z_{\Grid}(g)-\Z_{\Grid}(f,g),
+\]
+where
+\[
+\Z_{\Grid}(f,g)
+ =\bigl|\{x\in\Grid:f(x)=g(x)=0\}\bigr|.
+\]
+If \(f\) and \(g\) are nonzero, then
+\[
+\degf(fg)=\degf(f)+\degf(g)
+\]
+and
+\[
+\minside\,\Z_{\Grid}(fg)
+ \leq
+ \bigl(\degf(f)+\degf(g)\bigr)\Ngrid.
+\]
+\end{theorem}
+
+\begin{proof}
+Because \(\K\) is a field,
+\[
+f(x)g(x)=0
+ \quad\Longleftrightarrow\quad
+f(x)=0\ \text{or}\ g(x)=0.
+\]
+Thus the grid zero set of \(fg\) is the union of the grid zero sets of
+\(f\) and \(g\), while their common zero set is their intersection. The
+first identity therefore follows from finite-set inclusion--exclusion.
+
+For nonzero \(f,g\), the polynomial ring over a field is an integral
+domain, so Lemma~\ref{lem:degree-product} gives the degree formula. Since
+\(fg\neq0\), Theorem~\ref{thm:grid-bound} applied to \(fg\) gives
+\[
+\minside\,\Z_{\Grid}(fg)
+ \leq \degf(fg)\Ngrid
+ =\bigl(\degf(f)+\degf(g)\bigr)\Ngrid.
+\]
+\end{proof}
+
+We next verify sharpness. For a coordinate \(i\) and a finite set
+\(S\subseteq\K\), define
+\[
+F_{i,S}(X_1,\ldots,X_n)
+ =\prod_{a\in S}(X_i-a).
+\]
+
+\begin{proposition}[Coordinate-factor zero count]\label{prop:coordinate-factor}
+The polynomial \(F_{i,S}\) is nonzero, has degree \(|S|\), and satisfies
+\[
+F_{i,S}(x)=0
+ \quad\Longleftrightarrow\quad
+x_i\in S.
+\]
+Consequently,
+\[
+\Z_{\Grid}(F_{i,S})
+ =|S|\prod_{j\ne i}|A_j|.
+\]
+\end{proposition}
+
+\begin{proof}
+Every factor \(X_i-a\) is nonzero and has degree one. Repeated application
+of Lemma~\ref{lem:degree-product} shows that \(F_{i,S}\neq0\) and
+\[
+\degf(F_{i,S})=|S|.
+\]
+Evaluation gives
+\[
+F_{i,S}(x)=\prod_{a\in S}(x_i-a).
+\]
+Since \(\K\) is a field, this product is zero exactly when one of its
+factors is zero, equivalently when \(x_i\in S\). For each permitted value
+of \(x_i\), the remaining coordinates may be chosen independently, proving
+the zero-count formula.
+\end{proof}
+
+\begin{theorem}[Sharp coordinate factors]\label{thm:sharp}
+Choose \(i\) with \(|A_i|=\minside\), and choose
+\(a_0\in A_i\). Set
+\[
+f=F_{i,A_i\setminus\{a_0\}},
+\qquad
+g=F_{i,A_i}.
+\]
+Then
+\[
+\degf(f)=\minside-1,
+\qquad
+\Z_{\Grid}(f)
+ =\frac{(\minside-1)\Ngrid}{\minside},
+\]
+and
+\[
+\degf(g)=\minside,
+\qquad
+\Z_{\Grid}(g)=\Ngrid.
+\]
+In both cases equality holds in the DeMillo--Lipton bound:
+\[
+\minside\,\Z_{\Grid}(f)=\degf(f)\Ngrid,
+\qquad
+\minside\,\Z_{\Grid}(g)=\degf(g)\Ngrid.
+\]
+\end{theorem}
+
+\begin{proof}
+Write
+\[
+P=\prod_{j\ne i}|A_j|.
+\]
+Then \(\Ngrid=\minside P\). Proposition~\ref{prop:coordinate-factor} gives
+\[
+\degf(f)=|A_i\setminus\{a_0\}|=\minside-1
+\]
+and
+\[
+\Z_{\Grid}(f)
+ =(\minside-1)P
+ =\frac{(\minside-1)\Ngrid}{\minside}.
+\]
+It also gives
+\[
+\degf(g)=|A_i|=\minside
+\]
+and
+\[
+\Z_{\Grid}(g)
+ =|A_i|P
+ =\minside P
+ =\Ngrid.
+\]
+Multiplication by \(\minside\) gives the two asserted equalities.
+\end{proof}
+
+Theorem~\ref{thm:grid-bound}, Corollary~\ref{cor:nonvanishing},
+Theorem~\ref{thm:product-count}, and Theorem~\ref{thm:sharp} constitute the
+complete proof of the conjecture in its standard field-valued quantitative
+form.
+
+\section{Formalization, Independent Verification, and Semantic Alignment}
+
+The Lean 4 formalization uses finite sets of coordinate functions for the
+Cartesian grid, \texttt{Finset.inf'} for the shortest side, and filtered
+finite sets for zero counts. Its proof follows the same structure as the
+argument above: grid decomposition, univariate root control, induction on
+the number of coordinates, finite-set inclusion--exclusion, additivity of
+total degree over a domain, and explicit coordinate factors for sharpness.
+
+\begin{table}[ht]
+\centering
+\small
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{
+  >{\raggedright\arraybackslash}p{0.18\textwidth}
+  >{\raggedright\arraybackslash}p{0.27\textwidth}
+  >{\raggedright\arraybackslash}p{0.16\textwidth}
+  >{\raggedright\arraybackslash}p{0.21\textwidth}}
+\toprule
+Paper item & Lean declaration & Status & Mathematical role \\
+\midrule
+Grid definition &
+\texttt{grid} &
+Exact &
+Finite Cartesian product represented by coordinate functions. \\
+Zero-count bound &
+\texttt{zeroCount\allowbreak\_bound} &
+Stronger &
+Proves
+\(\minside Z_{\Grid}(f)\leq\degf(f)\Ngrid\). \\
+Low-degree control &
+\texttt{no\allowbreak\_full\allowbreak\_grid\allowbreak\_zero} &
+Exact &
+Deduces a nonzero grid evaluation when
+\(\degf(f)<\minside\). \\
+Product control &
+\texttt{product\allowbreak\_zero\allowbreak\_control} &
+Exact &
+Combines the product zero count, product degree, and grid bound. \\
+Product zero formula &
+\texttt{zeroCount\allowbreak\_mul} &
+Exact &
+Proves finite-set inclusion--exclusion for the zeros of \(fg\). \\
+Product degree &
+\texttt{totalDegree\allowbreak\_mul\allowbreak\_eq} &
+Exact &
+Proves degree additivity for nonzero factors over a field. \\
+Sharpness &
+\texttt{coordinate\allowbreak\_factor\allowbreak\_sharp} &
+Stronger &
+Constructs degree \(\minside-1\) and degree \(\minside\) equality cases. \\
+\bottomrule
+\end{tabular}
+\caption{Semantic alignment between the mathematical proof and the verified
+Lean 4 declarations.}
+\label{tab:alignment}
+\end{table}
+
+The independent verification script exhaustively checked the reported finite
+families. Its output is summarized below; the final column is the largest
+observed ratio of the zero count to the DeMillo--Lipton upper bound.
+
+\begin{table}[ht]
+\centering
+\small
+\begin{tabular}{llrrr}
+\toprule
+Field & Grid & Degree & Nonzero polynomials & Maximum ratio \\
+\midrule
+\(\mathbb F_2\) & \texttt{(2,2,2)} & \(2\) & \(1023\) & \(1\) \\
+\(\mathbb F_3\) & \texttt{(3,3)}   & \(2\) & \(1751\) & \(1\) \\
+\(\mathbb Q\)    & \texttt{(2,3)}   & \(2\) & \(2479\) & \(1\) \\
+\(\mathbb Q\)    & \texttt{(3,3)}   & \(2\) & \(3207\) & \(1\) \\
+\(\mathbb Q\)    & \texttt{(3,4)}   & \(3\) & \(62255\) & \(1\) \\
+\bottomrule
+\end{tabular}
+\caption{Independent finite verification reported for the conjecture.}
+\label{tab:verification}
+\end{table}
+
+The verification comprises \(62255\) nonzero-polynomial checks, \(124\)
+product checks, \(14\) sharp coordinate-factor checks, and \(124993\)
+assertions in total. Every reported ratio is at most \(1\), and the
+coordinate-factor examples attain \(1\). These computations independently
+corroborate the theorem and its sharpness; the general proof is supplied by
+Theorems~\ref{thm:grid-bound} and~\ref{thm:product-count} and is formalized
+in Lean 4.
+
+\end{document}

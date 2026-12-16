@@ -1,0 +1,49 @@
+# Machine-stamped formalization metadata (v0.4 schema, aligned with formal-papers)
+version: "v0.4"
+
+project:
+  name: "arxiv_2612_05052"
+  library: "Paper"
+  toolchain: "leanprover/lean4:v4.36.0"
+  description: "Formalization of Bauschke, Khan, and Moursi's short proof of Friedrichs angle duality c(M, N) = c(M^perp, N^perp) for closed subspaces of a real Hilbert space, together with the orthogonal-projection norm characterization (Proposition 1), projected Cauchy-Schwarz norm estimate and density lemma (Key Inequality), subspace-sum closedness characterization (Proposition 2), Banach closed-range criterion, and the equivalence M + N closed iff c(M, N) < 1 (Theorem 2)."
+
+sources:
+  - title: "A short proof of Friedrichs angle duality"
+    type: "arxiv"
+    ref: "https://arxiv.org/abs/2612.05052v1"
+    arxiv_id: "2612.05052"
+    arxiv_version: "v1"
+    authors:
+      - "Heinz H. Bauschke"
+      - "Amaan Khan"
+      - "Walaa M. Moursi"
+
+automation:
+  pipeline: "lean4-math-agent/pipeline/verify_paper.py"
+  mode: "staged"
+  timestamp_utc: "2026-12-13T18:03:50Z"
+  methods:
+    - method: "autonomous"
+      models:
+        - "MiniMax-M4"
+    - method: "agent-assisted"
+      models:
+        - "Antigravity"
+
+status:
+  audit_passed: true
+  sorry_count: 0
+  checked_declarations: 13
+  staged_items_proved: 10
+  staged_items_total: 10
+  axioms:
+    - "Classical.choice"
+    - "Quot.sound"
+    - "propext"
+
+fidelity:
+  overall_verdict: "minor_notes"
+  summary: "All principal definitions, hypotheses, and theorem conclusions (Proposition p:easy, Lemma l:key, Theorem t:duality, Proposition p:closed, closed-range criterion, and Theorem t:closed) are semantically faithful over arbitrary real Hilbert spaces with non-vacuity witness. Minor representational notes: the reduced projection is H-valued rather than F^perp-valued, Proposition p:closed bundles intermediate identities, and the closed-range criterion is proved in the strictly more general Banach-space setting."
+
+review:
+  status: "agent-reviewed"

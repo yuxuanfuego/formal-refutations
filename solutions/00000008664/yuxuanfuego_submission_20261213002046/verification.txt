@@ -1,0 +1,85 @@
+=== Conjecture 00000008664 Verification Report ===
+Toolchain: leanprover/lean4:v4.36.0
+
+=== 1. Lean 4 Full Build & Compliance Audit ===
+=== Lean 4 Compliance Audit: PASS ===
+Project: ./lean
+[1/4] Config & Toolchain : OK (leanprover/lean4:v4.36.0)
+[2/4] Forbidden Tokens   : OK (0 violations)
+[3/4] lake build         : OK
+[4/4] Kernel Axiom Audit : OK (checked 27 declarations)
+      - Solution.CatGroup.mk.sizeOf_spec: ['(none)']
+      - Solution.catGroup_subgroupGrowth_finite_and_le: ['propext', 'Classical.choice', 'Quot.sound']
+      - Solution.catGroup_hasPolynomialSubgroupGrowth: ['propext', 'Classical.choice', 'Quot.sound']
+      - Solution.CatGroup.ext_iff: ['(none)']
+      - Solution.conjecture_00000008664_false_fg: ['propext', 'Classical.choice', 'Quot.sound']
+      - Solution.exp_inv: ['propext', 'Quot.sound']
+      - Solution.exp_mul: ['propext', 'Quot.sound']
+      - Solution.CatGroup.ext: ['(none)']
+      - Solution.exists_pow_mem_of_index_eq: ['propext', 'Classical.choice', 'Quot.sound']
+      - Solution.exp_one: ['(none)']
+      - Solution.normal_pow: ['propext', 'Quot.sound']
+      - Solution.genT_zpow: ['propext', 'Quot.sound']
+      - Solution.CatGroup.mk.inj: ['(none)']
+      - Solution.normal_zpow: ['propext', 'Quot.sound']
+      - Solution.normal_mul_any: ['propext', 'Quot.sound']
+      - Solution.catGroup_not_virtuallyNilpotent: ['propext', 'Classical.choice', 'Quot.sound']
+      - Solution.conjecture_00000008664_false: ['propext', 'Classical.choice', 'Quot.sound']
+      - Solution.conjecture_00000008664_false_cumulative: ['propext', 'Classical.choice', 'Quot.sound']
+      - Solution.exp_pow: ['propext', 'Quot.sound']
+      - Solution.CatGroup.mk.injEq: ['propext']
+      - Solution.normal_inv: ['propext', 'Quot.sound']
+      - Solution.normal_mul: ['propext', 'Quot.sound']
+      - Solution.catGroup_hasPolynomialCumulativeSubgroupGrowth: ['propext', 'Classical.choice', 'Quot.sound']
+      - Solution.genT_pow: ['propext', 'Quot.sound']
+      - Solution.catGroup_fg: ['propext', 'Classical.choice', 'Quot.sound']
+      - Solution.exp_zpow: ['propext', 'Quot.sound']
+      - Solution.catGroup_torsion_free: ['propext', 'Classical.choice', 'Quot.sound']
+[5/5] Submission Package : OK
+
+=== 2. Strict Direct Compilation Check (-DwarningAsError=true) ===
+STRICT DIRECT COMPILE: PASS (0 warnings, 0 errors)
+
+=== 3. Independent Python Verification (verify.py) ===
+=== 1. Exact Subgroup Growth a_n(G) for G = Z^2 \rtimes_phi Z ===
+  n= 1: a_n(G) =     1,  s_n(G) =      1  (<= n^6 = 1)
+  n= 2: a_n(G) =     1,  s_n(G) =      2  (<= n^6 = 64)
+  n= 3: a_n(G) =     1,  s_n(G) =      3  (<= n^6 = 729)
+  n= 4: a_n(G) =     5,  s_n(G) =      8  (<= n^6 = 4096)
+  n= 5: a_n(G) =     6,  s_n(G) =     14  (<= n^6 = 15625)
+  n= 6: a_n(G) =    19,  s_n(G) =     33  (<= n^6 = 46656)
+  n= 7: a_n(G) =     1,  s_n(G) =     34  (<= n^6 = 117649)
+  n= 8: a_n(G) =     5,  s_n(G) =     39  (<= n^6 = 262144)
+  n= 9: a_n(G) =    10,  s_n(G) =     49  (<= n^6 = 531441)
+  n=10: a_n(G) =     6,  s_n(G) =     55  (<= n^6 = 1000000)
+  n=11: a_n(G) =    23,  s_n(G) =     78  (<= n^6 = 1771561)
+  n=12: a_n(G) =    47,  s_n(G) =    125  (<= n^6 = 2985984)
+  n=13: a_n(G) =     1,  s_n(G) =    126  (<= n^6 = 4826809)
+  n=14: a_n(G) =     1,  s_n(G) =    127  (<= n^6 = 7529536)
+  n=15: a_n(G) =     6,  s_n(G) =    133  (<= n^6 = 11390625)
+  n=20: a_n(G) =    30,  s_n(G) =    252  (<= n^6 = 64000000)
+  n=25: a_n(G) =    56,  s_n(G) =    548  (<= n^6 = 244140625)
+  n=30: a_n(G) =   114,  s_n(G) =    793  (<= n^6 = 729000000)
+First 20 values a_n(G): [1, 1, 1, 5, 6, 19, 1, 5, 10, 6, 23, 47, 1, 1, 6, 21, 1, 28, 39, 30]
+
+=== 2. Non-Virtual-Nilpotency Check: det(phi^k - I) = 2 - tr(phi^k) <= -1 ===
+  k=1: phi^k = ((2, 1), (1, 1)), tr = 3, det(phi^k - I) = -1
+  k=2: phi^k = ((5, 3), (3, 2)), tr = 7, det(phi^k - I) = -5
+  k=3: phi^k = ((13, 8), (8, 5)), tr = 18, det(phi^k - I) = -16
+  k=4: phi^k = ((34, 21), (21, 13)), tr = 47, det(phi^k - I) = -45
+  k=5: phi^k = ((89, 55), (55, 34)), tr = 123, det(phi^k - I) = -121
+  k=6: phi^k = ((233, 144), (144, 89)), tr = 322, det(phi^k - I) = -320
+  k=7: phi^k = ((610, 377), (377, 233)), tr = 843, det(phi^k - I) = -841
+  k=8: phi^k = ((1597, 987), (987, 610)), tr = 2207, det(phi^k - I) = -2205
+
+ALL COMPUTATIONAL CHECKS PASSED.
+
+=== 4. SHA-256 Checksums ===
+633d9cffcebf907ac81e796e93fe0a2c6ab63d37dcd5e47d72f7a7cfb4f01e86  README.md
+33a18c5b2616955adca5ce8f257e11ff84886e83ff12c88ff84bf0157a822e89  proof.tex
+ba41e6a08909d4b3b82d24fb4ce887f018885facfc7b45db722c9331f98557aa  proof.pdf
+9e17e511e83d5d6bbdce685b614db6fdfaf7ef05579d99a0e6cceca91f10fdf4  verify.py
+582a63f8f9c5128067b688778c1051cf1464c3ca9d57b9325025c051c29b774a  lean/lean-toolchain
+661e7829dac91db592aae3df8623a1b64a3ba47c1fc8b87597068ade6b54586b  lean/lakefile.toml
+8ed30a086236b2f777329ce360919b94075d4d3218db1c67cf24444e259abe49  lean/Solution.lean
+aa8b381a5362a8b1136d1b211ffc36f2fdd5b343d0a2080f71dce43d5ef74c1f  lean/Solution/Main.lean

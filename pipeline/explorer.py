@@ -1,0 +1,1147 @@
+"""Shared Dual-Track Mathematical Exploration & Proven/Disproved Triage Engine (v0.6).
+
+Used by BOTH:
+  - `pipeline/tlmc_pipeline.py`: TLMC conjecture exploration (`explore.py`) & Proven/Disproved triage
+  - `pipeline/verify_paper.py`:  Paper verification dual-track engine:
+      Trigger 1 (Pre-Proof): scan paper for unproved premises / open conjectures / conditional
+                             hypotheses, run multi-round Python counterexample search, and flip
+                             to formal Lean 4 refutation (`¬ Claim`) if a verified counterexample
+                             is found.
+      Trigger 2 (Fallback):  when forward proving stalls on an item in `run_staged_prover`, run
+                             multi-round Python counterexample exploration on the stalled claim
+                             and flip to `¬ Claim` if disproved.
+
+All exploration prompts are strictly domain-agnostic and follow universal mathematical
+experimentation principles (exact arithmetic, sanity checks on definitions, near-miss tracking,
+iterative structural refinement, and independent witness verification).
+"""
+
+from __future__ import annotations
+
+import dataclasses
+import json
+import os
+import re
+import subprocess
+import time
+from pathlib import Path
+from typing import Any, Callable
+
+from pipeline.ingest import IngestedPaper
+from pipeline.llm_client import MiniMaxClient, extract_code_block, extract_json_block
+from pipeline.prompts import LEAN4_V436_SYSTEM_RULES, PLANNER_SYSTEM_PROMPT, _truncate_text
+
+
+# ---------------- Shared Python Execution Engine ----------------
+
+
+def run_python_script(script_path: Path, timeout_sec: int = 45) -> tuple[bool, str]:
+    """Execute a standalone Python 3 script safely in its parent directory.
+
+    If execution times out, any partial stdout captured before timeout is preserved
+    so iterative exploration can still inspect progress and near-misses.
+    """
+    try:
+        env = os.environ.copy()
+        env["PYTHONUNBUFFERED"] = "1"
+        proc = subprocess.run(
+            ["python3", "-u", script_path.name],
+            cwd=str(script_path.parent),
+            env=env,
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True,
+            timeout=timeout_sec,
+        )
+        return proc.returncode == 0, proc.stdout.strip()
+    except subprocess.TimeoutExpired as exc:
+        partial = ""
+        if exc.stdout:
+            partial = (
+                exc.stdout.decode("utf-8", errors="replace")
+                if isinstance(exc.stdout, bytes)
+                else str(exc.stdout)
+            ).strip()
+        msg = f"TIMEOUT after {timeout_sec}s"
+        if partial:
+            # Keep tail of partial output so near-misses printed before timeout are not lost
+            return False, (partial[-5000:] + "\n\n" + msg).strip()
+        return False, msg
+
+
+def detect_exploration_signal(ok: bool, output: str) -> str:
+    """Parse explicit machine-readable status markers printed by an exploration script."""
+    if not ok:
+        # Even on timeout, check if a verified counterexample was printed before timeout
+        if re.search(r"^\s*STATUS\s*:\s*COUNTEREXAMPLE_FOUND\b", output, re.MULTILINE | re.IGNORECASE):
+            return "counterexample_found"
+        return "failed"
+    if re.search(r"^\s*STATUS\s*:\s*COUNTEREXAMPLE_FOUND\b", output, re.MULTILINE | re.IGNORECASE):
+        return "counterexample_found"
+    if re.search(r"^\s*STATUS\s*:\s*LIKELY_TRUE\b", output, re.MULTILINE | re.IGNORECASE):
+        return "likely_true"
+    return "continue"
+
+
+# ---------------- Exploration Result Dataclasses ----------------
+
+
+@dataclasses.dataclass
+class ExplorationRound:
+    round_idx: int
+    script_path: str
+    code: str
+    ok: bool
+    output: str
+    duration_sec: float
+    repairs_used: int
+    signal: str  # "counterexample_found" | "likely_true" | "continue" | "failed"
+    was_repair_round: bool = False
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "round": self.round_idx,
+            "script_path": self.script_path,
+            "ok": self.ok,
+            "signal": self.signal,
+            "was_repair_round": self.was_repair_round,
+            "repairs_used": self.repairs_used,
+            "duration_sec": round(self.duration_sec, 2),
+            "output_chars": len(self.output),
+            "output_preview": self.output[:1200],
+        }
+
+
+@dataclasses.dataclass
+class ExplorationResult:
+    target_id: str
+    rounds: list[ExplorationRound]
+    final_code: str
+    final_output: str
+    combined_output: str
+    counterexample_signaled: bool
+    total_duration_sec: float
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "target_id": self.target_id,
+            "rounds_run": len(self.rounds),
+            "counterexample_signaled": self.counterexample_signaled,
+            "total_duration_sec": round(self.total_duration_sec, 2),
+            "rounds": [r.to_dict() for r in self.rounds],
+        }
+
+
+# ---------------- General-Purpose Paper Context Slicing ----------------
+
+_PREMISE_SIGNAL_RE = re.compile(
+    r"(?:\\begin\{(?:conjecture|conj|question|problem|openproblem|hypothesis)\}"
+    r"|\bConjecture\b|\bOpen\s+(?:Problem|Question)\b|\bConditional(?:ly)?\b"
+    r"|\bwe\s+conjecture\b|\bassuming\s+(?:Conjecture|Hypothesis|Theorem)\b"
+    r"|\bsubject\s+to\b|\bremains?\s+open\b|\bunproved\b|\bunproven\b)",
+    re.IGNORECASE,
+)
+
+
+def build_paper_scan_context(paper: IngestedPaper, max_chars: int = 48000) -> str:
+    """Build a high-recall text context for scanning unproved premises & conditional theorems.
+
+    For short/medium papers (`<= max_chars`), returns the entire paper text verbatim.
+    For long papers, guarantees that ALL conjecture/open-problem/conditional-hypothesis
+    passages anywhere in the paper (including middle sections!) are preserved in full
+    alongside the opening definitions and outline.
+    """
+    raw = paper.raw_text
+    if len(raw) <= max_chars:
+        return raw
+
+    # Merge windows around all premise/conjecture/conditional signals across the entire paper
+    spans: list[tuple[int, int]] = []
+    for m in _PREMISE_SIGNAL_RE.finditer(raw):
+        lo = max(0, m.start() - 1200)
+        hi = min(len(raw), m.end() + 2600)
+        if spans and lo <= spans[-1][1] + 200:
+            spans[-1] = (spans[-1][0], max(spans[-1][1], hi))
+        else:
+            spans.append((lo, hi))
+
+    head_budget = 18000
+    tail_budget = 6000
+    parts: list[str] = [
+        "=== PAPER OPENING (DEFINITIONS & MAIN SETUP) ===\n" + raw[:head_budget]
+    ]
+    used = head_budget
+
+    # Add non-overlapping middle/late signal spans
+    highlight_budget = max_chars - head_budget - tail_budget
+    mid_chunks: list[str] = []
+    mid_used = 0
+    for lo, hi in spans:
+        adj_lo = max(lo, head_budget)
+        if hi <= adj_lo:
+            continue
+        snippet = raw[adj_lo:hi]
+        if mid_used + len(snippet) > highlight_budget:
+            rem = highlight_budget - mid_used
+            if rem > 600:
+                mid_chunks.append(
+                    f"--- [EXCERPT chars {adj_lo}..{adj_lo + rem}] ---\n" + snippet[:rem]
+                )
+            break
+        mid_chunks.append(f"--- [EXCERPT chars {adj_lo}..{hi}] ---\n" + snippet)
+        mid_used += len(snippet)
+
+    if mid_chunks:
+        parts.append(
+            "=== CONJECTURE / CONDITIONAL / OPEN-PROBLEM EXCERPTS ===\n"
+            + "\n\n".join(mid_chunks)
+        )
+        used += mid_used
+
+    tail_start = max(head_budget, len(raw) - tail_budget)
+    parts.append("=== PAPER CONCLUSION ===\n" + raw[tail_start:])
+    return "\n\n".join(parts)
+
+
+# ---------------- Domain-Agnostic Dual-Track Prompts ----------------
+
+
+_NEGATIVE_REMARK_RE = re.compile(
+    r"(?:\bneed\s+not\s+(?:hold|remain|be|preserve|yield)\b"
+    r"|\bmay\s+fail\b|\bdoes\s+not\s+(?:necessarily|always)\b"
+    r"|\bfailure\s+of\b|\bnot\s+necessarily\s+valid\b"
+    r"|\bnot\s+sufficient\b|\bopen\s+characterization\b)",
+    re.IGNORECASE,
+)
+
+# Concrete falsifiable nonexistence assertions (e.g. "when (n,k,r)=(10,4,3), no such hypergraph exists")
+# are universal claims (∀ x, ¬ P(x)) that CAN be refuted by exhibiting a witness — NOT negative remarks!
+_NONEXISTENCE_CLAIM_RE = re.compile(
+    r"(?:\bnonexistence\s+of\b"
+    r"|\bno\s+(?:such\s+)?[A-Za-z0-9_$-]+(?:\s+[A-Za-z0-9_$-]+){0,8}\s+exists?\b"
+    r"|\bdoes\s+not\s+exist\b|\bthere\s+is\s+no\b|\bthere\s+exists?\s+no\b)",
+    re.IGNORECASE,
+)
+
+_BACKGROUND_FAMOUS_RE = re.compile(
+    r"(?:mentioned\s+as\s+background|\bbackground\s+(?:conjecture|problem|remark)\b"
+    r"|Erd[oő]s[\s–-]+S[oó]s|Riemann\s+Hypothesis|\bGRH\b|Schanuel|Collatz"
+    r"|Goldbach|Twin\s+Prime|ABC\s+conjecture|P\s*(?:≠|!=)\s*NP|\bETH\b|\bOVH\b"
+    r"|Continuum\s+Hypothesis|Crouzeix|Jacobian\s+Conjecture)",
+    re.IGNORECASE,
+)
+
+
+def is_negative_remark_target(target: dict[str, Any]) -> bool:
+    """Return True if a scanned target represents a paper's negative remark ('X need not hold')
+    rather than a positive/universal claim or concrete falsifiable nonexistence claim asserted by the paper."""
+    pol = str(target.get("paper_polarity") or "").strip().lower()
+    kind = str(target.get("kind") or "").strip().lower()
+    text = f"{target.get('title', '')}\n{target.get('statement', '')}"
+
+    # Exempt concrete falsifiable nonexistence assertions (e.g. "no (10,4,3) hypergraph exists")
+    # unless explicitly tagged kind=="negative_remark" or phrased as a general "need not hold" remark.
+    if (
+        kind != "negative_remark"
+        and _NONEXISTENCE_CLAIM_RE.search(text)
+        and not _NEGATIVE_REMARK_RE.search(text)
+    ):
+        return False
+
+    if pol == "negative_remark" or kind == "negative_remark":
+        return True
+    if pol in {"universal_claim", "existential_claim"}:
+        return False
+    # Fallback heuristic only when `paper_polarity` was omitted
+    return bool(_NEGATIVE_REMARK_RE.search(text))
+
+
+def rank_premise_targets(targets: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Filter out negative remarks & low-testability items, then rank testable targets so
+    falsifiable universal claims with downstream dependents come BEFORE non-falsifiable
+    existential preconditions and unreferenced Introduction background.
+
+    Priority tuple (ascending):
+      1. testability: high (0) < medium (1)
+      2. bg_penalty: 0 normally; 1 if deps==0 and framed as Introduction/classical background
+      3. pol_rank: 0 for falsifiable universal_claim (or unspecified), 1 for existential_claim preconditions
+      4. role_rank:
+           0 = conditional_hypothesis / unproved_conjecture WITH downstream dependents/statement
+           1 = unproved_claim WITH downstream dependents/statement
+           2 = paper's own conditional_hypothesis / unproved_conjecture (deps==0)
+           3 = standalone unproved_claim (deps==0)
+      5. -len(downstream_dependents) (more downstream theorems depending on it first)
+      6. original scan index (stable tie-breaker)
+    """
+    testability_rank = {"high": 0, "medium": 1}
+    scored: list[tuple[tuple[int, int, int, int, int, int], dict[str, Any]]] = []
+    for idx, t in enumerate(targets):
+        if is_negative_remark_target(t):
+            continue
+        t_level = str(t.get("testability") or "low").strip().lower()
+        if t_level not in testability_rank:
+            continue
+        deps_raw = t.get("downstream_dependents")
+        deps_count = len(deps_raw) if isinstance(deps_raw, list) else 0
+        has_downstream = deps_count > 0 or bool(str(t.get("downstream_statement") or "").strip())
+        kind = str(t.get("kind") or "").strip().lower()
+        pol = str(t.get("paper_polarity") or "").strip().lower()
+        src_ref = str(t.get("source_ref") or "")
+        title_stmt = f"{t.get('title', '')}\n{t.get('statement', '')}"
+
+        is_intro = bool(re.search(r"\b(?:introduction|background|preliminar|literature)\b", src_ref, re.IGNORECASE))
+        bg_penalty = 0
+        if not has_downstream:
+            if _BACKGROUND_FAMOUS_RE.search(title_stmt):
+                bg_penalty = 1
+            elif is_intro and kind == "unproved_claim" and not re.search(
+                r"\b(?:theorem|proposition|lemma|corollary|conjecture)\s+\d", src_ref, re.IGNORECASE
+            ):
+                bg_penalty = 1
+
+        # Existential preconditions ("Suppose S(2,r,t) exists...") are not refuted by nonexistence at one parameter;
+        # always prioritize falsifiable universal claims ahead of existential preconditions.
+        pol_rank = 1 if pol == "existential_claim" else 0
+
+        if has_downstream and kind in {"conditional_hypothesis", "unproved_conjecture"}:
+            role_rank = 0
+        elif has_downstream:
+            role_rank = 1
+        elif kind in {"conditional_hypothesis", "unproved_conjecture"}:
+            role_rank = 2
+        else:
+            role_rank = 3
+
+        key = (testability_rank[t_level], bg_penalty, pol_rank, role_rank, -deps_count, idx)
+        scored.append((key, t))
+
+    scored.sort(key=lambda pair: pair[0])
+    return [t for _, t in scored]
+
+
+def build_premise_scan_messages(paper: IngestedPaper) -> list[dict[str, str]]:
+    """Ask the LLM to identify unproved premises, open conjectures, or conditional hypotheses in a paper."""
+    context = build_paper_scan_context(paper, max_chars=48000)
+    user_prompt = f"""Audit the following mathematical paper from first principles to detect any **unproved premises, open conjectures, unverified assumptions, or conditional theorems/corollaries** whose hypotheses are NOT proved in the paper itself.
+
+Paper ID: {paper.paper_id}
+Title: {paper.title}
+Source Type: {paper.source_type}
+
+### Extracted Outline
+{paper.outline_markdown[:8000]}
+
+### Paper Source Text
+{context}
+
+### Task
+Identify EVERY unproved conjecture, open question, unproved hypothesis, or conditional theorem/corollary in the paper that could potentially be **tested or refuted** computationally from scratch.
+- Do NOT list standard background theorems that are already proved in the literature or famous classical background conjectures merely mentioned in passing in the Introduction (unless a theorem in THIS paper explicitly assumes them as a conditional hypothesis!).
+- DO list every conjecture/hypothesis stated as open by this paper, assumed without proof, used as a conditional premise for downstream results (populate `downstream_dependents` with every theorem/corollary/remark that uses or references it!), OR any concrete unproved claim/example assertion inside proofs (e.g., an unproved identity or concrete nonexistence claim like *"for parameters (n,k,r)=(10,4,3), no such object exists"*).
+- **STRICT POLARITY LOCK**: For every target, copy the **EXACT logical polarity** asserted or conjectured by the paper!
+  - NEVER invert a negative remark in the paper (e.g. *"property P need not hold"*, *"reduction R fails"*, *"X does not necessarily imply Y"*) into its positive opposite (*"P always holds"*)! Finding a case where P fails merely *confirms* the paper's negative remark — it does NOT refute the paper.
+  - IMPORTANT DISTINCTION: A **concrete falsifiable nonexistence claim** (e.g. *"no 3-regular linear 3-uniform hypergraph exists on 10 vertices"*) IS a falsifiable `"universal_claim"` (refuted by exhibiting ONE concrete witness!), NOT a `"negative_remark"`! Reserve `"negative_remark"` strictly for general non-sufficiency/failure remarks (*"need not hold"*, *"conditions are not sufficient"*, *"open characterization"*).
+  - Omit informal negative remarks unless you explicitly tag them `"paper_polarity": "negative_remark"` (and NEVER give a `"negative_remark"` `"testability": "high"` as a refutation target).
+- For each target, extract ALL exact mathematical definitions from the paper needed to evaluate the claim self-containedly (so a programmer reading ONLY your JSON can implement the exact definitions in Python without ambiguity!).
+- Rank targets by `testability` (`"high"` = discrete/finite/combinatorial/number-theoretic/algebraic/matrix universal claim testable with exact Python computation; `"medium"` = testable on structured finite/exact families; `"low"` = purely infinitary/analytic/abstract with no clean computational test).
+- If the paper has NO unproved premises or conditional hypotheses (everything claimed is proved unconditionally inside the paper), return `"has_unproved_premises": false` and `"targets": []`.
+
+Return ONLY a STRICT JSON code block matching this exact schema:
+```json
+{{
+  "has_unproved_premises": true,
+  "scan_summary": "2-3 sentence overview of unproved premises or conditional results found (or why none exist)",
+  "targets": [
+    {{
+      "id": "premise_1",
+      "kind": "unproved_conjecture | conditional_hypothesis | unproved_claim | negative_remark",
+      "paper_polarity": "universal_claim | existential_claim | negative_remark",
+      "source_ref": "exact section / conjecture / theorem number from the paper",
+      "title": "concise descriptive name",
+      "definitions": "complete, self-contained exact definitions of every mathematical object appearing in the claim, copied faithfully from the paper",
+      "statement": "exact mathematical statement preserving the paper's EXACT polarity, ALL hypotheses, and ALL quantifiers",
+      "downstream_dependents": ["Section/Theorem/Corollary names in the paper that assume this premise"],
+      "downstream_statement": "exact mathematical statement of any downstream conditional theorem/bound/threshold that relies on this premise (empty string if none)",
+      "paper_examples": "any concrete small examples or boundary values mentioned in the paper (useful for sanity-checking definitions)",
+      "testability": "high | medium | low",
+      "rationale": "why this premise is unproved/conditional and what computational search could test it"
+    }}
+  ]
+}}
+```"""
+    return [
+        {
+            "role": "system",
+            "content": (
+                "You are a skeptical mathematical referee and formal verification auditor. "
+                "Your job is to spot unproved premises, open conjectures, and conditional hypotheses "
+                "in a paper with 100% precision and extract exact self-contained definitions. "
+                "Keep your private reasoning concise (< 600 words) so you never run out of tokens, "
+                "and immediately emit ONLY the requested STRICT JSON block."
+            ),
+        },
+        {"role": "user", "content": user_prompt},
+    ]
+
+
+def extract_defective_near_miss_signature(output: str) -> str | None:
+    """Extract a normalized signature for any defective near-miss printed in an exploration output."""
+    m = re.search(r"DEFECTIVE_NEAR_MISS\s*:?\s*([^\n]+)", output, re.IGNORECASE)
+    if m:
+        line = m.group(1).strip()
+        core = re.split(r"\b(?:score|tests|elapsed|evaluations)\s*=", line, maxsplit=1, flags=re.IGNORECASE)[0]
+        return re.sub(r"\s+", " ", core).strip()[:240]
+    m2 = re.search(r"(?:defective\s+near-?miss[^\n]*|defects?\s*[:=]\s*[1-9]\d*[^\n]*)", output, re.IGNORECASE)
+    if m2:
+        return re.sub(r"\s+", " ", m2.group(0)).strip()[:240]
+    return None
+
+
+def decide_explore_round_mode(prior_rounds: list[ExplorationRound]) -> str:
+    """Deterministically alternate Explore/Pivot vs 1-Round Targeted Defect Repair (`last_round_was_repair`).
+
+    Immune to dict-key or punctuation changes between rounds:
+    - If the immediately preceding round ALREADY ran as a targeted repair round
+      (`last_round_was_repair` is True), ALWAYS return `"pivot"` (abandon old seed,
+      scale up, switch construction family).
+    - Otherwise, if the immediately preceding round emitted a brand-new defective near-miss,
+      grant ONE `"repair"` round.
+    - If it repeated an earlier signature, return `"pivot"`.
+    - Otherwise return `"explore"`.
+    """
+    if not prior_rounds:
+        return "explore"
+    last_round_was_repair = False
+    seen_sigs: set[str] = set()
+    for idx, pr in enumerate(prior_rounds):
+        sig = extract_defective_near_miss_signature(pr.output)
+        if idx == len(prior_rounds) - 1:
+            if last_round_was_repair or pr.was_repair_round:
+                return "pivot"
+            if sig is not None and sig not in seen_sigs:
+                return "repair"
+            if sig is not None and sig in seen_sigs:
+                return "pivot"
+            return "explore"
+        if last_round_was_repair or pr.was_repair_round:
+            last_round_was_repair = False
+        elif sig is not None and sig not in seen_sigs:
+            last_round_was_repair = True
+        else:
+            last_round_was_repair = False
+        if sig is not None:
+            seen_sigs.add(sig)
+    return "explore"
+
+
+def build_paper_explore_round_messages(
+    *,
+    target_title: str,
+    target_statement: str,
+    definitions: str,
+    downstream_statement: str = "",
+    paper_examples: str = "",
+    round_idx: int = 1,
+    max_rounds: int = 4,
+    prior_rounds: list[ExplorationRound] | None = None,
+    timeout_sec: int = 45,
+) -> list[dict[str, str]]:
+    """Build domain-agnostic Python exploration prompts for Round 1 or iterative Round r >= 2."""
+    prior_rounds = prior_rounds or []
+    downstream_block = (
+        f"\n### Downstream Conditional Conclusion (Also Check If a Witness Refutes This!)\n{downstream_statement}\n"
+        if downstream_statement.strip()
+        else ""
+    )
+    examples_block = (
+        f"\n### Concrete Examples from Paper (for Sanity-Checking Definitions)\n{paper_examples}\n"
+        if paper_examples.strip()
+        else ""
+    )
+
+    if round_idx == 1 or not prior_rounds:
+        strategy_section = f"""### Exploration Strategy (Round 1 of {max_rounds})
+1. **Exact Definitions & Sanity Check**: Implement every mathematical definition faithfully using ONLY the Python 3 standard library (`math`, `fractions`, `itertools`, `random`, `collections`, etc.) and **exact arithmetic** (`int`, `fractions.Fraction`, exact sets/bitmasks — NEVER rely on floating-point equality or approximate checks). First verify your implementation on small canonical instances (and any examples from the paper) and print those sanity checks.
+2. **Aggressive Initial Counterexample Search & Near-Miss Serialization**:
+   - Test small exhaustive families, canonical structured / symmetric / extremal constructions, AND deterministic-seed randomized instances.
+   - Track BOTH:
+     (a) **Best feasible tight instance** (satisfies ALL hypotheses with smallest margin on the conclusion), AND
+     (b) **Best non-degenerate defective near-miss** (ALREADY **strictly violates the conclusion** while failing the hypotheses by the **fewest possible defects**, `defects >= 1` — IGNORE trivial/degenerate failures such as disconnected/isolated trivial components or empty/size-1 defects when the hypothesis forbids small defects up to a larger threshold!).
+   - Whenever a non-degenerate defective near-miss is found, ALWAYS print a `DEFECTIVE_NEAR_MISS:` block containing its **complete, copy-pasteable Python literal representation** (every parameter/element needed to reconstruct it) PLUS the **exact list of remaining defect(s)** (`defects = k`, listing every violating substructure/constraint) so the next round can surgically repair it!
+3. **Strict Self-Verification Before Reporting**:
+   - Before printing `STATUS: COUNTEREXAMPLE_FOUND`, run an **independent brute-force/exact re-verification** of EVERY SINGLE hypothesis AND the negation of the conclusion on the candidate witness, and print the complete explicit witness (every parameter/element needed to reconstruct it unambiguously!).
+   - If you also test the downstream conditional conclusion on the witness, print its exact values too.
+4. **End Output with Exactly One Status Line**:
+   - `STATUS: COUNTEREXAMPLE_FOUND` (ONLY if an independently verified counterexample satisfying ALL hypotheses was found!)
+   - `STATUS: NO_COUNTEREXAMPLE_YET` (along with the top feasible tight cases, any serialized `DEFECTIVE_NEAR_MISS:` block, and structural bottlenecks observed so Round 2 can attack them!).
+   - Keep runtime comfortably under `{max(10, timeout_sec - 10)}s` (flush stdout regularly so progress is visible)."""
+    else:
+        history_parts: list[str] = []
+        for pr in prior_rounds[-3:]:
+            history_parts.append(
+                f"#### Round {pr.round_idx} (ok={pr.ok}, signal={pr.signal}, {pr.duration_sec:.1f}s)\n"
+                f"Output:\n```\n{pr.output[:4800]}\n```\n"
+                f"Script excerpt:\n```python\n{pr.code[:2500]}\n```"
+            )
+        history_text = "\n\n".join(history_parts)
+        round_mode = decide_explore_round_mode(prior_rounds)
+        if round_mode == "repair":
+            repair_priority_note = (
+                "\n> **HIGHEST PRIORITY — BRAND-NEW LOW-DEFECT NEAR-MISS (1-ROUND REPAIR BUDGET)!** "
+                "The immediately preceding round found a NEW defective near-miss that strictly violates the conclusion with only a small defect count. "
+                "First check that it is **non-degenerate** (not a trivial disconnected/isolated-element defect). If non-degenerate, you have **ONE** round to load/reconstruct that exact near-miss as your starting seed and run **targeted surgical defect repair** to eliminate ONLY the remaining defect(s) while locking the strict conclusion violation. "
+                "(If it is a trivial degenerate defect, skip it immediately and move to larger heterogeneous constructions!)\n"
+            )
+            step1_block = (
+                "1. **Targeted Defect Repair (1-Round Budget for This Round ONLY)**:\n"
+                "   - Build directly on the brand-new near-miss seed above: enumerate the exact defect(s) and apply **surgical repairs** "
+                "(e.g., adding targeted auxiliary/blocking elements aimed at each defect, local edits/rewiring around the defect support, or guided local search minimizing `(defect_count, conclusion_margin)` from that seed) to drive `defect_count -> 0` while keeping the strict conclusion violation!"
+            )
+        elif round_mode == "pivot":
+            repair_priority_note = (
+                "\n> **MANDATORY PIVOT — ABANDON STALE SEED & ESCALATE SCALE / STRUCTURE!** "
+                "The immediately preceding round ALREADY used its 1-round surgical repair budget without reaching `defects = 0` (Explore ↔ Exploit alternation). "
+                "**DO NOT reuse, reconstruct, or keep editing ANY earlier defective near-miss seed!** Abandon all previous small seeds completely, **scale up object size (2×–3× larger parameters than earlier rounds)**, "
+                "**break symmetry/homogeneity** (build heterogeneous/asymmetric/composite structures), and explore a qualitatively different mathematical construction family!\n"
+            )
+            step1_block = (
+                "1. **Fresh Scale-Up Construction (DO NOT Reuse Prior Seeds)**:\n"
+                "   - Strictly ignore all prior small seeds. Design a **brand-new, larger-scale construction family** (2×–3× larger than previous rounds) specifically chosen to bypass the obstruction seen in earlier rounds."
+            )
+        else:
+            repair_priority_note = ""
+            step1_block = (
+                "1. **Diagnose Obstruction & Explore New Families**:\n"
+                "   - Identify why earlier rounds could not break the conclusion bound while satisfying all hypotheses, and switch to a qualitatively richer construction family."
+            )
+        strategy_section = f"""### Previous Exploration Rounds (DO NOT Repeat the Same Search!)
+{history_text}
+
+### Iterative Refinement Strategy (Round {round_idx} of {max_rounds})
+{repair_priority_note}Previous round(s) have NOT yet yielded a verified counterexample. Pause, diagnose **why** previous families satisfied the claim (or failed a hypothesis), and design a **qualitatively different, stronger** Round {round_idx} search:
+{step1_block}
+2. **Escalate Structure & Break Symmetry / Homogeneity**:
+   - If earlier random/small searches only hit tight equality (`defects = 0`, no conclusion violation), move to **larger structured mathematical constructions** (e.g., algebraic, extremal, symmetric, recursive/inductive, product, quotient, or composite constructions) that small uniform random sampling rarely hits.
+   - **Break symmetry / homogeneity**: if earlier rounds mostly explored uniform, regular, or homogeneous objects, deliberately explore **heterogeneous / asymmetric / mixed-scale** constructions (e.g., combining a dominant/extreme component with a structured sub-object, uneven partitions, or non-uniform parameters).
+3. **Guided Optimization, Serialization & Conciseness**:
+   - Combine structured seeds with **guided local search / hill-climbing / simulated annealing / backtracking** directly optimizing `(defect_count, conclusion_margin)`.
+   - Whenever you find a new **non-degenerate** lowest-defect instance that strictly violates the conclusion (`defects >= 1`, ignoring trivial disconnected/isolated/size-1 defects), ALWAYS print a `DEFECTIVE_NEAR_MISS:` block with its **complete copy-pasteable Python literal representation** AND the **exact list of remaining defect(s)** so the next round can repair it directly!
+   - Keep the implementation **simple, direct, and concise (`< 160` lines)** using fast exact primitives (e.g., integer bitmasks or clean direct checks) — avoid complex stateful incremental trackers that are error-prone. Keep runtime under `{max(12, timeout_sec - 8)}s`.
+4. **Independent Verification**:
+   - Before printing `STATUS: COUNTEREXAMPLE_FOUND`, **independently re-verify EVERY SINGLE hypothesis and the conclusion** using a clean direct checker (separate from any fast search heuristic) and print the complete explicit witness!
+5. **End Output with Exactly One Status Line**:
+   - `STATUS: COUNTEREXAMPLE_FOUND` (ONLY with an independently verified full witness!)
+   - `STATUS: NO_COUNTEREXAMPLE_YET` (print new tightest margins, serialized `DEFECTIVE_NEAR_MISS:` if any, and structural insights!)
+   - `STATUS: LIKELY_TRUE` (ONLY if thorough diverse structural + optimization searches all fail and point to a clear mathematical reason why the claim holds)."""
+
+    user_prompt = f"""Write a fast, self-contained Python 3 exploration script (`explore_r{round_idx}.py`) to test whether the following mathematical claim is TRUE or FALSE (searching aggressively for a genuine counterexample).
+
+### Target Claim: {target_title}
+{target_statement}
+
+### Exact Definitions (Implement Faithfully!)
+{definitions}
+{downstream_block}{examples_block}
+{strategy_section}
+
+### Hard Coding Rules
+- Python 3 standard library ONLY (no numpy/scipy/networkx/sympy).
+- Exact arithmetic ONLY (`int`, `fractions.Fraction`) for all comparisons and verifications.
+- **MANDATORY INTERNAL TIME BUDGET (NEVER BLINDLY TIMEOUT)**: Put `import time; T0 = time.monotonic()` at the top of the script and check `if time.monotonic() - T0 > {max(10, timeout_sec - 10)}: break` inside EVERY outer search loop! Print a short progress line (`flush=True`) after each size/parameter batch, and ALWAYS exit cleanly BEFORE `{timeout_sec}s` with a summary of tested parameter ranges, tightest margins / `DEFECTIVE_NEAR_MISS:` (if any), and the final `STATUS: ...` line.
+- Keep the script concise (`< 160` lines) and easy to verify — prefer clean direct functions over elaborate classes.
+- Deterministic random seed (`random.seed({1000 + round_idx})`) if randomness is used.
+- Return ONLY a single fenced ```python ... ``` code block."""
+
+    return [
+        {
+            "role": "system",
+            "content": (
+                "You are a fast, sharp experimental mathematician searching for counterexamples "
+                "using short, exact Python 3 scripts (< 160 lines). "
+                "Keep your private reasoning brief and focused (< 500 words — do NOT try to prove "
+                "the conjecture in your thoughts; let the Python script do the searching!) and "
+                "immediately emit a single clean ```python ... ``` code block."
+            ),
+        },
+        {"role": "user", "content": user_prompt},
+    ]
+
+
+def build_paper_explore_repair_messages(
+    *,
+    target_title: str,
+    target_statement: str,
+    last_script: str,
+    error_output: str,
+    timeout_sec: int = 45,
+) -> list[dict[str, str]]:
+    user_prompt = f"""The Python exploration script for `{target_title}` failed with an error or timeout.
+
+### Target Claim
+{target_statement}
+
+### Error / Output
+```
+{error_output[:4000]}
+```
+
+### Previous Script
+```python
+{last_script[:8000]}
+```
+
+Fix the bug (or speed up the search if it timed out).
+- **MANDATORY TIME BUDGET**: Put `import time; T0 = time.monotonic()` at the top and enforce `if time.monotonic() - T0 > {max(10, timeout_sec - 10)}: break` inside every outer search loop so the script ALWAYS exits cleanly BEFORE `{timeout_sec}s` (shrink brute-force parameter bounds if needed!) and prints incremental progress (`flush=True`) after each parameter step.
+- Use ONLY Python 3 standard library modules and exact arithmetic. Preserve the `STATUS: COUNTEREXAMPLE_FOUND` / `STATUS: NO_COUNTEREXAMPLE_YET` output convention. Return ONLY a single fenced ```python ... ``` code block."""
+    return [
+        {
+            "role": "system",
+            "content": "You fix and optimize Python 3 mathematical exploration scripts concisely. Return ONLY a single fenced ```python ... ``` block.",
+        },
+        {"role": "user", "content": user_prompt},
+    ]
+
+
+def build_paper_triage_messages(
+    *,
+    target_id: str,
+    target_title: str,
+    target_statement: str,
+    definitions: str,
+    downstream_statement: str,
+    exploration: ExplorationResult,
+) -> list[dict[str, str]]:
+    """Judge Disproved / Confirmed / Inconclusive strictly from actual Python execution output,
+    and when Disproved, produce a concrete Lean 4 v4.36.0 refutation DAG plan."""
+    round_summaries: list[str] = []
+    for r in exploration.rounds:
+        round_summaries.append(
+            f"### Round {r.round_idx} (ok={r.ok}, signal={r.signal}, {r.duration_sec:.1f}s)\n"
+            f"Output:\n```\n{r.output[:4500]}\n```\n"
+            f"Script:\n```python\n{r.code[:3500]}\n```"
+        )
+    rounds_block = "\n\n".join(round_summaries)
+
+    user_prompt = f"""Critically audit the Python exploration results below for Target `{target_id}` (`{target_title}`) and decide strictly whether a **genuine, verified counterexample** was found.
+
+### Target Claim Under Test
+{target_statement}
+
+### Exact Definitions
+{definitions}
+
+### Downstream Conditional Conclusion (if any)
+{downstream_statement or "(None)"}
+
+### Executed Python Exploration Logs
+{rounds_block}
+
+### Strict Verification, Polarity Lock & Anti-Hallucination Rules
+1. **STRICT POLARITY LOCK**: Check the logical direction of what the PAPER actually asserts or conjectures!
+   - Set `"refutes_paper_polarity": true` ONLY IF the witness refutes the **paper's own claimed/conjectured statement**!
+   - If the paper itself asserted a **negative remark** (e.g., *"reduction R fails"* or *"property P need not hold"*) and the Python script constructed an example where R fails / P fails, that **CONFIRMS** the paper's negative remark rather than refuting the paper! In that case you MUST set `"refutes_paper_polarity": false` and `"verdict": "Confirmed_Negative_Remark"` (NEVER `"Disproved"`!).
+2. Set `"verdict": "Disproved"` **IF AND ONLY IF**:
+   - `"refutes_paper_polarity"` is `true`, AND
+   - An executed script above actually printed a **complete, explicit concrete counterexample witness**, AND
+   - You have carefully audited the script's implementation of EVERY definition and confirmed that the witness genuinely satisfies **ALL hypotheses** of the target claim (no dropped hypothesis, no misimplemented definition, no floating-point rounding illusion!) and strictly violates the conclusion.
+3. If the script had a definition bug (false positive!), or only found near-misses, or timed out without verifying a complete witness, you MUST set `"verdict": "Inconclusive"` (or `"Confirmed"` if there is strong evidence/proof it holds) and explain the gap in `"triage_rationale"`.
+4. If `"verdict": "Disproved"`:
+   - Also check whether the SAME witness refutes the `"downstream_statement"` (set `"downstream_refuted": true/false`).
+   - Design a clean, modular Lean 4 v4.36.0 + pure Mathlib formalization plan (`items`) to prove `¬ Claim` (and `¬ DownstreamConclusion` + vacuity of conditional implications if applicable) with **ZERO `sorry`, ZERO `native_decide`, ZERO `bv_decide`, standard axioms only**.
+   - Plan realistic helper lemmas (definitions, witness construction, verifying each hypothesis on the witness, verifying conclusion violation, main negation theorem).
+5. **DOWNSTREAM COROLLARY REFUTATION**: If the target premise itself holds (`Confirmed`), **BUT** an executed script above printed a complete, independently verified concrete witness that strictly refutes `"downstream_statement"`, set `"verdict": "Downstream_Disproved"`, `"witness_verified_in_output": true`, `"refutes_paper_polarity": true`, `"downstream_refuted": true`, and populate `"witness_summary"`, `"refutation_target_statement"`, `"formalization_strategy"`, and `"items"` to formally prove `¬ DownstreamConclusion` in Lean 4!
+
+Return ONLY a STRICT JSON code block matching this exact schema:
+```json
+{{
+  "target_id": "{target_id}",
+  "verdict": "Disproved | Downstream_Disproved | Confirmed | Confirmed_Negative_Remark | Inconclusive",
+  "confidence": "high | medium | low",
+  "witness_verified_in_output": true,
+  "refutes_paper_polarity": true,
+  "downstream_refuted": false,
+  "short_title": "concise title for the refutation or finding",
+  "triage_rationale": "3-5 sentences rigorously explaining the verdict and auditing the Python script's definition fidelity",
+  "witness_summary": "complete explicit specification of the counterexample witness and all its verified invariants (empty string if not Disproved)",
+  "refutation_target_statement": "precise mathematical statement of ¬ Claim (and ¬ Downstream if refuted)",
+  "formalization_strategy": "concrete Lean 4 v4.36.0 + pure Mathlib proof blueprint (NO native_decide/bv_decide)",
+  "mathlib_queries": ["up to 12 short Mathlib identifiers/concepts to ground"],
+  "items": [
+    {{
+      "id": "lem_1",
+      "kind": "lemma | proposition | theorem | corollary",
+      "lean_name": "snake_case_name",
+      "informal_statement": "concise statement",
+      "depends_on": []
+    }}
+  ]
+}}
+```"""
+    return [
+        {"role": "system", "content": PLANNER_SYSTEM_PROMPT},
+        {"role": "user", "content": user_prompt},
+    ]
+
+
+def build_refutation_skeleton_messages(
+    paper: IngestedPaper,
+    plan: dict[str, Any],
+    mathlib_context: str,
+    lib_name: str = "Paper",
+) -> list[dict[str, str]]:
+    """Stage-A Skeleton builder for formally DISPROVING (`¬ Claim`) a refuted paper premise or stalled lemma."""
+    plan_json = json.dumps(plan, indent=2, ensure_ascii=False)
+    user_prompt = f"""Write ONLY the Stage-A **Skeleton** of `{lib_name}/Main.lean` to formally **DISPROVE** (`¬ Claim`) the refuted mathematical claim documented below (`{paper.title}`).
+
+### Formalization Refutation Plan
+```json
+{plan_json}
+```
+
+### Grounded Local Mathlib v4.36.0 Declarations
+{mathlib_context or "(Use only standard, verified Mathlib v4.36.0 imports and declarations.)"}
+
+### Exact Definitions, Refuted Claim & Verified Counterexample Witness
+{_truncate_text(paper.raw_text, limit=18000)}
+
+### Strict Refutation Fidelity Rules
+1. Define ALL mathematical concepts faithfully to the source paper (exact definitions, no weakened predicates, no extra hypotheses that make the negation easier or vacuous!).
+2. Explicitly construct the concrete counterexample witness in Lean 4 (with complete computable/definitional bodies — NO `sorry` inside `def` / `structure` / `abbrev`!).
+3. State lemmas proving EVERY SINGLE hypothesis of the target claim holds on the witness, a lemma proving the conclusion fails on the witness, and the main theorem proving `¬ Claim` (plus `¬ DownstreamConclusion` / conditional vacuity if planned).
+4. Pure Lean 4 kernel compliance: NEVER use `native_decide`, `bv_decide`, `sorry` (outside `-- <<ITEM:...>>` stubs), `axiom`, or `set_option`.
+5. Start with `module`, minimal `public import ...`, private `import ...`, `@[expose] public section`, and `namespace {lib_name}` ... `end {lib_name}`. Add concise `/-- ... -/` docstrings above every public `def` and `theorem` (satisfies `docBlame` linter!).
+6. Wrap EVERY planned `lemma` / `proposition` / `theorem` / `corollary` in EXPLICIT item markers with a `sorry` proof stub:
+```lean
+-- <<ITEM:item_id>>
+theorem my_refutation_theorem ... := by
+  sorry
+-- <</ITEM:item_id>>
+```
+7. Place EXACTLY ONE main theorem/lemma inside each `-- <<ITEM:...>>` block. Ensure ZERO warnings under `-Dwarn.sorry=false -Dlinter.unusedVariables=false -DwarningAsError=true`.
+
+Return ONLY a single fenced ```lean ... ``` code block."""
+    return [
+        {"role": "system", "content": LEAN4_V436_SYSTEM_RULES},
+        {"role": "user", "content": user_prompt},
+    ]
+
+
+# ---------------- Shared Multi-Round Exploration Runner ----------------
+
+
+def run_iterative_exploration(
+    *,
+    target_id: str,
+    work_dir: Path,
+    client: MiniMaxClient,
+    round_prompt_builder: Callable[[int, list[ExplorationRound]], list[dict[str, str]]],
+    repair_prompt_builder: Callable[[int, str, str], list[dict[str, str]]],
+    max_rounds: int = 4,
+    max_repairs_per_round: int = 1,
+    timeout_sec: int = 45,
+    temperature: float | None = 0.2,
+    progress_prefix: str = "explore",
+    initial_reasoning_effort: str = "low",
+    iterative_reasoning_effort: str = "medium",
+    save_canonical_files: bool = True,
+) -> ExplorationResult:
+    """Run 1..`max_rounds` of LLM-generated Python exploration with error repair & iterative feedback.
+
+    Shared by BOTH TLMC (`max_rounds=1` default) and Dual-Track Paper Verification (`max_rounds=4` default).
+    """
+    t0 = time.monotonic()
+    work_dir.mkdir(parents=True, exist_ok=True)
+    rounds: list[ExplorationRound] = []
+    ce_signaled = False
+
+    for r_idx in range(1, max(1, max_rounds) + 1):
+        rt0 = time.monotonic()
+        eff = client.reasoning_effort or (
+            initial_reasoning_effort if r_idx == 1 else iterative_reasoning_effort
+        )
+        label = (
+            f"{progress_prefix}#{target_id}"
+            if max_rounds == 1
+            else f"{progress_prefix}#{target_id}#r{r_idx}"
+        )
+        print(
+            f"      [Explore {r_idx}/{max_rounds}] Generating & running Python probe for `{target_id}` ...",
+            flush=True,
+        )
+        round_msgs = round_prompt_builder(r_idx, rounds)
+        was_repair = bool(round_msgs and "1-ROUND REPAIR BUDGET" in round_msgs[-1].get("content", ""))
+        resp = client.chat(
+            round_msgs,
+            temperature=temperature,
+            max_tokens=24576,
+            reasoning_effort=eff,
+            progress_label=label,
+        )
+        code = extract_code_block(resp["content"], lang="python")
+        script_name = "explore.py" if max_rounds == 1 else f"explore_{target_id}_r{r_idx}.py"
+        script_path = work_dir / script_name
+        script_path.write_text(code.rstrip() + "\n", encoding="utf-8")
+
+        ok, output = run_python_script(script_path, timeout_sec=timeout_sec)
+        repairs = 0
+        while not ok and repairs < max_repairs_per_round:
+            repairs += 1
+            print(
+                f"      [Explore {r_idx}/{max_rounds}] Script failed/timed out; running repair {repairs}/{max_repairs_per_round} ...",
+                flush=True,
+            )
+            rep_label = (
+                f"{progress_prefix}_fix#{target_id}"
+                if max_rounds == 1
+                else f"{progress_prefix}_fix#{target_id}#r{r_idx}"
+            )
+            rep_resp = client.chat(
+                repair_prompt_builder(r_idx, code, output),
+                temperature=temperature,
+                max_tokens=24576,
+                reasoning_effort=client.reasoning_effort or "low",
+                progress_label=rep_label,
+            )
+            repaired_code = extract_code_block(rep_resp["content"], lang="python")
+            if repaired_code.strip():
+                code = repaired_code
+                script_path.write_text(code.rstrip() + "\n", encoding="utf-8")
+                ok, output = run_python_script(script_path, timeout_sec=timeout_sec)
+            else:
+                break
+
+        out_name = (
+            "explore_output.txt" if max_rounds == 1 else f"explore_{target_id}_r{r_idx}_output.txt"
+        )
+        (work_dir / out_name).write_text(output + "\n", encoding="utf-8")
+        signal = detect_exploration_signal(ok, output)
+        rd = ExplorationRound(
+            round_idx=r_idx,
+            script_path=str(script_path),
+            code=code,
+            ok=ok,
+            output=output,
+            duration_sec=time.monotonic() - rt0,
+            repairs_used=repairs,
+            signal=signal,
+            was_repair_round=was_repair,
+        )
+        rounds.append(rd)
+        print(
+            f"      [Explore {r_idx}/{max_rounds}] Finished (ok={ok}, signal={signal}, "
+            f"{len(output)} chars, {rd.duration_sec:.1f}s).",
+            flush=True,
+        )
+
+        if save_canonical_files and max_rounds > 1:
+            (work_dir / "explore.py").write_text(code.rstrip() + "\n", encoding="utf-8")
+            (work_dir / "explore_output.txt").write_text(output + "\n", encoding="utf-8")
+
+        if signal == "counterexample_found":
+            ce_signaled = True
+            print(
+                f"      [Explore {r_idx}/{max_rounds}] COUNTEREXAMPLE_FOUND signal detected! Stopping search early.",
+                flush=True,
+            )
+            break
+        if signal == "likely_true" and r_idx >= 2:
+            print(
+                f"      [Explore {r_idx}/{max_rounds}] LIKELY_TRUE signal after {r_idx} rounds; stopping search.",
+                flush=True,
+            )
+            break
+
+    final_code = rounds[-1].code if rounds else ""
+    final_output = rounds[-1].output if rounds else ""
+    combined_output = "\n\n".join(
+        f"=== Round {r.round_idx} (ok={r.ok}, signal={r.signal}) ===\n{r.output}"
+        for r in rounds
+    )
+    return ExplorationResult(
+        target_id=target_id,
+        rounds=rounds,
+        final_code=final_code,
+        final_output=final_output,
+        combined_output=combined_output,
+        counterexample_signaled=ce_signaled,
+        total_duration_sec=time.monotonic() - t0,
+    )
+
+
+# ---------------- High-Level Paper Premise Scanner & Target Triager ----------------
+
+
+def scan_paper_unproved_premises(
+    paper: IngestedPaper,
+    client: MiniMaxClient,
+    *,
+    temperature: float | None = 0.1,
+) -> dict[str, Any]:
+    """Scan an ingested paper for unproved premises, open conjectures, and conditional hypotheses.
+
+    Automatically retries once with concise low-effort reasoning if the first scan truncates
+    at `finish_reason == "length"` or fails JSON extraction.
+    """
+    msgs = build_premise_scan_messages(paper)
+    last_exc: Exception | None = None
+    last_content = ""
+    attempts = [
+        (24576, client.reasoning_effort or "low", "dual#scan"),
+        (32768, "low", "dual#scan_retry"),
+    ]
+    for max_tok, eff, label in attempts:
+        resp = client.chat(
+            msgs,
+            temperature=temperature,
+            max_tokens=max_tok,
+            reasoning_effort=eff,
+            progress_label=label,
+        )
+        last_content = str(resp.get("content") or "")
+        try:
+            parsed = extract_json_block(last_content)
+            if not isinstance(parsed, dict):
+                raise ValueError("Premise scanner did not return a JSON object")
+            targets = parsed.get("targets")
+            if not isinstance(targets, list):
+                targets = []
+            parsed["targets"] = [t for t in targets if isinstance(t, dict)]
+            parsed["has_unproved_premises"] = bool(parsed.get("has_unproved_premises")) and bool(parsed["targets"])
+            return parsed
+        except Exception as exc:
+            last_exc = exc
+            if label == "dual#scan":
+                print(
+                    f"      [dual#scan] JSON parse/truncation failure ({exc}); retrying with concise budget ...",
+                    flush=True,
+                )
+    return {
+        "has_unproved_premises": False,
+        "scan_summary": f"Premise scan JSON parse failed: {last_exc}",
+        "targets": [],
+        "raw_preview": last_content[:1000],
+    }
+
+
+def triage_paper_target(
+    *,
+    target: dict[str, Any],
+    work_dir: Path,
+    client: MiniMaxClient,
+    max_rounds: int = 4,
+    max_repairs_per_round: int = 1,
+    timeout_sec: int = 45,
+    temperature: float | None = 0.2,
+) -> dict[str, Any]:
+    """Run multi-round Python exploration + evidence-backed Proven/Disproved triage on one target claim."""
+    tid = re.sub(r"[^A-Za-z0-9_]+", "_", str(target.get("id") or "target")).strip("_") or "target"
+    title = str(target.get("title") or tid)
+    statement = str(target.get("statement") or "")
+    definitions = str(target.get("definitions") or "")
+    downstream = str(target.get("downstream_statement") or "")
+    examples = str(target.get("paper_examples") or "")
+
+    exploration = run_iterative_exploration(
+        target_id=tid,
+        work_dir=work_dir,
+        client=client,
+        round_prompt_builder=lambda r_idx, prior: build_paper_explore_round_messages(
+            target_title=title,
+            target_statement=statement,
+            definitions=definitions,
+            downstream_statement=downstream,
+            paper_examples=examples,
+            round_idx=r_idx,
+            max_rounds=max_rounds,
+            prior_rounds=prior,
+            timeout_sec=timeout_sec,
+        ),
+        repair_prompt_builder=lambda _r_idx, code, err: build_paper_explore_repair_messages(
+            target_title=title,
+            target_statement=statement,
+            last_script=code,
+            error_output=err,
+            timeout_sec=timeout_sec,
+        ),
+        max_rounds=max_rounds,
+        max_repairs_per_round=max_repairs_per_round,
+        timeout_sec=timeout_sec,
+        temperature=temperature,
+        progress_prefix="dual_exp",
+    )
+
+    print(f"      [Triage] Auditing exploration outputs for `{tid}` ({title}) ...", flush=True)
+    tri_resp = client.chat(
+        build_paper_triage_messages(
+            target_id=tid,
+            target_title=title,
+            target_statement=statement,
+            definitions=definitions,
+            downstream_statement=downstream,
+            exploration=exploration,
+        ),
+        temperature=0.1,
+        max_tokens=16384,
+        reasoning_effort=client.reasoning_effort or "medium",
+        progress_label=f"dual_triage#{tid}",
+    )
+    try:
+        triage = extract_json_block(tri_resp["content"])
+        if not isinstance(triage, dict):
+            raise ValueError("Triage response was not a JSON object")
+    except Exception as exc:
+        triage = {
+            "target_id": tid,
+            "verdict": "Inconclusive",
+            "confidence": "low",
+            "witness_verified_in_output": False,
+            "downstream_refuted": False,
+            "short_title": title,
+            "triage_rationale": f"Triage JSON parse error: {exc}",
+            "witness_summary": "",
+            "items": [],
+        }
+
+    # Anti-hallucination & Polarity Lock guardrails:
+    # Never accept Disproved without executed Python evidence AND matching paper polarity!
+    raw_verdict = str(triage.get("verdict") or "Inconclusive").strip()
+    is_neg_remark = is_negative_remark_target(target)
+    refutes_pol = triage.get("refutes_paper_polarity", True)
+    has_executed_evidence = any(r.output.strip() for r in exploration.rounds)
+    verified_flag = bool(triage.get("witness_verified_in_output", False))
+    downstream_ref = bool(triage.get("downstream_refuted", False))
+    ref_stmt_text = str(triage.get("refutation_target_statement") or "").strip()
+    witness_text = str(triage.get("witness_summary") or "").strip()
+
+    if raw_verdict.lower() == "confirmed_negative_remark":
+        triage["verdict"] = "Confirmed_Negative_Remark"
+    elif raw_verdict.lower() == "downstream_disproved" or (
+        raw_verdict.lower().startswith(("conf", "prov"))
+        and downstream_ref
+        and bool(ref_stmt_text)
+        and has_executed_evidence
+    ):
+        # Downstream corollary/theorem refuted while premise itself holds
+        has_downstream_witness = verified_flag or bool(witness_text) or bool(ref_stmt_text)
+        if is_neg_remark:
+            triage["verdict"] = "Confirmed_Negative_Remark"
+        elif not has_executed_evidence or not has_downstream_witness:
+            triage["verdict"] = "Inconclusive"
+            triage["triage_rationale"] = (
+                str(triage.get("triage_rationale") or "")
+                + " [Guardrail: downgraded Downstream_Disproved because witness was not verified in executed Python output.]"
+            ).strip()
+        else:
+            triage["verdict"] = "Downstream_Disproved"
+            triage["downstream_refuted"] = True
+    elif raw_verdict.lower().startswith("dis"):
+        if is_neg_remark or (refutes_pol is False):
+            triage["verdict"] = "Confirmed_Negative_Remark" if (has_executed_evidence and verified_flag) else "Inconclusive"
+            triage["triage_rationale"] = (
+                str(triage.get("triage_rationale") or "")
+                + " [Polarity Guardrail: blocked false flip to Disproved because the target is a negative remark or the witness does not refute the paper's asserted polarity.]"
+            ).strip()
+        elif not has_executed_evidence or not verified_flag:
+            triage["verdict"] = "Inconclusive"
+            triage["triage_rationale"] = (
+                str(triage.get("triage_rationale") or "")
+                + " [Guardrail: downgraded from Disproved because witness was not verified in executed Python output.]"
+            ).strip()
+        else:
+            triage["verdict"] = "Disproved"
+    elif raw_verdict.lower().startswith("conf") or raw_verdict.lower().startswith("prov"):
+        triage["verdict"] = "Confirmed"
+    else:
+        triage["verdict"] = "Inconclusive"
+
+    triage["target"] = target
+    triage["exploration"] = exploration.to_dict()
+    triage["final_explore_code"] = exploration.final_code
+    triage["final_explore_output"] = exploration.final_output
+    return triage
+
+
+def build_refutation_paper_and_plan(
+    paper: IngestedPaper,
+    triage: dict[str, Any],
+    *,
+    trigger: str,
+) -> tuple[IngestedPaper, dict[str, Any]]:
+    """Convert a Disproved triage result into an adapted `IngestedPaper` + `precomputed_plan`
+    ready for `run_staged_prover(..., skeleton_builder=build_refutation_skeleton_messages)`."""
+    target = triage.get("target") or {}
+    short_title = str(triage.get("short_title") or target.get("title") or "Refuted Claim")
+    definitions = str(target.get("definitions") or "")
+    statement = str(target.get("statement") or "")
+    downstream = str(target.get("downstream_statement") or "")
+    witness = str(triage.get("witness_summary") or "")
+    rationale = str(triage.get("triage_rationale") or "")
+    ref_stmt = str(triage.get("refutation_target_statement") or f"¬ ({statement})")
+    strategy = str(triage.get("formalization_strategy") or "")
+    exp_out = str(triage.get("final_explore_output") or "")
+    exp_code = str(triage.get("final_explore_code") or "")
+
+    is_downstream_only = str(triage.get("verdict") or "") == "Downstream_Disproved"
+    header_kind = (
+        "Downstream Corollary/Theorem Refutation (`¬ DownstreamConclusion`)"
+        if is_downstream_only
+        else "Dual-Track Formal Refutation (`¬ Claim`)"
+    )
+    refutation_text = (
+        f"# {header_kind} for {paper.title}\n"
+        f"Trigger: {trigger}\n"
+        f"Source Reference: {target.get('source_ref', '')}\n\n"
+        f"## {'Confirmed Premise' if is_downstream_only else 'Refuted Claim'}\n{statement}\n\n"
+        f"## Exact Definitions from Paper\n{definitions}\n\n"
+        + (f"## Downstream Conditional Statement\n{downstream}\n\n" if downstream else "")
+        + f"## Verified Counterexample Witness\n{witness}\n\n"
+        + f"## Refutation Goal (`¬ Claim`)\n{ref_stmt}\n\n"
+        + f"## Triage Rationale\n{rationale}\n\n"
+        + f"## Lean 4 Proof Strategy\n{strategy}\n\n"
+        + f"## Executed Python Verification Output\n```\n{exp_out[:5000]}\n```\n\n"
+        + f"## Python Witness Script (Reference)\n```python\n{exp_code[:4000]}\n```\n"
+    )
+
+    adapted_paper = IngestedPaper(
+        paper_id=paper.paper_id,
+        title=f"{paper.title} [Refutation: {short_title}]",
+        authors=list(paper.authors),
+        source_type=paper.source_type,
+        source_ref=paper.source_ref,
+        arxiv_id=paper.arxiv_id,
+        arxiv_version=paper.arxiv_version,
+        source_dir=paper.source_dir,
+        source_files=list(paper.source_files),
+        raw_text=refutation_text,
+        outline_items=list(paper.outline_items),
+        outline_markdown=paper.outline_markdown,
+    )
+
+    items = triage.get("items") or []
+    if not items:
+        items = [
+            {
+                "id": "refute_main",
+                "kind": "theorem",
+                "lean_name": "refute_claim",
+                "informal_statement": ref_stmt,
+                "depends_on": [],
+            }
+        ]
+
+    plan = {
+        "paper_title": adapted_paper.title,
+        "paper_summary": (
+            f"Dual-track formal refutation ({trigger}): disproved `{target.get('source_ref') or short_title}`. "
+            f"{rationale}"
+        ),
+        "verdict": "Disproved",
+        "dual_track_trigger": trigger,
+        "downstream_refuted": bool(triage.get("downstream_refuted")),
+        "witness_summary": witness,
+        "mathlib_queries": list(triage.get("mathlib_queries") or []),
+        "items": items,
+        "formalization_strategy": strategy,
+    }
+    return adapted_paper, plan

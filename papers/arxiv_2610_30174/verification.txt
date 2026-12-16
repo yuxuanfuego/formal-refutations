@@ -1,0 +1,25 @@
+=== Lean 4 Compliance Audit: PASS ===
+Project: papers/arxiv_2610_30174
+[1/4] Config & Toolchain : OK (leanprover/lean4:v4.36.0)
+[2/4] Source Policy Scan : OK (0 violations)
+[3/4] lake build         : OK
+[4/4] Kernel & Axioms    : OK (checked 18 decls, hygiene=OK)
+      - Paper.AdditiveChromatic.unit_base_potential_bounds: ['propext', 'Classical.choice', 'Quot.sound']
+      - Paper.AdditiveChromatic.nonvacuity_witness: ['propext', 'Classical.choice', 'Quot.sound']
+      - Paper.AdditiveChromatic.ReversalReachable.brecOn: ['propext', 'Classical.choice', 'Quot.sound']
+      - Paper.AdditiveChromatic.Orientation.exactly_one: []
+      - Paper.AdditiveChromatic.orientationLabel.congr_simp: ['propext', 'Classical.choice', 'Quot.sound']
+      - Paper.AdditiveChromatic.exists_minimizer_arc_neighborSum_ineq: ['propext', 'Classical.choice', 'Quot.sound']
+      - Paper.AdditiveChromatic.Orientation.mk.injEq: ['propext']
+      - Paper.AdditiveChromatic.additiveChromaticNumber_le_maximumDegree_succ: ['propext', 'Classical.choice', 'Quot.sound']
+      - Paper.AdditiveChromatic.Orientation.mk.inj: []
+      - Paper.AdditiveChromatic.exists_additive_coloring_in_degree_intervals: ['propext', 'Classical.choice', 'Quot.sound']
+      - Paper.AdditiveChromatic.exists_bounded_reversal_process: ['propext', 'Classical.choice', 'Quot.sound']
+      - Paper.AdditiveChromatic.additiveChromaticNumber_completeGraph: ['propext', 'Classical.choice', 'Quot.sound']
+      - Paper.AdditiveChromatic.reverse_potential_sub: ['propext', 'Classical.choice', 'Quot.sound']
+      - Paper.AdditiveChromatic.reversalReachable_steps_le: ['propext', 'Classical.choice', 'Quot.sound']
+      - Paper.AdditiveChromatic.Orientation.dir_adj: []
+      - Paper.AdditiveChromatic.Orientation.not_both: []
+      - Paper.AdditiveChromatic.maximumDegree.congr_simp: ['propext', 'Classical.choice', 'Quot.sound']
+      - Paper.AdditiveChromatic.Orientation.mk.sizeOf_spec: []
+      Non-vacuity witnesses: ['Paper.AdditiveChromatic.nonvacuity_witness']

@@ -1,0 +1,187 @@
+<div align="center">
+
+# lean4-math-agent
+
+**基于 Lean 4 的双轨数学论文形式化验证、反例证伪与内核级合规审计引擎。**
+
+[![CI](https://github.com/yuxuanfuego/lean4-math-agent/actions/workflows/ci.yml/badge.svg)](https://github.com/yuxuanfuego/lean4-math-agent/actions/workflows/ci.yml)
+[![License](https://img.shields.io/badge/license-Apache--2.0-141414?style=flat-square)](LICENSE)
+[![Lean 4](https://img.shields.io/badge/Lean-4.36.0-FF4D00?style=flat-square)](templates/lean4-mathlib/lean-toolchain)
+[![Mathlib](https://img.shields.io/badge/Mathlib-Pure-141414?style=flat-square)](templates/lean4-mathlib/lakefile.toml)
+[![Python](https://img.shields.io/badge/Python-3.10%2B-141414?style=flat-square)](pyproject.toml)
+
+[English](README.md) · 简体中文
+
+</div>
+
+<p align="center">
+  <img src="assets/architecture.svg" alt="lean4-math-agent dual-track verification architecture" width="100%" />
+</p>
+
+`lean4-math-agent` 在纯 **Lean 4 + Mathlib** 环境下对科研论文进行端到端形式化验证与真伪审查（零外置辅助库）。与传统“把未证明猜想直接写成条件假设（`False → B`）”的做法不同，本引擎通过正反双轨探索主动搜寻反例，一旦证伪即自动翻转为内核级 `¬ Claim` 机器证明，并强制经过 5 层内核与语义审计。
+
+---
+
+## 核心成果：机器验证反例证伪 `arXiv:2601.19775v1`
+
+在 Bjorkman–English–Koch 论文 *Cost-Benefit Analysis for PMU Placement in Power Grids*（[`arXiv:2601.19775v1`](https://arxiv.org/abs/2601.19775v1)）Section 4 中，作者对 $\underline{f}(G) \ge 4$ 的图提出边际观测猜想并推导最小功率支配集的 $\beta$-最优阈值。`google-deepmind/formal-papers-2026`（`arxiv/2601.19775`）将该猜想声明为未证明假设 `LargeMinFortMarginalObsConjecture`，在其下条件证明了两条定理。
+
+我们在 [`papers/arxiv_2601_19775/`](papers/arxiv_2601_19775/) 中构造出 **24 顶点连通图 `G24`**（`Hub + AG(2, 3) + 2 个平行类守卫顶点`，56 条边，$\delta(G_{24}) = 4$），在纯 Mathlib 中完成三项机器证明（`0 sorry`、`0 native_decide`、`0 bv_decide`、标准三公理、15 项官方 Linter 0 问题）：
+
+- **直接证伪未证明前提**（`not_largeMinFortMarginalObsConjecture`）：`G24` 满足 $\underline{f} = 6 \ge 4$、$\gamma_P = 3 \ge 2$，精确观测序列 $\mathrm{maxObs} = [0, 15, 18, 24]$，故 $\mathrm{MObs}(2) = 3 < 4$。
+- **证明上游两条条件定理为真空命题**（[`BridgeCheck.lean`](papers/arxiv_2601_19775/Paper/BridgeCheck.lean)）：12 条 `rfl` / `Iff.rfl` 桥接证明与 `formal-papers-2026` 定义逐字符等价，前件恒假（`False → ...`）。
+- **直接证伪下游 $\beta$-最优阈值公式**（`not_section_4_beta_threshold_unconditional`）：在阈值点 $\beta = 1/5$（乃至整个 $[1/5, 2/9)$）上，单 PMU 枢纽 $\{0\}$ 的代价为 $2.8 < 3$，严格击败所有最小功率支配集。
+
+| 维度 | `formal-papers-2026`（`arxiv/2601.19775`） | `lean4-math-agent`（[`papers/arxiv_2601_19775/`](papers/arxiv_2601_19775/)） |
+|---|---|---|
+| Section 4 猜想 | 声明为未证明假设 `hconj` | **直接证伪**（24 顶点连通图 `G24`） |
+| 下游 $\beta$-最优阈值 | 条件证明（`False → ...`） | **无条件直接证伪**（$\beta = 1/5$ 时 $C(\{0\}) = 2.8 < 3$） |
+| 体量与外部依赖 | 42 文件 · 24,504 行（`PaperLib` + `TauCeti`） | **4 模块 · 2,129 行纯 Mathlib** + `BridgeCheck.lean` |
+| 内核与 Linter 审计 | `0 sorry`，标准公理 | `0 sorry`，`0 native_decide`，59 声明 `KernelCheck=OK`，15 项 Linter 0 问题 |
+
+本地一键复现：
+
+```bash
+cd papers/arxiv_2601_19775 && lake exe cache get && lake build
+cd ../.. && python scripts/audit_lean.py papers/arxiv_2601_19775
+```
+
+---
+
+## 5 层合规审计门禁
+
+所有 Lean 4 产物均须通过 [`scripts/audit_lean.py`](scripts/audit_lean.py) 与 GitHub Actions CI：
+
+1. **静态源码策略** — 拦截 `sorry`、`admit`、`native_decide`、`bv_decide`、自定义 `axiom`、`set_option`、`import all`、`@[csimp|extern|init]`、`opaque`、`partial`、Trojan 控制字符与残留 `#check`。
+2. **严格零告警编译** — 全量 `lake build` 及 `-DwarningAsError=true` 校验。
+3. **内核级 `KernelCheck` 与非空洞性** — 通过 `Lean.collectAxioms` 锁定标准三公理 `{propext, Classical.choice, Quot.sound}`，遍历证明项拦截 32 条全函数垃圾值引理（如 `Nat.div_zero`、`Nat.sub_self`），并检测非空洞性见证。
+4. **官方 Linter** — 15 项 `Batteries.Tactic.Lint`（`runLinter`）全部 0 问题。
+5. **无原论文盲测反译** — 剥离注释、文档与证明体后盲译回自然语言并与原论文比对，捕捉偷换命题。
+
+---
+
+## 快速开始
+
+**环境要求**：Python `3.10+` 与 [`elan`](https://github.com/leanprover/elan)（可选：PDF 提取需 `poppler-utils`，TLMC LaTeX 门禁需 TeX Live）。
+
+```bash
+git clone https://github.com/yuxuanfuego/lean4-math-agent.git
+cd lean4-math-agent
+
+# 1. 安装依赖
+python3 -m venv .venv && source .venv/bin/activate
+pip install -e .
+
+# 2. 拉取 Mathlib 预编译缓存（避免从零编译）
+cd templates/lean4-mathlib && lake exe cache get && cd ../..
+
+# 3. 运行元数据校验、单篇论文审计与测试套件
+python scripts/validate_formalization_yaml.py --all
+python scripts/audit_lean.py papers/arxiv_2602_13663
+python -m unittest discover -s tests -v
+```
+
+如需运行自动证明或反例探索，配置任意 **OpenAI 兼容** 接口（OpenAI、DeepSeek、OpenRouter、MiniMax、本地 vLLM 等）：
+
+```bash
+cp .env.example .env
+# 填写 LLM_BASE_URL、LLM_API_KEY、LLM_MODEL
+```
+
+---
+
+## 常用命令
+
+```bash
+# 正反双轨论文验证（扫描未证前提 -> 搜反例 -> 证明或自动翻转证伪）
+python -m pipeline paper --paper-id arxiv_2612_16887 --arxiv 2612.16887 --max-explore-rounds 4
+
+# 仅跑前提分诊与反例筛查
+python -m pipeline paper --paper-id screen_2601_19775 --arxiv 2601.19775 --triage-only
+
+# 多文件模块化证明（Defs.lean -> Lemmas.lean -> Main.lean 增量 .olean 缓存）
+python -m pipeline paper --paper-id my_paper --arxiv 2606.10331 --layout modular
+
+# 本地稿件验证与断点续跑
+python -m pipeline paper --paper-id my_paper --input /path/to/paper.tex --resume
+
+# TLMC 8 门禁校验与自动求解
+python -m pipeline tlmc verify --all --skip-build
+python -m pipeline tlmc solve --conjecture-id 00000009493 --github-id <your_github_username> --check-remote
+```
+
+---
+
+## 已验证基准库
+
+### 科研论文库（`papers/` — 横跨 7 个方向的 8 篇纯 Mathlib 形式化）
+
+全部论文均通过 `scripts/audit_lean.py`（`KernelCheck=OK`、`0 sorry`、标准三公理、15 项官方 Linter 0 问题）与 `scripts/validate_formalization_yaml.py --all`，详细记录见各目录 `formalization.yaml`。
+
+| 论文 | 领域 | 规模（纯 Mathlib） | 核心亮点 |
+|---|---|---|---|
+| [`arXiv:2601.19775v1`](papers/arxiv_2601_19775/) | 组合图论 | 4 模块 · 2,129 行 · 59 声明 | **证伪 Section 4 猜想及 $\beta$-最优阈值**（`G24` + 12 条 `rfl` 桥接证明） |
+| [`arXiv:2602.13663v2`](papers/arxiv_2602_13663/) | 集合论 / 图论 | 1 文件 · 206 行 · 10 声明 | **100% 零人工介入全自动（9/9）**；体量不足 `formal-papers-2026` 的 1/4（8.4 vs 36.7 KB） |
+| [`arXiv:2606.10331v4`](papers/arxiv_2606_10331/) | 数论 | 3 文件 · 1,864 行 · 63 声明 | 覆盖 Appendix A 全 166 解 + **20 条编译器级 `BridgeCheck` 等价定理** |
+| [`arXiv:2601.12599v1`](papers/arxiv_2601_12599/) | 结合环论 | 1 文件 · 2,003 行 · 19 声明 | 环交换性初等证明（`n ∈ {2,3,4,5,7}`、`2^i+2^j`、Herstein `n=2,4,8`） |
+| [`arXiv:2609.14610v1`](papers/arxiv_2609_14610/) | 概率统计 | 1 文件 · 2,470 行 · 22 声明 | 零外置公理双方向从零证明 $S_d^F = P_d \iff d \le 5$ |
+| [`arXiv:2610.30174v1`](papers/arxiv_2610_30174/) | 图论 | 1 文件 · 845 行 · 18 声明 | 势能法形式化加性色数 $\eta(G) \le \Delta(G)+1$ 与紧性 |
+| [`arXiv:2612.05052v1`](papers/arxiv_2612_05052/) | 泛函分析 | 1 文件 · 1,275 行 · 13 声明 | 任意实 Hilbert 空间 Friedrichs 角对偶性 $c(M,N)=c(M^\perp,N^\perp)$ |
+| [`arXiv:2612.16887v1`](papers/arxiv_2612_16887/) | 组合数学 | 1 文件 · 9 声明 | Eventown 定理端到端全自动形式化 |
+
+<details>
+<summary><strong>TLMC 参考提交（<code>solutions/</code> — 6 个 PR，48/48 门禁全部通过）</strong></summary>
+
+| 题号 | 结论 | 核心结果 | 上游 PR |
+|---|---|---|---|
+| `00000007716` | **Disproved** | $2\mathbb{Z}^n$-周期二进 $\{1, 1/2\}$-立方体密铺，对所有 $n \ge 2$ 打破猜想上界 | [PR #1354](https://github.com/RSI-Labs/The-Last-Math-Competition/pull/1354) |
+| `00000008664` | **Disproved** | Arnold 猫映射半直积 $\mathbb{Z}^2 \rtimes_\phi \mathbb{Z}$（非几乎幂零反例） | [PR #1355](https://github.com/RSI-Labs/The-Last-Math-Competition/pull/1355) |
+| `00000003959` | **Disproved** | 从零形式化 Erdős (1959) 高围长无界色数定理 | [PR #1356](https://github.com/RSI-Labs/The-Last-Math-Competition/pull/1356) |
+| `00000009494` | **Proven** | 任意整环上的 Schwartz–Zippel 引理及紧性构造 | [PR #1357](https://github.com/RSI-Labs/The-Last-Math-Competition/pull/1357) |
+| `00000009491` | **Proven** | 从零证明 Alon 组合零点定理（Theorem 1.1 & 1.2） | [PR #1358](https://github.com/RSI-Labs/The-Last-Math-Competition/pull/1358) |
+| `00000009493` | **Proven** | 从零证明 DeMillo–Lipton 网格低次多项式零点上界（全自动交付） | [PR #1359](https://github.com/RSI-Labs/The-Last-Math-Competition/pull/1359) |
+
+</details>
+
+---
+
+## 目录结构
+
+```text
+lean4-math-agent/
+├── assets/          # 架构示意图
+├── pipeline/        # 双轨反例探索器、模块化证明引擎与 TLMC CLI
+├── scripts/         # KernelCheck / Linter 审计、Schema 校验、脚手架与 Google 目标筛选
+├── papers/          # 独立纯 Mathlib 论文形式化与反例证伪工程
+├── solutions/       # 通过 8 门禁验证的 TLMC 参考提交包
+├── templates/       # 共享 Lean 4.36 + Mathlib 与 TLMC 模板
+└── tests/           # 43 项单元测试与真实 Lean 4 集成测试
+```
+
+---
+
+## 贡献者
+
+`lean4-math-agent` 由来自学术界与工业界的研究者共同推进，致力于构建开放、可机器验证且面向真实研究场景的形式化数学与推理基础设施。
+
+### 核心团队
+
+- **Yuxuan Fu**（[个人主页](https://yuxuanfuego.github.io/) · [GitHub](https://github.com/yuxuanfuego)）– 项目负责人、架构设计与形式化验证  
+  *AI 研究者（现居上海），研究方向涵盖智能体（Agents）、强化学习与形式化数学验证。*
+
+- **Xiaoyu Tan**（[Google Scholar](https://scholar.google.com/citations?user=ftq5rBYAAAAJ&hl=en) · [GitHub](https://github.com/WilliamBUG)）– 研究指导  
+  *MiniMax AI 研究员，专注于大语言模型、后训练（Post-Training）与智能体强化学习。*
+
+---
+
+## 致谢
+
+本项目由 **MiniMax** 通过 **[MiniMax Fellow 计划](https://platform.minimax.cn/activity/minimax-fellow-cn)** 提供支持。
+
+---
+
+## 参与贡献与开源协议
+
+欢迎贡献新论文形式化、反例验证或引擎改进，详见 [`CONTRIBUTING.md`](CONTRIBUTING.md) 与 [`AGENTS.md`](AGENTS.md)。
+
+本项目软件代码、脚本、模板与测试采用 **Apache License 2.0** 开源（见 [`LICENSE`](LICENSE)）；`papers/` 下各论文形式化保留原论文署名与对应协议元数据（如 CC-BY-4.0，记录在各目录 `formalization.yaml` 中）。

@@ -1,0 +1,325 @@
+{
+  "paper": {
+    "paper_id": "arxiv_2610_30174",
+    "title": "An elementary proof of a tight $Δ+1$ bound for the additive chromatic number",
+    "authors": [
+      "Alex Koutsoutis",
+      "Joseph Koutsoutis"
+    ],
+    "source_type": "arxiv",
+    "source_ref": "https://arxiv.org/abs/2610.30174v1",
+    "arxiv_id": "2610.30174",
+    "arxiv_version": "v1",
+    "source_files": [
+      "main.tex"
+    ],
+    "char_count": 10126,
+    "outline_count": 5
+  },
+  "mode": "staged",
+  "model": "MiniMax-M4 (6/7 autonomous) + agent-assisted import/completion on lem_1 & universal termination corollary",
+  "passed": true,
+  "converged_iteration": 7,
+  "items": [
+    {
+      "id": "lem_1",
+      "decl_name": "reverse_potential_sub",
+      "signature_norm": "theorem reverse_potential_sub {V : Type*} [Fintype V] [DecidableEq V] (G : SimpleGraph V) [DecidableRel G.Adj] (a : V → ℕ) (D D' : Orientation G) (u v : V) (harc : D.IsArc u v) (hrev : ∀ x y, D'.dir x y = reverseDir u v D.dir x y) : (orientationPotential G a D' : ℤ) - (orientationPotential G a D : ℤ) = (neighborSum G (orientationLabel G a D) v : ℤ) - (neighborSum G (orientationLabel G a D) u : ℤ) - 1 ∧ (neighborSum G (orientationLabel G a D) u = neighborSum G (orientationLabel G a D) v → orientationPotential G a D' + 1 = orientationPotential G a D)",
+      "status": "proved_agent_assisted",
+      "attempts": 6,
+      "duration_sec": 1377.17,
+      "tokens": 180436,
+      "last_error": null,
+      "note": "MiniMax-M4 derived the two-step update proof in att1..att6 but could not add top-level `import Mathlib.Tactic.Ring` / `import Mathlib.Algebra.BigOperators.Ring.Finset` inside the isolated item slot; completed with those imports and 2-arg `G.mem_neighborFinset`."
+    },
+    {
+      "id": "lem_2",
+      "decl_name": "exists_minimizer_arc_neighborSum_ineq",
+      "signature_norm": "theorem exists_minimizer_arc_neighborSum_ineq {V : Type*} [Fintype V] [DecidableEq V] (G : SimpleGraph V) [DecidableRel G.Adj] (a : V → ℕ) : ∃ D : Orientation G, (∀ D' : Orientation G, orientationPotential G a D ≤ orientationPotential G a D') ∧ ∀ u v, D.IsArc u v → neighborSum G (orientationLabel G a D) u + 1 ≤ neighborSum G (orientationLabel G a D) v",
+      "status": "proved",
+      "attempts": 2,
+      "duration_sec": 210.53,
+      "tokens": 39825,
+      "last_error": null
+    },
+    {
+      "id": "thm_1",
+      "decl_name": "exists_additive_coloring_in_degree_intervals",
+      "signature_norm": "theorem exists_additive_coloring_in_degree_intervals {V : Type*} [Fintype V] [DecidableEq V] (G : SimpleGraph V) [DecidableRel G.Adj] (a : V → ℕ) (ha : ∀ v, 0 < a v) : ∃ f : V → ℕ, AdditiveColoring G f ∧ ∀ v, a v ≤ f v ∧ f v ≤ a v + G.degree v",
+      "status": "proved",
+      "attempts": 1,
+      "duration_sec": 16.69,
+      "tokens": 13906,
+      "last_error": null
+    },
+    {
+      "id": "thm_2",
+      "decl_name": "additiveChromaticNumber_le_maximumDegree_succ",
+      "signature_norm": "theorem additiveChromaticNumber_le_maximumDegree_succ {V : Type*} [Fintype V] [DecidableEq V] (G : SimpleGraph V) [DecidableRel G.Adj] : additiveChromaticNumber G ≤ maximumDegree G + 1",
+      "status": "proved",
+      "attempts": 1,
+      "duration_sec": 11.47,
+      "tokens": 12940,
+      "last_error": null
+    },
+    {
+      "id": "lem_3",
+      "decl_name": "unit_base_potential_bounds",
+      "signature_norm": "theorem unit_base_potential_bounds {V : Type*} [Fintype V] [DecidableEq V] (G : SimpleGraph V) [DecidableRel G.Adj] (D : Orientation G) : (∀ v, 1 ≤ orientationLabel G (fun _ : V => 1) D v ∧ orientationLabel G (fun _ : V => 1) D v ≤ maximumDegree G + 1) ∧ G.edgeFinset.card ≤ orientationPotential G (fun _ : V => 1) D ∧ orientationPotential G (fun _ : V => 1) D ≤ G.edgeFinset.card * (maximumDegree G + 1) ^ 2",
+      "status": "proved",
+      "attempts": 2,
+      "duration_sec": 114.49,
+      "tokens": 30151,
+      "last_error": null
+    },
+    {
+      "id": "cor_1",
+      "decl_name": "exists_bounded_reversal_process",
+      "signature_norm": "theorem exists_bounded_reversal_process {V : Type*} [Fintype V] [DecidableEq V] (G : SimpleGraph V) [DecidableRel G.Adj] (D₀ : Orientation G) : ∃ (n : ℕ) (D : Orientation G), n ≤ G.edgeFinset.card * ((maximumDegree G + 1) ^ 2 - 1) ∧ ReversalReachable G (fun _ : V => 1) D₀ D n ∧ AdditiveColoring G (orientationLabel G (fun _ : V => 1) D)",
+      "status": "proved",
+      "attempts": 4,
+      "duration_sec": 279.73,
+      "tokens": 69733,
+      "last_error": null
+    },
+    {
+      "id": "thm_3",
+      "decl_name": "additiveChromaticNumber_completeGraph",
+      "signature_norm": "theorem additiveChromaticNumber_completeGraph (Δ : ℕ) : additiveChromaticNumber (SimpleGraph.completeGraph (Fin (Δ + 1))) = Δ + 1",
+      "status": "proved",
+      "attempts": 2,
+      "duration_sec": 123.34,
+      "tokens": 36611,
+      "last_error": null
+    }
+  ],
+  "iterations": [],
+  "usage": {
+    "calls": 33,
+    "prompt_tokens": 307739,
+    "completion_tokens": 525572,
+    "reasoning_tokens": 436020,
+    "total_tokens": 833311
+  },
+  "plan": {
+    "paper_title": "An elementary proof of a tight Δ+1 bound for the additive chromatic number",
+    "paper_summary": "The paper proves that every finite simple graph has an additive coloring with labels in {1, …, Δ(G)+1}, and more strongly allows each vertex v to choose a label in any prescribed interval {a_v, …, a_v+d(v)}. The proof minimizes an orientation potential, while reversing an arc decreases the potential exactly when its endpoints have equal neighborhood sums, yielding both the bound and a polynomial-length reversal procedure; the bound is sharp for complete graphs.",
+    "mathlib_queries": [
+      "SimpleGraph",
+      "SimpleGraph.neighborFinset",
+      "SimpleGraph.degree",
+      "SimpleGraph.edgeFinset",
+      "SimpleGraph.completeGraph",
+      "Sym2",
+      "Finset.sum",
+      "Finset.filter",
+      "Finset.exists_min_image",
+      "Fintype.equivFin",
+      "Nat.sInf",
+      "Finset.card"
+    ],
+    "items": [
+      {
+        "id": "def_1",
+        "kind": "definition",
+        "source_ref": "Introduction: \"For a vertex v ∈ V(G), write S_f(v) = ∑_{w ∈ N_G(v)} f(w).\"",
+        "lean_name": "AdditiveChromatic.neighborSum",
+        "informal_statement": "For a finite simple graph G on a finite vertex type V and a labeling f : V → ℕ, define neighborSum G f v as the sum of f w over the neighborFinset of v.",
+        "depends_on": []
+      },
+      {
+        "id": "def_2",
+        "kind": "definition",
+        "source_ref": "Introduction: \"If S_f(u) ≠ S_f(v) for every edge {u,v} ∈ E(G), then f is an additive coloring of G.\"",
+        "lean_name": "AdditiveChromatic.AdditiveColoring",
+        "informal_statement": "A labeling f : V → ℕ is an additive coloring of G when every label is positive and, for all adjacent vertices u and v, neighborSum G f u ≠ neighborSum G f v.",
+        "depends_on": [
+          "def_1"
+        ]
+      },
+      {
+        "id": "def_3",
+        "kind": "definition",
+        "source_ref": "Introduction: \"The additive chromatic number of G, denoted by η(G), is the least positive integer k for which G admits an additive coloring with labels in [k].\"",
+        "lean_name": "AdditiveChromatic.additiveChromaticNumber",
+        "informal_statement": "Define η(G) as the Nat.infimum of the set of k such that there exists an additive coloring f of G satisfying 1 ≤ f(v) ≤ k for every vertex v.",
+        "depends_on": [
+          "def_2"
+        ]
+      },
+      {
+        "id": "def_4",
+        "kind": "definition",
+        "source_ref": "Abstract and Introduction: \"η(G) ≤ Δ(G)+1\"",
+        "lean_name": "AdditiveChromatic.maximumDegree",
+        "informal_statement": "For a finite graph G, define Δ(G) as the maximum of G.degree v over all vertices v, implemented using Finset.sup and returning 0 for the empty vertex type.",
+        "depends_on": []
+      },
+      {
+        "id": "def_5",
+        "kind": "definition",
+        "source_ref": "Proof of the upper bound: \"For an orientation D of G...\"",
+        "lean_name": "AdditiveChromatic.Orientation",
+        "informal_statement": "An orientation of G is a Boolean directed relation dir : V → V → Bool such that dir u v = true implies G.Adj u v, adjacent vertices have exactly one of dir u v and dir v u equal to true, and no pair is directed in both ways. Its arc predicate holds when G.Adj u v and dir u v = true.",
+        "depends_on": []
+      },
+      {
+        "id": "def_6",
+        "kind": "definition",
+        "source_ref": "Proof of the upper bound: \"f_D(v) = a_v + d_D^+(v)\"",
+        "lean_name": "AdditiveChromatic.orientationLabel",
+        "informal_statement": "Given positive base labels a : V → ℕ and an orientation D, define f_D(v) = a(v) plus the number of out-neighbors of v, namely the cardinality of the neighborFinset filtered by D.dir v w = true.",
+        "depends_on": [
+          "def_5"
+        ]
+      },
+      {
+        "id": "def_7",
+        "kind": "definition",
+        "source_ref": "Proof of the upper bound: \"Φ(D) = ∑_{{x,y}∈E(G)} f_D(x)f_D(y)\"",
+        "lean_name": "AdditiveChromatic.orientationPotential",
+        "informal_statement": "For an orientation D, define Φ(D) as the sum over undirected edges of G of the product of the orientationLabel values at the two endpoints, using Sym2 to evaluate each unordered edge.",
+        "depends_on": [
+          "def_5",
+          "def_6"
+        ]
+      },
+      {
+        "id": "lem_1",
+        "kind": "lemma",
+        "source_ref": "Proof of the upper bound, equations (1)–(4): \"Φ(D') - Φ(D) = S_f(v) - S_f(u) - 1.\"",
+        "lean_name": "AdditiveChromatic.reverse_potential_sub",
+        "informal_statement": "Let D be an orientation and let u→v be an arc. If D' is obtained by reversing only u→v, then, with f = f_D, the integer-cast identity Φ(D') - Φ(D) = S_f(v) - S_f(u) - 1 holds. In particular, equal endpoint neighborhood sums imply Φ(D') + 1 = Φ(D).",
+        "depends_on": [
+          "def_1",
+          "def_5",
+          "def_6",
+          "def_7"
+        ]
+      },
+      {
+        "id": "lem_2",
+        "kind": "lemma",
+        "source_ref": "Proof of the upper bound: \"Choose D minimizing Φ among the finitely many orientations... By minimality of D, S_f(v) ≥ S_f(u)+1 on every arc (u,v).\"",
+        "lean_name": "AdditiveChromatic.exists_minimizer_arc_neighborSum_ineq",
+        "informal_statement": "There exists an orientation D minimizing Φ among all orientations of G. For every arc u→v of such a minimizing orientation, neighborSum G f_D v ≥ neighborSum G f_D u + 1.",
+        "depends_on": [
+          "def_1",
+          "def_5",
+          "def_7",
+          "lem_1"
+        ]
+      },
+      {
+        "id": "thm_1",
+        "kind": "theorem",
+        "source_ref": "Theorem thm:upper: \"Let G be a graph, and assign a positive integer a_v to every vertex. There is an additive coloring satisfying f(v) ∈ {a_v, …, a_v+d(v)}.\"",
+        "lean_name": "AdditiveChromatic.exists_additive_coloring_in_degree_intervals",
+        "informal_statement": "For every finite simple graph G and every assignment a : V → ℕ with a(v) > 0, there exists an additive coloring f such that a(v) ≤ f(v) ≤ a(v) + G.degree v for every vertex v.",
+        "depends_on": [
+          "def_1",
+          "def_2",
+          "def_5",
+          "def_6",
+          "lem_2"
+        ]
+      },
+      {
+        "id": "thm_2",
+        "kind": "theorem",
+        "source_ref": "Theorem thm:upper: \"In particular, η(G) ≤ Δ(G)+1.\"",
+        "lean_name": "AdditiveChromatic.additiveChromaticNumber_le_maximumDegree_succ",
+        "informal_statement": "For every finite simple graph G, η(G) ≤ Δ(G)+1.",
+        "depends_on": [
+          "def_3",
+          "def_4",
+          "thm_1"
+        ]
+      },
+      {
+        "id": "lem_3",
+        "kind": "lemma",
+        "source_ref": "Corollary proof: \"|E(G)| ≤ Φ(D) ≤ |E(G)|(Δ(G)+1)^2.\"",
+        "lean_name": "AdditiveChromatic.unit_base_potential_bounds",
+        "informal_statement": "When all base labels equal 1, every orientation label lies between 1 and Δ(G)+1. Consequently, |E(G)| ≤ Φ(D) ≤ |E(G)|(Δ(G)+1)^2 for every orientation D.",
+        "depends_on": [
+          "def_4",
+          "def_5",
+          "def_6",
+          "def_7"
+        ]
+      },
+      {
+        "id": "def_8",
+        "kind": "definition",
+        "source_ref": "Corollary: \"start from any orientation and repeatedly reverse arcs whose endpoints have equal neighborhood sums.\"",
+        "lean_name": "AdditiveChromatic.ReversalReachable",
+        "informal_statement": "Define an indexed reachability relation on orientations: length zero reaches the starting orientation, and a path of length n+1 is obtained by reversing an arc u→v whose current orientationLabel neighborhood sums at u and v are equal. Record the number of performed reversals.",
+        "depends_on": [
+          "def_1",
+          "def_5",
+          "def_6"
+        ]
+      },
+      {
+        "id": "cor_1",
+        "kind": "corollary",
+        "source_ref": "Corollary: \"This process terminates at an additive coloring after at most |E(G)|((Δ(G)+1)^2-1) reversals.\"",
+        "lean_name": "AdditiveChromatic.exists_bounded_reversal_process",
+        "informal_statement": "With base labels all equal to 1, for every starting orientation D₀ there is an orientation D reachable from D₀ by n reversal steps, where n ≤ |E(G)|((Δ(G)+1)^2-1), such that orientationLabel D is an additive coloring. Equivalently, the process stops when no arc has endpoints with equal neighborhood sums.",
+        "depends_on": [
+          "def_2",
+          "def_4",
+          "def_7",
+          "def_8",
+          "lem_1",
+          "lem_3"
+        ]
+      },
+      {
+        "id": "thm_3",
+        "kind": "theorem",
+        "source_ref": "Introduction: \"This bound is tight since η(K_{Δ+1}) = Δ+1.\"",
+        "lean_name": "AdditiveChromatic.additiveChromaticNumber_completeGraph",
+        "informal_statement": "For every Δ : ℕ, the complete graph on Fin (Δ+1) has additive chromatic number Δ+1. Indeed, in a complete graph equality of two vertex neighborhood sums is equivalent to equality of their labels, so every additive coloring is injective; labels 1, …, Δ+1 provide the matching upper bound.",
+        "depends_on": [
+          "def_1",
+          "def_2",
+          "def_3"
+        ]
+      }
+    ],
+    "formalization_strategy": "Work throughout with finite vertex types and Mathlib's SimpleGraph API. Encode orientations by finite Boolean relations so that the subtype of valid orientations is finite; construct a nonempty orientation using a linear order induced by Fintype.equivFin, and obtain a potential minimizer with Finset.exists_min_image. For the reversal identity, unfold outdegrees, observe that only the labels of the two arc endpoints change, split the edgeFinset sum into the reversed edge and incident-edge contributions, and cancel the common terms; cast the identity to ℤ to avoid Nat subtraction. Minimality applied to the reversed orientation gives the strict neighborhood-sum inequality along every arc, and the exactly-one-direction property then proves additivity. Set all bases to 1 for the η bound and potential bounds. Formalize the process through indexed ReversalReachable paths, using the one-unit potential decrease and the interval |E| ≤ Φ ≤ |E|(Δ+1)^2 to bound the path length. Finally prove sharpness on completeGraph by expressing each neighborhood sum as the total label sum minus the vertex label, deriving injectivity and the pigeonhole lower bound, then exhibiting the identity labeling for the upper bound. All choices may use Mathlib's standard classical choice, with no custom axioms or sorry."
+  },
+  "audit": {
+    "passed": true,
+    "toolchain": "leanprover/lean4:v4.36.0",
+    "source_policy_violations": 0,
+    "sorry_count": 0,
+    "checked_declarations": 18,
+    "hygiene": "OK",
+    "axioms": [
+      "Classical.choice",
+      "Quot.sound",
+      "propext"
+    ],
+    "nonvacuity_witnesses": [
+      "Paper.AdditiveChromatic.nonvacuity_witness"
+    ],
+    "lines": 845,
+    "bytes": 35776
+  },
+  "alignment": {
+    "overall_verdict": "minor_notes",
+    "nonvacuity_checked": "verified",
+    "junk_value_risk": "none",
+    "summary": "All definitions, the signed arc-reversal potential identity (eqs. (1)-(4)), the global minimizer lemma, the interval additive coloring theorem (Theorem 1), the tight Delta(G)+1 upper bound, the unit-base potential bounds, both existential and universal bounded-termination reversal theorems (Corollary), and the K_{Delta+1} tightness theorem are faithfully formalized with exact hypotheses and conclusions. Only minor note: the informal polynomial-time complexity remark is backed by the exact quadratic reversal step bound |E(G)|((Delta(G)+1)^2 - 1) rather than a Turing-machine model."
+  },
+  "extra_theorems": [
+    {
+      "decl_name": "Paper.AdditiveChromatic.reversalReachable_steps_le",
+      "status": "proved_agent_assisted",
+      "purpose": "Universal termination bound closing the skeleton-alignment note: every valid equal-neighbor-sum reversal chain from any D0 has length <= |E(G)| * ((Delta(G)+1)^2 - 1)."
+    }
+  ]
+}

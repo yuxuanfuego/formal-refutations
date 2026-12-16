@@ -1,0 +1,41 @@
+# Machine-stamped formalization metadata (inspired by formal-papers formalization.yaml v0.4)
+version: "v0.4"
+
+project:
+  name: "arxiv_2612_16887"
+  library: "Paper"
+  toolchain: "leanprover/lean4:v4.36.0"
+  description: "The paper proves that a family of subsets of an n-element set whose pairwise intersections, including self-intersections, all have even cardinality has size at most 2^⌊n/2⌋. Its combinatorial proof chooses an inclusion-minimal distinguishing coordinate set, proves that its complement also distinguishes the family, and counts traces on the smaller part; sharpness follows by taking unions of disjoint pairs."
+
+sources:
+  - title: "A Short Combinatorial Proof of the Eventown Theorem"
+    type: "arxiv"
+    ref: "https://arxiv.org/abs/2612.16887v1"
+    arxiv_id: "2612.16887"
+    arxiv_version: "v1"
+    authors:
+      - "Abisek Dewan"
+
+automation:
+  pipeline: "lean4-math-agent/pipeline/verify_paper.py"
+  timestamp_utc: "2026-12-12T19:17:38Z"
+  methods:
+    - method: "autonomous"
+      models:
+        - "MiniMax-M4"
+
+status:
+  audit_passed: true
+  sorry_count: 0
+  checked_declarations: 9
+  axioms:
+    - "Classical.choice"
+    - "Quot.sound"
+    - "propext"
+
+fidelity:
+  overall_verdict: "aligned"
+  summary: "The formalization faithfully captures the paper's definitions, parity identity, minimal-coordinate argument, trace counting, upper bound, and sharpness construction. The minimal-distinguishing-set existence lemma is proved for arbitrary finite families rather than only in the Eventown context, which is a harmless strengthening. The use of `Fin n`, `Finset`, and natural-number division is semantically faithful, including the boundary cases n = 0 and n = 1."
+
+review:
+  status: "agent-reviewed"

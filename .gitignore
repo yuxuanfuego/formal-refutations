@@ -1,0 +1,40 @@
+# Secrets & local env
+.env
+.env.*
+!.env.example
+env.sh
+env.local.sh
+
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Reference repos & caches (kept local)
+refs/
+.cache/
+
+# Lean 4 / Lake build artifacts
+.lake/
+build/
+
+# LaTeX build intermediates (keep .tex and .pdf)
+*.aux
+*.log
+*.out
+*.toc
+*.fls
+*.fdb_latexmk
+*.synctex.gz
+
+# OS / IDE
+.DS_Store
+.vscode/
+.idea/
+
+# Staged raw paper manuscripts (never commit)
+.source/
+
+# TLMC solver scratch & checkpoints
+.tlmc_work/

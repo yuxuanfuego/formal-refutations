@@ -1,0 +1,1061 @@
+#!/usr/bin/env python3
+"""Deterministic static filter for Google DeepMind `formal-papers-2026` & `PaperLib`.
+
+Scans local clones of `formal-papers-2026` (~4,844 papers) and `PaperLib` using pure
+static code/text rules (0 LLM calls) to produce two high-value prioritized task queues:
+
+  Pool A — Papers with unproved Conditional Hypotheses (excluding famous open problems):
+    1. README rule (`tier="readme_conditional"`, Core ~50-60 papers):
+       Matches `## Conditional Hypotheses` whose body is non-empty and not `None`/unconditional.
+    2. Lean code rule (`tier="lean_conditional"`):
+       Matches top-level `def` / `abbrev` / `structure` / `class`
+       `*Hypothesis|*Conjecture|*Question|*Assumption|*Postulate : Prop` (paper-local or
+       imported from `PaperLib`) that is genuinely assumed in parameter/antecedent position of
+       a downstream `theorem` / `lemma` (via depth-0 `:` / `→` parsing — excluding `_def`/`_iff`
+       unfoldings, disproofs `¬ H` / `H → False`, unconditional proofs, and local optimization
+       modeling `*Assumptions` structs when no README conditional section exists).
+    3. Famous open problem exclusion regex blacklist (RH, GRH, Schanuel, ABC, P!=NP, ETH, OVH,
+       ContinuumHypothesis, Crouzeix, Jacobian, OMv, k-Clique, Aaronson-Ambainis, ...).
+    4. Computable/discrete testability priority score (`ℕ`, `Fin`, `SimpleGraph`, `Matrix`,
+       `ZMod`, `Finset`, `Polynomial`, etc.) so the best `explore.py` targets sit at the top.
+
+  Pool B — Papers transitively importing unproved `PaperLib` `megatheorem` axioms:
+    1. Extracts all non-comment top-level `^megatheorem <name>` declarations in
+       `PaperLib/**/*.lean` and tags `sharp=True/False` via `sharpness|counterexample|not_forall|witness`.
+    2. Builds the `PaperLib` module import graph and computes the exact transitive closure of
+       `import PaperLib.xxx` across all papers in `formal-papers-2026`.
+    3. Ranks non-GRH `sharp=False` high-risk papers first, and surfaces compact short/medium
+       papers (sorted by LOC / file count) ideal for premise auditing or zero-axiom re-proving.
+
+Emits a structured JSON queue directly consumable by `pipeline/verify_paper.py`.
+"""
+
+from __future__ import annotations
+
+import argparse
+import datetime as dt
+import json
+import os
+import re
+import time
+from collections import defaultdict, deque
+from pathlib import Path
+from typing import Any
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+
+# ---------------- Regex Rules ----------------
+
+_COND_HYP_HEADING_RE = re.compile(
+    r"(?im)^#{2,3}\s+Conditional\s+Hypotheses\s*$"
+)
+_NEXT_H2_RE = re.compile(r"(?m)^##\s+")
+_TRIVIAL_NONE_RE = re.compile(
+    r"^(?:none|n/?a|no\s+conditional\s+hypotheses(?:\s+are\s+used)?|unconditional)[\.\!\s]*$",
+    re.IGNORECASE,
+)
+
+# Top-level Prop hypothesis/conjecture/question/assumption declaration in Lean 4
+_HYP_DECL_RE = re.compile(
+    r"(?m)^(?:@\[[^\]]*\]\s*)*(?:(?:private|protected|noncomputable|unsafe)\s+)*"
+    r"(def|abbrev|structure|class)\s+"
+    r"([A-Za-z_][A-Za-z0-9_'.]*(?:Hypothesis|Conjecture|Question|Assumption|Postulate)[A-Za-z0-9_'.]*)\b"
+)
+_THEOREM_HEADER_RE = re.compile(
+    r"(?m)^(?:@\[[^\]]*\]\s*)*(?:(?:private|protected|noncomputable)\s+)*"
+    r"(?:theorem|lemma)\s+([A-Za-z_][A-Za-z0-9_'.]*)\b([\s\S]{0,1800}?)(?::=|\bwhere\b)"
+)
+_VARIABLE_LINE_RE = re.compile(r"(?m)^variable\s+([^\n]+)$")
+
+# `PaperLib` megatheorem declarations & imports
+_MEGATHEOREM_RE = re.compile(
+    r"(?m)^(?:@\[[^\]]*\]\s*)*(?:(?:private|protected|noncomputable)\s+)*"
+    r"megatheorem\s+([A-Za-z_][A-Za-z0-9_'.]*)\b"
+)
+_IMPORT_PAPERLIB_RE = re.compile(
+    r"(?m)^(?:(?:public|private|meta)\s+)*import\s+(PaperLib(?:\.[A-Za-z0-9_']+)+)\b"
+)
+_SHARP_SIGNAL_RE = re.compile(
+    r"\b(?:sharpness|counterexample|not_forall|witness|tightness|nonvacu\w*)\b",
+    re.IGNORECASE,
+)
+
+# Famous open problems / ZFC-independence / complexity-barrier blacklist (filtered out of Pool A)
+FAMOUS_OPEN_PROBLEM_RE = re.compile(
+    r"(?:"
+    r"RiemannHypothesis|GeneralizedRiemann|ExtendedRiemann|GrandRiemann|\bGRH\b|\bERH\b"
+    r"|Schanuel(?:Conjecture)?|\bABC\s*Conjecture|AbcConjecture"
+    r"|Goldbach|TwinPrime|NavierStokes|YangMills|HodgeConjecture"
+    r"|BirchSwinnertonDyer|\bBSD\s+Conjecture"
+    r"|P\s*(?:≠|!=|\\ne)\s*NP|\bPNeNP\b|\bPvsNP\b"
+    r"|\bSETH\b|\bETH\b|ExponentialTimeHypothesis"
+    r"|\bOVH\b|OrthogonalVectorsHypothesis|StrongExponentialTime"
+    r"|KCliqueConjecture|OMvConjecture|NonUniformHypercliqueConjecture"
+    r"|UniqueGames|\bUGC\b|AaronsonAmbainis"
+    r"|ContinuumHypothesis|\bGCH\b|MartinAxiom|DiamondPrinciple"
+    r"|GrothendieckUniverse|InaccessibleCardinal|LargeCardinal|MeasurableCardinal"
+    r"|Crouzeix(?:Conjecture)?|JacobianConjecture|BetkeHenkWills|BrennanConjecture"
+    r"|ElliottHalberstam|HardyLittlewood|ArtinPrimitiveRoot|KummerVandiver"
+    r"|LehmerTotient|ErdosStraus|Bunyakovsky|Schinzel|FermatCatalan|BealConjecture"
+    r"|VojtaConjecture|Langlands|TateConjecture|StandardConjectures"
+    r"|Kervaire|AndrewsCurtis|BaumConnes|NovikovConjecture|BorelConjecture"
+    r"|KakeyaConjecture|BochnerRiesz|RestrictionConjecture|SendovConjecture"
+    r"|HadamardConjecture|RotaBasis|LonelyRunner|LogRankConjecture"
+    r"|FourExponentials|SixExponentials|MahlerConjecture|SarnakConjecture"
+    r"|ChowlaConjecture|LittlewoodConjecture|Oppenheim|Zaremba"
+    r"|TutteFiveFlow|TutteCubicFiveFlow|LenstraPomeranceWagstaff"
+    r"|3SUM|AllPairsShortestPath|\bAPSP\b|PlantedClique"
+    r"|ClassicalCollatz|CollatzConjecture"
+    r")",
+    re.IGNORECASE,
+)
+
+# Computable/discrete testability scoring signals
+_HIGH_DISCRETE_SIGNALS: list[tuple[str, re.Pattern[str]]] = [
+    ("SimpleGraph", re.compile(r"\bSimpleGraph\b")),
+    ("Digraph", re.compile(r"\b(?:Digraph|Quiver|Tournament)\b")),
+    ("Finset", re.compile(r"\bFinset\b")),
+    ("Fintype", re.compile(r"\bFintype\b")),
+    ("Fin", re.compile(r"\bFin\s+[A-Za-z0-9_(]")),
+    ("ZMod", re.compile(r"\bZMod\b")),
+    ("Polynomial", re.compile(r"\b(?:Mv)?Polynomial\b")),
+    ("Matrix", re.compile(r"\bMatrix\b")),
+    ("Perm", re.compile(r"\bEquiv\.Perm\b|\bPerm\b")),
+    ("Nat.Prime", re.compile(r"\bNat\.Prime\b|\bPrime\b")),
+    ("FiniteField", re.compile(r"\b(?:FiniteField|GaloisField|CharP)\b")),
+    ("List/BitVec", re.compile(r"\b(?:BitVec|List)\b")),
+    (
+        "Graph/Combinatorics",
+        re.compile(
+            r"\b(?:graph|hypergraph|tournament|matroid|poset|coloring|domination|fort|clique|cycle|tree|latin\s+square|boolean\s+function)\b",
+            re.IGNORECASE,
+        ),
+    ),
+]
+
+_MED_NUMERIC_SIGNALS: list[tuple[str, re.Pattern[str]]] = [
+    ("Nat", re.compile(r"ℕ|\bNat\b")),
+    ("Int", re.compile(r"ℤ|\bInt\b")),
+    ("Rat", re.compile(r"ℚ|\bRat\b")),
+    ("Real", re.compile(r"ℝ|\bReal\b")),
+    ("Complex", re.compile(r"ℂ|\bComplex\b")),
+    ("card/ncard", re.compile(r"\b(?:card|ncard|degree|det|trace|roots)\b")),
+    (
+        "inequality/extremal",
+        re.compile(r"\b(?:sInf|sSup|min|max|convex|eigenvalue|spectral|Hurwitz|Lyapunov)\b", re.IGNORECASE),
+    ),
+]
+
+_UNTESTABLE_PENALTY_SIGNALS: list[tuple[str, re.Pattern[str]]] = [
+    ("Measure/PDE/Manifold", re.compile(r"\b(?:MeasureTheory|Measure\s|Haar|Sobolev|Manifold|Banach|Hilbert|Schwartz)\b")),
+    ("Category/Scheme/Sheaf", re.compile(r"\b(?:CategoryTheory|Sheaf|Scheme|TopCat|Cohomology|DerivedCategory|Spectrum)\b")),
+    ("Asymptotic/BigO/Oracle", re.compile(r"\b(?:CostIsBigO|IsBigO|Filter\.atTop|Eventually|Asymptotics|PolyTime|Turing|subroutine|amortized)\b", re.IGNORECASE)),
+    ("ExternalLiteratureCitation", re.compile(r"\b(?:cited\s+to|external\s+(?:theorem|bound|result|subroutine|lemma)|omitted\s+from|black-?box)\b", re.IGNORECASE)),
+]
+
+_FAST_HYP_HINT_RE = re.compile(
+    r"(?:Hypothesis|Conjecture|Question|Assumption|Postulate)"
+)
+_BLOCK_COMMENT_RE = re.compile(r"/-[\s\S]*?-/")
+_LINE_COMMENT_RE = re.compile(r"--[^\n]*")
+_DEFINITIONAL_THM_SUFFIX_RE = re.compile(
+    r"(?:_def|_iff|_iff_forall|_iff_forall_fintype|_eq|_spec|_aux)$"
+)
+
+
+# ---------------- Lean Comment Stripping & Depth-0 Parsing ----------------
+
+
+def strip_lean_comments(code: str) -> str:
+    """Fast Lean 4 comment stripper handling nested `/- ... -/` and `-- ...`."""
+    if "/-" not in code and "--" not in code:
+        return code
+    if "/-" in code:
+        # Use exact depth counter whenever nested `/-` may occur; fast regex otherwise.
+        # Note: even if counts match, `/- /- -/ -/` is nested, so check if `/-` appears inside a match.
+        first_open = code.find("/-")
+        first_close = code.find("-/", first_open + 2) if first_open != -1 else -1
+        has_nested = (
+            first_open != -1
+            and first_close != -1
+            and code.find("/-", first_open + 2, first_close) != -1
+        )
+        if not has_nested and code.count("/-") == code.count("-/"):
+            cleaned = _BLOCK_COMMENT_RE.sub(lambda m: "\n" * m.group(0).count("\n"), code)
+        else:
+            out: list[str] = []
+            i = 0
+            n = len(code)
+            depth = 0
+            while i < n:
+                ch = code[i]
+                nxt = code[i + 1] if i + 1 < n else ""
+                if depth > 0:
+                    if ch == "/" and nxt == "-":
+                        depth += 1
+                        i += 2
+                    elif ch == "-" and nxt == "/":
+                        depth -= 1
+                        i += 2
+                    elif ch == "\n":
+                        out.append("\n")
+                        i += 1
+                    else:
+                        i += 1
+                elif ch == "/" and nxt == "-":
+                    depth = 1
+                    i += 2
+                else:
+                    out.append(ch)
+                    i += 1
+            cleaned = "".join(out)
+    else:
+        cleaned = code
+    if "--" in cleaned:
+        cleaned = _LINE_COMMENT_RE.sub("", cleaned)
+    return cleaned
+
+
+def split_theorem_binders_and_type(hdr: str) -> tuple[str, str]:
+    """Split a Lean theorem header (after `theorem <name>`) at the first depth-0 `:`."""
+    depth_p = depth_b = depth_c = depth_s = 0
+    i = 0
+    n = len(hdr)
+    while i < n:
+        ch = hdr[i]
+        if ch == "(":
+            depth_p += 1
+        elif ch == ")":
+            depth_p = max(0, depth_p - 1)
+        elif ch == "[":
+            depth_b += 1
+        elif ch == "]":
+            depth_b = max(0, depth_b - 1)
+        elif ch == "{":
+            depth_c += 1
+        elif ch == "}":
+            depth_c = max(0, depth_c - 1)
+        elif ch == "⦃":
+            depth_s += 1
+        elif ch == "⦄":
+            depth_s = max(0, depth_s - 1)
+        elif ch == ":" and depth_p == depth_b == depth_c == depth_s == 0:
+            if i + 1 < n and hdr[i + 1] == "=":
+                break
+            return hdr[:i], hdr[i + 1 :]
+        i += 1
+    return hdr, ""
+
+
+def _split_top_level(expr: str, sep: str) -> list[str]:
+    """Split a Lean type expression by `sep` at delimiter depth 0."""
+    parts: list[str] = []
+    depth_p = depth_b = depth_c = depth_s = 0
+    start = 0
+    i = 0
+    n = len(expr)
+    k = len(sep)
+    while i < n:
+        ch = expr[i]
+        if ch == "(":
+            depth_p += 1
+        elif ch == ")":
+            depth_p = max(0, depth_p - 1)
+        elif ch == "[":
+            depth_b += 1
+        elif ch == "]":
+            depth_b = max(0, depth_b - 1)
+        elif ch == "{":
+            depth_c += 1
+        elif ch == "}":
+            depth_c = max(0, depth_c - 1)
+        elif ch == "⦃":
+            depth_s += 1
+        elif ch == "⦄":
+            depth_s = max(0, depth_s - 1)
+        elif (
+            depth_p == depth_b == depth_c == depth_s == 0
+            and expr[i : i + k] == sep
+        ):
+            parts.append(expr[start:i])
+            i += k
+            start = i
+            continue
+        i += 1
+    parts.append(expr[start:])
+    return parts
+
+
+def is_hyp_assumed_in_theorem(short_name: str, thm_name: str, hdr: str) -> bool:
+    """Return True iff `short_name` is genuinely passed as a hypothesis/antecedent to `thm_name`.
+
+    Rejects:
+      - definitional/unfolding lemmas (`*_def`, `*_iff`, `*_eq`, top-level `↔` equivalences)
+      - disproofs (`¬ H`, `H → False`)
+      - theorems that only mention `H` in their conclusion (proving `H`)
+    """
+    if _DEFINITIONAL_THM_SUFFIX_RE.search(thm_name):
+        return False
+    pat = re.compile(rf"\b{re.escape(short_name)}\b")
+    neg_pat = re.compile(rf"(?:¬|Not\s+)\s*\(?{re.escape(short_name)}\b")
+
+    binders, typ = split_theorem_binders_and_type(hdr)
+    if binders and pat.search(binders) and not neg_pat.search(binders):
+        # Also reject `(h : H) : False` (that's a disproof by contradiction!)
+        if typ.strip() == "False":
+            return False
+        return True
+
+    if typ and pat.search(typ):
+        # Reject top-level biconditional (`H ↔ ...` or `... ↔ H`)
+        if len(_split_top_level(typ, "↔")) > 1:
+            return False
+        arrow_segs = _split_top_level(typ, "→")
+        if len(arrow_segs) >= 2:
+            concl = arrow_segs[-1].strip()
+            if concl == "False":
+                return False
+            for ant in arrow_segs[:-1]:
+                if pat.search(ant) and not neg_pat.search(ant):
+                    return True
+    return False
+
+
+def is_hyp_disproved_in_theorem(short_name: str, thm_name: str, hdr: str) -> bool:
+    """Return True if a theorem in the paper explicitly disproves `short_name` (`¬ H` or `H → False`)."""
+    pat = re.compile(rf"\b{re.escape(short_name)}\b")
+    binders, typ = split_theorem_binders_and_type(hdr)
+    if not typ:
+        return False
+    if len(_split_top_level(typ, "↔")) > 1:
+        return False
+    # If the theorem itself assumes another unproved conjecture/hypothesis to derive ¬H,
+    # it is a conditional refutation, not an unconditional disproof of H.
+    other_hyp_in_binders = bool(
+        _FAST_HYP_HINT_RE.search(binders) and not pat.search(binders)
+    )
+    if other_hyp_in_binders:
+        return False
+
+    arrow_segs = _split_top_level(typ, "→")
+    concl = arrow_segs[-1].strip()
+    if re.match(rf"^(?:¬|Not\s+)\s*\(?[A-Za-z0-9_'.]*\b{re.escape(short_name)}\b", concl):
+        return True
+    if concl == "False" and (
+        pat.search(binders) or any(pat.search(s) for s in arrow_segs[:-1])
+    ):
+        return True
+    return False
+
+
+def is_hyp_proved_unconditionally(short_name: str, hdr: str) -> bool:
+    """Return True if a theorem unconditionally proves `short_name` itself (`theorem ... : H`)."""
+    pat = re.compile(rf"\b{re.escape(short_name)}\b")
+    binders, typ = split_theorem_binders_and_type(hdr)
+    if not typ:
+        return False
+    if _FAST_HYP_HINT_RE.search(binders):
+        return False
+    if len(_split_top_level(typ, "↔")) > 1:
+        return False
+    arrow_segs = _split_top_level(typ, "→")
+    if any(_FAST_HYP_HINT_RE.search(s) for s in arrow_segs[:-1]):
+        return False
+    concl = arrow_segs[-1].strip()
+    return bool(re.match(rf"^(?:[A-Za-z0-9_'.]+\.)?{re.escape(short_name)}\b", concl))
+
+
+def _extract_snippet_prop_body(stripped_code: str, start_pos: int, max_len: int = 1200) -> str:
+    """Extract the declaration header & body around `start_pos` up to the next top-level decl."""
+    chunk = stripped_code[start_pos : start_pos + max_len]
+    m = re.search(
+        r"\n(?:theorem|lemma|def|abbrev|structure|class|instance|inductive|megatheorem|end\s)\b",
+        chunk[10:],
+    )
+    if m:
+        return chunk[: 10 + m.start()].strip()
+    return chunk.strip()
+
+
+def _is_prop_decl_snippet(kind: str, snippet: str) -> bool:
+    """Check whether a `def`/`abbrev`/`structure`/`class` snippet defines a `Prop`."""
+    hdr = snippet.split(":=", 1)[0]
+    if re.search(r":\s*Prop\b", hdr):
+        return True
+    if kind in {"structure", "class"} and re.search(r":\s*Prop\b", snippet[:300]):
+        return True
+    return False
+
+
+def score_computability(text: str, *, is_conjecture: bool = False) -> tuple[float, list[str], list[str]]:
+    """Compute a deterministic discrete/computable testability score from Lean/README text."""
+    score = 0.0
+    pos_tags: list[str] = []
+    neg_tags: list[str] = []
+
+    for tag, pat in _HIGH_DISCRETE_SIGNALS:
+        if pat.search(text):
+            score += 3.0
+            pos_tags.append(tag)
+    for tag, pat in _MED_NUMERIC_SIGNALS:
+        if pat.search(text):
+            score += 1.5
+            pos_tags.append(tag)
+    for tag, pat in _UNTESTABLE_PENALTY_SIGNALS:
+        if pat.search(text):
+            score -= 2.5
+            neg_tags.append(tag)
+    if is_conjecture:
+        score += 3.0
+        pos_tags.append("ExplicitConjecture")
+
+    return round(score, 2), pos_tags, neg_tags
+
+
+# ---------------- PaperLib Indexing (Megatheorems + Import Graph + Imported Props) ----------------
+
+
+def scan_paperlib(paperlib_dir: Path) -> dict[str, Any]:
+    """Scan `PaperLib/**/*.lean` in a single pass to extract:
+      1. All `megatheorem` declarations + `sharp` flag + discrete score
+      2. Module import graph (`mod -> set[imported PaperLib mods]`) & transitive axiom closure
+      3. All `PaperLib`-defined `*Hypothesis|*Conjecture|*Question|*Assumption : Prop` defs
+    """
+    paperlib_dir = paperlib_dir.resolve()
+    if not paperlib_dir.is_dir():
+        raise FileNotFoundError(f"PaperLib directory not found: {paperlib_dir}")
+
+    imports_by_mod: dict[str, set[str]] = defaultdict(set)
+    megatheorems_by_mod: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    module_sharp: dict[str, bool] = {}
+    paperlib_prop_hyps: dict[str, dict[str, Any]] = {}
+
+    lean_files = sorted(paperlib_dir.rglob("*.lean"))
+    for path in lean_files:
+        rel = path.relative_to(paperlib_dir)
+        mod_name = "PaperLib." + ".".join(rel.with_suffix("").parts)
+        raw = path.read_text(encoding="utf-8", errors="replace")
+        has_plib = "PaperLib." in raw
+        has_mega = "megatheorem" in raw
+        has_hyp = bool(_FAST_HYP_HINT_RE.search(raw))
+        if not (has_plib or has_mega or has_hyp):
+            continue
+        stripped = strip_lean_comments(raw)
+
+        if has_plib:
+            for im in _IMPORT_PAPERLIB_RE.finditer(stripped):
+                imports_by_mod[mod_name].add(im.group(1))
+
+        if has_mega:
+            megas = list(_MEGATHEOREM_RE.finditer(stripped))
+            if megas:
+                is_sharp = bool(_SHARP_SIGNAL_RE.search(raw))
+                module_sharp[mod_name] = is_sharp
+                for m in megas:
+                    name = m.group(1)
+                    snippet = _extract_snippet_prop_body(stripped, m.start(), max_len=1000)
+                    cscore, ptags, ntags = score_computability(snippet)
+                    megatheorems_by_mod[mod_name].append(
+                        {
+                            "name": name,
+                            "module": mod_name,
+                            "file": str(rel),
+                            "sharp": is_sharp,
+                            "computable_score": cscore,
+                            "positive_signals": ptags,
+                            "penalty_signals": ntags,
+                            "signature_preview": re.sub(r"\s+", " ", snippet)[:260],
+                        }
+                    )
+
+        if has_hyp:
+            for hm in _HYP_DECL_RE.finditer(stripped):
+                kind, hname = hm.group(1), hm.group(2)
+                snippet = _extract_snippet_prop_body(stripped, hm.start(), max_len=1000)
+                if _is_prop_decl_snippet(kind, snippet):
+                    short = hname.split(".")[-1]
+                    paperlib_prop_hyps[short] = {
+                        "name": hname,
+                        "short_name": short,
+                        "module": mod_name,
+                        "file": str(rel),
+                        "snippet": snippet,
+                    }
+
+    # Transitive closure: for every PaperLib module M, which axiom modules does M reach?
+    axiom_mods = set(megatheorems_by_mod.keys())
+    trans_axioms: dict[str, set[str]] = {}
+    all_mods = set(imports_by_mod.keys()) | axiom_mods
+
+    for mod in all_mods:
+        visited: set[str] = set()
+        queue: deque[str] = deque([mod])
+        reached_axioms: set[str] = set()
+        while queue:
+            cur = queue.popleft()
+            if cur in visited:
+                continue
+            visited.add(cur)
+            if cur in axiom_mods:
+                reached_axioms.add(cur)
+            for dep in imports_by_mod.get(cur, ()):
+                if dep not in visited:
+                    queue.append(dep)
+        if reached_axioms:
+            trans_axioms[mod] = reached_axioms
+
+    all_megas = [m for lst in megatheorems_by_mod.values() for m in lst]
+    unsharp_mods = sorted(m for m, sh in module_sharp.items() if not sh)
+    return {
+        "lean_file_count": len(lean_files),
+        "megatheorems": all_megas,
+        "megatheorems_by_mod": dict(megatheorems_by_mod),
+        "module_sharp": module_sharp,
+        "unsharp_modules": unsharp_mods,
+        "transitive_axioms_by_mod": trans_axioms,
+        "paperlib_prop_hyps": paperlib_prop_hyps,
+    }
+
+
+# ---------------- README & Paper Directory Scanning ----------------
+
+
+def _strip_md_bullet_and_bold_label(line: str) -> str:
+    """Strip leading markdown bullet (`- `, `* `, `> `) and bold label (`**Label:** `)."""
+    s = re.sub(r"^(?:[-*>]\s+)+", "", line.strip())
+    s = re.sub(r"^\*\*[^*]+\*\*\s*:?\s*", "", s)
+    return s.strip()
+
+
+def extract_readme_conditional_section(readme_text: str) -> str:
+    """Extract body of `## Conditional Hypotheses` if non-empty and not `None`/unconditional."""
+    m = _COND_HYP_HEADING_RE.search(readme_text)
+    if not m:
+        return ""
+    rest = readme_text[m.end() :]
+    m_next = _NEXT_H2_RE.search(rest)
+    body = rest[: m_next.start()] if m_next else rest
+    body_clean = body.strip()
+    if not body_clean:
+        return ""
+    if _TRIVIAL_NONE_RE.match(body_clean):
+        return ""
+
+    lines = [ln.strip() for ln in body_clean.splitlines() if ln.strip()]
+    first_val = _strip_md_bullet_and_bold_label(lines[0])
+    if re.match(r"^(?:none|n/?a|no\s+conditional\s+hypotheses)\b", first_val, re.IGNORECASE):
+        # Keep only if a subsequent top-level bullet lists an actual non-None hypothesis
+        has_real_other_bullet = False
+        for ln in lines[1:]:
+            if re.match(r"^[-*]\s+", ln):
+                bval = _strip_md_bullet_and_bold_label(ln)
+                if not re.match(
+                    r"^(?:none|no\s+|unconditional|standard\s+lean\s+axioms)\b",
+                    bval,
+                    re.IGNORECASE,
+                ):
+                    has_real_other_bullet = True
+                    break
+        if not has_real_other_bullet:
+            return ""
+    return body_clean
+
+
+def extract_paper_title(paper_dir: Path, readme_text: str) -> str:
+    """Extract concise paper title from README H1 or formalization.yaml."""
+    if readme_text:
+        m = re.search(r"(?m)^#\s+(.+)$", readme_text)
+        if m:
+            return m.group(1).strip()
+    fy = paper_dir / "formalization.yaml"
+    if fy.exists():
+        txt = fy.read_text(encoding="utf-8", errors="replace")
+        m = re.search(r'(?m)^\s*title:\s*["\']?([^"\'\n]+)', txt)
+        if m:
+            return m.group(1).strip()
+    return paper_dir.name
+
+
+def discover_gfp2026_paper_dirs(gfp2026_dir: Path) -> list[tuple[str, str, Path]]:
+    """Return list of `(source_kind, paper_key, dir_path)` for all papers under `gfp2026`."""
+    results: list[tuple[str, str, Path]] = []
+    for bucket in ("arxiv", "journals", "other"):
+        bdir = gfp2026_dir / bucket
+        if not bdir.is_dir():
+            continue
+        with os.scandir(bdir) as it:
+            for entry in sorted(it, key=lambda e: e.name):
+                if entry.is_dir() and not entry.name.startswith("."):
+                    p = Path(entry.path)
+                    if (
+                        (p / "README.md").exists()
+                        or (p / "Papers").is_dir()
+                        or (p / "formalization.yaml").exists()
+                    ):
+                        results.append((bucket, entry.name, p))
+                    else:
+                        with os.scandir(p) as sub_it:
+                            for sub in sorted(sub_it, key=lambda e: e.name):
+                                if sub.is_dir() and not sub.name.startswith("."):
+                                    sp = Path(sub.path)
+                                    if (sp / "README.md").exists() or (sp / "Papers").is_dir():
+                                        results.append((bucket, f"{entry.name}/{sub.name}", sp))
+    return results
+
+
+def _find_local_repo_papers(repo_papers_dir: Path) -> set[str]:
+    """Return normalized paper keys already formalized in our own `papers/` directory."""
+    done: set[str] = set()
+    if not repo_papers_dir.is_dir():
+        return done
+    for d in repo_papers_dir.iterdir():
+        if d.is_dir():
+            name = d.name
+            done.add(name)
+            m = re.match(r"^arxiv_(\d{4})_(\d{4,5})$", name)
+            if m:
+                done.add(f"{m.group(1)}.{m.group(2)}")
+    return done
+
+
+# ---------------- Main Dual-Pool Filter ----------------
+
+
+def build_google_target_queues(
+    *,
+    gfp2026_dir: Path,
+    paperlib_dir: Path,
+    repo_papers_dir: Path | None = None,
+) -> dict[str, Any]:
+    """Scan `PaperLib` and `formal-papers-2026` deterministically and build Pool A + Pool B queues."""
+    t0 = time.monotonic()
+    gfp2026_dir = gfp2026_dir.resolve()
+    paperlib_dir = paperlib_dir.resolve()
+    already_done = _find_local_repo_papers(repo_papers_dir or (REPO_ROOT / "papers"))
+
+    plib = scan_paperlib(paperlib_dir)
+    trans_axioms: dict[str, set[str]] = plib["transitive_axioms_by_mod"]
+    megas_by_mod: dict[str, list[dict[str, Any]]] = plib["megatheorems_by_mod"]
+    mod_sharp: dict[str, bool] = plib["module_sharp"]
+    plib_prop_hyps: dict[str, dict[str, Any]] = plib["paperlib_prop_hyps"]
+
+    paper_dirs = discover_gfp2026_paper_dirs(gfp2026_dir)
+    pool_a: list[dict[str, Any]] = []
+    pool_a_excluded_famous: list[dict[str, Any]] = []
+    pool_b: list[dict[str, Any]] = []
+    axiom_mod_papers: dict[str, list[str]] = defaultdict(list)
+
+    for bucket, pkey, pdir in paper_dirs:
+        readme_path = pdir / "README.md"
+        readme_text = readme_path.read_text(encoding="utf-8", errors="replace") if readme_path.exists() else ""
+        cond_section = extract_readme_conditional_section(readme_text)
+        title = extract_paper_title(pdir, readme_text)
+        arxiv_id = pkey if bucket == "arxiv" else None
+        in_repo = pkey in already_done
+
+        lean_files = sorted(pdir.rglob("*.lean"))
+        lean_file_count = len(lean_files)
+        total_lines = 0
+
+        local_hyp_defs: dict[str, dict[str, Any]] = {}
+        imported_plib_mods: set[str] = set()
+        theorem_headers: list[tuple[str, str]] = []
+        variable_lines: list[str] = []
+
+        for lf in lean_files:
+            raw = lf.read_text(encoding="utf-8", errors="replace")
+            total_lines += raw.count("\n") + (1 if raw and not raw.endswith("\n") else 0)
+            has_plib_kw = "PaperLib." in raw
+            has_hyp_kw = bool(_FAST_HYP_HINT_RE.search(raw))
+            if not (has_plib_kw or has_hyp_kw or cond_section):
+                continue
+            stripped = strip_lean_comments(raw)
+
+            if has_plib_kw:
+                for im in _IMPORT_PAPERLIB_RE.finditer(stripped):
+                    imported_plib_mods.add(im.group(1))
+
+            if has_hyp_kw:
+                for hm in _HYP_DECL_RE.finditer(stripped):
+                    kind, hname = hm.group(1), hm.group(2)
+                    snippet = _extract_snippet_prop_body(stripped, hm.start(), max_len=1000)
+                    if _is_prop_decl_snippet(kind, snippet):
+                        short = hname.split(".")[-1]
+                        local_hyp_defs[short] = {
+                            "name": hname,
+                            "short_name": short,
+                            "file": str(lf.relative_to(pdir)),
+                            "snippet": snippet,
+                            "origin": "paper",
+                        }
+                for vm in _VARIABLE_LINE_RE.finditer(stripped):
+                    variable_lines.append(vm.group(1))
+
+            if has_hyp_kw or cond_section or local_hyp_defs or any(
+                h_info["module"] in imported_plib_mods for h_info in plib_prop_hyps.values()
+            ):
+                for tm in _THEOREM_HEADER_RE.finditer(stripped):
+                    theorem_headers.append((tm.group(1), tm.group(2)))
+
+        # ---- Pool A Evaluation ----
+        candidate_hyps: dict[str, dict[str, Any]] = dict(local_hyp_defs)
+        for short, hinfo in plib_prop_hyps.items():
+            if hinfo["module"] in imported_plib_mods and short not in candidate_hyps:
+                candidate_hyps[short] = {
+                    "name": hinfo["name"],
+                    "short_name": short,
+                    "file": hinfo["module"],
+                    "snippet": hinfo["snippet"],
+                    "origin": "PaperLib",
+                }
+
+        assumed_hyps: list[dict[str, Any]] = []
+        disproved_count = 0
+        if candidate_hyps and theorem_headers:
+            var_blob = "\n".join(variable_lines)
+            for short, hinfo in candidate_hyps.items():
+                # Skip conjectures already disproved or unconditionally proved in this paper
+                if any(is_hyp_disproved_in_theorem(short, tn, th) for tn, th in theorem_headers):
+                    disproved_count += 1
+                    continue
+                if any(is_hyp_proved_unconditionally(short, th) for _, th in theorem_headers):
+                    continue
+                consumers = [
+                    tname
+                    for tname, thdr in theorem_headers
+                    if is_hyp_assumed_in_theorem(short, tname, thdr)
+                ]
+                # Also catch section-scoped `variable (h : FooConjecture)`
+                if not consumers and var_blob and re.search(rf"\b{re.escape(short)}\b", var_blob):
+                    consumers = ["(section-variable)"]
+                if consumers:
+                    assumed_hyps.append(
+                        {
+                            "name": hinfo["name"],
+                            "origin": hinfo["origin"],
+                            "location": hinfo["file"],
+                            "used_by_theorems": consumers[:8],
+                            "used_by_count": len(consumers),
+                            "snippet": hinfo["snippet"][:400],
+                        }
+                    )
+
+        has_readme_cond = bool(cond_section)
+        # For papers WITHOUT a README Conditional Hypotheses section, filter out pure
+        # local optimization/modeling `*Assumption(s)` bundles (e.g. FeasibleSetAssumptions).
+        if not has_readme_cond:
+            assumed_hyps = [
+                h
+                for h in assumed_hyps
+                if any(kw in h["name"] for kw in ("Conjecture", "Hypothesis", "Question", "Postulate"))
+            ]
+
+        # If a paper's main purpose is disproving its conjectures and none are assumed in Lean,
+        # do not treat its README note about disproved conjectures as an unproved premise.
+        if (
+            has_readme_cond
+            and not assumed_hyps
+            and disproved_count > 0
+            and re.search(r"\b(?:Disproving|Counterexamples?\s+to)\b", title, re.IGNORECASE)
+        ):
+            has_readme_cond = False
+
+        has_lean_cond = bool(assumed_hyps)
+        if has_readme_cond or has_lean_cond:
+            hyp_text_for_filter = (
+                cond_section
+                + "\n"
+                + "\n".join(f"{h['name']} {h['snippet']}" for h in assumed_hyps)
+            )
+            famous_matches = sorted({m.group(0) for m in FAMOUS_OPEN_PROBLEM_RE.finditer(hyp_text_for_filter)})
+            if famous_matches:
+                pool_a_excluded_famous.append(
+                    {
+                        "paper_key": pkey,
+                        "arxiv_id": arxiv_id,
+                        "title": title,
+                        "famous_matches": famous_matches,
+                        "used_hypotheses": [h["name"] for h in assumed_hyps],
+                    }
+                )
+            else:
+                score_text = hyp_text_for_filter
+                is_conj = bool(
+                    re.search(r"\bConjecture\b", score_text, re.IGNORECASE)
+                    and not re.search(
+                        r"\b(?:cited\s+to|external\s+subroutine|black-?box)\b",
+                        score_text,
+                        re.IGNORECASE,
+                    )
+                )
+                cscore, pos_tags, neg_tags = score_computability(score_text, is_conjecture=is_conj)
+                if has_readme_cond and has_lean_cond:
+                    cscore = round(cscore + 2.5, 2)
+                elif has_readme_cond:
+                    cscore = round(cscore + 1.0, 2)
+                if total_lines <= 5000:
+                    cscore = round(cscore + 1.0, 2)
+
+                matched_by = []
+                if has_readme_cond:
+                    matched_by.append("readme")
+                if has_lean_cond:
+                    matched_by.append("lean")
+                tier = "readme_conditional" if has_readme_cond else "lean_conditional"
+
+                rec_cmd = (
+                    f"python3 -m pipeline paper --paper-id screen_{pkey.replace('.', '_')} "
+                    f"--arxiv {arxiv_id} --triage-only --max-explore-rounds 5 --explore-timeout 45"
+                    if arxiv_id
+                    else ""
+                )
+                pool_a.append(
+                    {
+                        "paper_key": pkey,
+                        "source_bucket": bucket,
+                        "arxiv_id": arxiv_id,
+                        "title": title,
+                        "tier": tier,
+                        "already_in_repo": in_repo,
+                        "matched_by": matched_by,
+                        "computable_score": cscore,
+                        "positive_signals": pos_tags,
+                        "penalty_signals": neg_tags,
+                        "lean_file_count": lean_file_count,
+                        "lean_lines": total_lines,
+                        "hypotheses": assumed_hyps,
+                        "readme_conditional_excerpt": cond_section[:600],
+                        "recommended_command": rec_cmd,
+                    }
+                )
+
+        # ---- Pool B Evaluation (Transitive PaperLib megatheorem dependency) ----
+        direct_ax_mods = sorted(m for m in imported_plib_mods if m in megas_by_mod)
+        trans_ax_mods_set: set[str] = set()
+        for imp in imported_plib_mods:
+            trans_ax_mods_set.update(trans_axioms.get(imp, ()))
+        if trans_ax_mods_set:
+            trans_ax_mods = sorted(trans_ax_mods_set)
+            for mod in trans_ax_mods:
+                axiom_mod_papers[mod].append(pkey)
+            megas_used = [m for mod in trans_ax_mods for m in megas_by_mod.get(mod, ())]
+            unsharp_mods = [mod for mod in trans_ax_mods if not mod_sharp.get(mod, True)]
+            has_unsharp = bool(unsharp_mods)
+            uses_famous_axiom = any(FAMOUS_OPEN_PROBLEM_RE.search(mod) for mod in trans_ax_mods)
+            has_non_famous_unsharp = any(not FAMOUS_OPEN_PROBLEM_RE.search(mod) for mod in unsharp_mods)
+            max_mega_score = max((float(m["computable_score"]) for m in megas_used), default=0.0)
+
+            if has_non_famous_unsharp:
+                b_cat = "high_risk_unsharp"
+            elif has_unsharp and uses_famous_axiom:
+                b_cat = "unsharp_famous_open"
+            elif total_lines <= 3000:
+                b_cat = "compact_zero_axiom_candidate"
+            else:
+                b_cat = "standard_megatheorem_dep"
+
+            rec_cmd = (
+                f"python3 -m pipeline paper --paper-id screen_{pkey.replace('.', '_')} "
+                f"--arxiv {arxiv_id} --triage-only --max-explore-rounds 5 --explore-timeout 45"
+                if arxiv_id
+                else ""
+            )
+            pool_b.append(
+                {
+                    "paper_key": pkey,
+                    "source_bucket": bucket,
+                    "arxiv_id": arxiv_id,
+                    "title": title,
+                    "already_in_repo": in_repo,
+                    "category": b_cat,
+                    "has_unsharp_axiom": has_unsharp,
+                    "has_non_famous_unsharp_axiom": has_non_famous_unsharp,
+                    "uses_famous_open_axiom": uses_famous_axiom,
+                    "unsharp_axiom_modules": unsharp_mods,
+                    "max_axiom_computable_score": max_mega_score,
+                    "direct_axiom_modules": direct_ax_mods,
+                    "transitive_axiom_modules": trans_ax_mods,
+                    "megatheorem_count": len(megas_used),
+                    "megatheorems": [
+                        {
+                            "name": m["name"],
+                            "module": m["module"],
+                            "sharp": m["sharp"],
+                            "score": m["computable_score"],
+                        }
+                        for m in megas_used[:12]
+                    ],
+                    "lean_file_count": lean_file_count,
+                    "lean_lines": total_lines,
+                    "recommended_command": rec_cmd,
+                }
+            )
+
+    # Sort Pool A: highest computable score first, then Core README tier, then not-yet-in-repo, then LOC
+    pool_a.sort(
+        key=lambda x: (
+            -float(x["computable_score"]),
+            0 if x["tier"] == "readme_conditional" else 1,
+            1 if x["already_in_repo"] else 0,
+            int(x["lean_lines"]),
+            x["paper_key"],
+        )
+    )
+
+    # Sort Pool B: non-famous unsharp high-risk first, then compact size (LOC / files)
+    pool_b.sort(
+        key=lambda x: (
+            0 if x["has_non_famous_unsharp_axiom"] else (1 if x["has_unsharp_axiom"] else 2),
+            int(x["lean_lines"]),
+            int(x["lean_file_count"]),
+            -float(x["max_axiom_computable_score"]),
+            x["paper_key"],
+        )
+    )
+
+    axiom_modules_summary = sorted(
+        [
+            {
+                "module": mod,
+                "sharp": mod_sharp.get(mod, True),
+                "megatheorem_count": len(megas_by_mod.get(mod, ())),
+                "dependent_paper_count": len(papers),
+                "dependent_papers": sorted(papers),
+            }
+            for mod, papers in axiom_mod_papers.items()
+        ],
+        key=lambda x: (0 if not x["sharp"] else 1, -x["dependent_paper_count"], x["module"]),
+    )
+
+    pool_a_core_count = sum(1 for x in pool_a if x["tier"] == "readme_conditional")
+    pool_a_lean_count = sum(1 for x in pool_a if x["tier"] == "lean_conditional")
+    pool_a_keys = {x["paper_key"] for x in pool_a}
+    pool_b_keys = {x["paper_key"] for x in pool_b}
+    overlap_keys = sorted(pool_a_keys & pool_b_keys)
+
+    elapsed = round(time.monotonic() - t0, 2)
+    return {
+        "generated_at_utc": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "duration_sec": elapsed,
+        "sources": {
+            "gfp2026_dir": str(gfp2026_dir),
+            "paperlib_dir": str(paperlib_dir),
+        },
+        "summary": {
+            "total_papers_scanned": len(paper_dirs),
+            "paperlib_lean_files": plib["lean_file_count"],
+            "paperlib_megatheorem_count": len(plib["megatheorems"]),
+            "paperlib_axiom_module_count": len(megas_by_mod),
+            "paperlib_unsharp_axiom_module_count": len(plib["unsharp_modules"]),
+            "pool_a_total_count": len(pool_a),
+            "pool_a_core_readme_count": pool_a_core_count,
+            "pool_a_lean_extra_count": pool_a_lean_count,
+            "pool_a_excluded_famous_count": len(pool_a_excluded_famous),
+            "pool_b_count": len(pool_b),
+            "pool_b_unsharp_paper_count": sum(1 for x in pool_b if x["has_unsharp_axiom"]),
+            "pool_b_non_famous_unsharp_count": sum(1 for x in pool_b if x["has_non_famous_unsharp_axiom"]),
+            "pool_b_compact_count": sum(1 for x in pool_b if x["category"] == "compact_zero_axiom_candidate"),
+            "pool_b_axiom_modules_used": len(axiom_mod_papers),
+            "overlap_a_and_b_count": len(overlap_keys),
+            "overlap_keys": overlap_keys,
+        },
+        "paperlib_unsharp_modules": plib["unsharp_modules"],
+        "pool_b_axiom_modules_summary": axiom_modules_summary,
+        "pool_a": pool_a,
+        "pool_b": pool_b,
+        "pool_a_excluded_famous": pool_a_excluded_famous,
+    }
+
+
+def _print_summary(data: dict[str, Any], top_a: int, top_b: int) -> None:
+    s = data["summary"]
+    print(f"=== Google formal-papers-2026 Target Filter ({data['duration_sec']}s) ===")
+    print(f"Scanned papers          : {s['total_papers_scanned']}")
+    print(
+        f"PaperLib megatheorems   : {s['paperlib_megatheorem_count']} across "
+        f"{s['paperlib_axiom_module_count']} modules ({s['paperlib_unsharp_axiom_module_count']} sharp=False)"
+    )
+    print(
+        f"Pool A (Conditional Hyp): {s['pool_a_total_count']} total "
+        f"({s['pool_a_core_readme_count']} Core README + {s['pool_a_lean_extra_count']} Lean-only; "
+        f"excluded {s['pool_a_excluded_famous_count']} famous open problems)"
+    )
+    print(
+        f"Pool B (PaperLib Axioms): {s['pool_b_count']} papers across "
+        f"{s['pool_b_axiom_modules_used']} used axiom modules "
+        f"({s['pool_b_non_famous_unsharp_count']} non-GRH sharp=False, "
+        f"{s['pool_b_unsharp_paper_count']} total sharp=False, "
+        f"{s['pool_b_compact_count']} compact <=3k LOC)"
+    )
+    print(f"Overlap (A ∩ B)         : {s['overlap_a_and_b_count']} {s['overlap_keys']}")
+
+    print(f"\n--- Pool A Top {min(top_a, len(data['pool_a']))} (Ranked by Discrete/Computable Testability) ---")
+    for idx, item in enumerate(data["pool_a"][:top_a], start=1):
+        hyps = ", ".join(h["name"] for h in item["hypotheses"][:2]) or "(README-only)"
+        tier_tag = "[CORE]" if item["tier"] == "readme_conditional" else "[LEAN]"
+        done_tag = " [IN-REPO]" if item["already_in_repo"] else ""
+        print(
+            f"  A{idx:02d}. {item['paper_key']:12s} {tier_tag} | score={item['computable_score']:5.1f} | "
+            f"LOC={item['lean_lines']:5d} ({item['lean_file_count']:2d}f){done_tag} | {hyps}"
+        )
+        print(f"       title: {item['title'][:96]}")
+
+    print(f"\n--- Pool B Top {min(top_b, len(data['pool_b']))} (Non-GRH sharp=False First, Then Compact Size) ---")
+    for idx, item in enumerate(data["pool_b"][:top_b], start=1):
+        mods = ", ".join(m.removeprefix("PaperLib.") for m in item["transitive_axiom_modules"][:2])
+        unsharp_tag = (
+            " [SHARP=FALSE]"
+            if item["has_non_famous_unsharp_axiom"]
+            else (" [SHARP=FALSE/GRH]" if item["has_unsharp_axiom"] else "")
+        )
+        print(
+            f"  B{idx:02d}. {item['paper_key']:12s} | {item['category']:28s} | "
+            f"LOC={item['lean_lines']:5d} ({item['lean_file_count']:2d}f) | "
+            f"axS={item['max_axiom_computable_score']:4.1f}{unsharp_tag} | {mods}"
+        )
+        print(f"       title: {item['title'][:96]}")
+
+
+def main(argv: list[str] | None = None) -> int:
+    cache_root = Path(os.environ.get("XDG_CACHE_HOME") or (Path.home() / ".cache"))
+    parser = argparse.ArgumentParser(
+        description=(
+            "Static rule-based filter extracting Pool A (Conditional Hypotheses) and "
+            "Pool B (PaperLib megatheorem axioms) from Google formal-papers-2026."
+        )
+    )
+    parser.add_argument(
+        "--gfp2026-dir",
+        type=Path,
+        default=cache_root / "gfp2026",
+        help="Path to local clone of google-deepmind/formal-papers-2026",
+    )
+    parser.add_argument(
+        "--paperlib-dir",
+        type=Path,
+        default=cache_root / "gfp_main" / "PaperLib",
+        help="Path to local PaperLib directory inside google-deepmind/formal-papers",
+    )
+    parser.add_argument(
+        "--out",
+        type=Path,
+        default=cache_root / "google_target_queue.json",
+        help="Output JSON queue path (keep outside git repo)",
+    )
+    parser.add_argument("--top-a", type=int, default=30, help="Number of Pool A entries to print")
+    parser.add_argument("--top-b", type=int, default=25, help="Number of Pool B entries to print")
+    args = parser.parse_args(argv)
+
+    data = build_google_target_queues(
+        gfp2026_dir=args.gfp2026_dir,
+        paperlib_dir=args.paperlib_dir,
+    )
+    args.out.parent.mkdir(parents=True, exist_ok=True)
+    args.out.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
+    _print_summary(data, top_a=args.top_a, top_b=args.top_b)
+    print(f"\nWrote complete JSON queue -> {args.out}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
