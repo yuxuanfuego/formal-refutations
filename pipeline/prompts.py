@@ -26,6 +26,7 @@ NON-NEGOTIABLE RULES:
    - Filter/Topology/Analysis: inside per-item snippets without `open Filter Topology`, qualify `Filter.Tendsto`, `Filter.atTop`, `nhds`; Open Mapping Theorem is `S.isOpenMap` (`Mathlib.Analysis.Normed.Operator.Banach`); use `Measurable.of_eval` (not `measurable_pi_lambda`), `smul_apply`/`add_apply`, `Matrix.posSemidef_iff_dotProduct_mulVec` (avoid `StarOrderedRing ℝ`), and `LinearMap.mul_apply` / `mul_apply_eq_comp`.
    - Import `Mathlib.Basic.Real.Basic` (NOT deprecated `Mathlib.Data.Real.Basic`).
    - Do NOT leave unused `simp` arguments or unused variables (use `_` for unused binders).
+   - **NAMING CONVENTION (REQUIRED BY `defsWithUnderscore` LINTER)**: Every `def`, `abbrev`, `structure`, `class`, and `inductive` MUST use `lowerCamelCase` or `UpperCamelCase` with **NO underscores** (e.g. `witnessDigraph`, `smallQuasiKernelClaim`, NOT `witness_digraph`). ONLY `theorem` and `lemma` declarations use `snake_case`.
    - Prefer targeted private tactic imports (`import Mathlib.Tactic.Ring`, `import Mathlib.Tactic.Linarith`, `import Mathlib.Tactic.Positivity`, `import Mathlib.Tactic.NormNum`, `import Mathlib.Tactic.FieldSimp`, `import Mathlib.Tactic.FinCases`, `import Mathlib.Tactic.Abel`, `import Mathlib.Tactic.GCongr`, `import Mathlib.Tactic.Push`) over the heavy umbrella `import Mathlib.Tactic` so builds complete in ~1.5-4s instead of loading 6,000+ modules.
 5. SEMANTIC FIDELITY:
    - Formalize definitions, hypotheses, and theorem conclusions faithfully to the source paper.
@@ -165,7 +166,7 @@ def build_skeleton_messages(
 
 ### STRICT Skeleton Formatting Requirements
 1. Start with `module`, minimal `public import ...` (needed for definition/theorem types), `@[expose] public section`, `namespace {lib_name}`, and finish with `end {lib_name}`.
-2. Write **COMPLETE, `sorry`-free definitions** (`def`, `abbrev`, `structure`, `class`) for all planned definitions. NEVER put `sorry` inside a definition!
+2. Write **COMPLETE, `sorry`-free definitions** (`def`, `abbrev`, `structure`, `class`, `inductive`) for all planned definitions using **`lowerCamelCase` / `UpperCamelCase` with NO underscores** (required by Mathlib's `defsWithUnderscore` linter — ONLY `theorem`/`lemma` names use `snake_case`!). NEVER put `sorry` inside a definition!
 3. For EVERY planned `lemma`, `proposition`, `theorem`, and `corollary` (in topological order!), wrap EXACTLY ONE theorem/lemma per marker block (NEVER wrap `def`/`structure` blocks and NEVER put two theorems in the same `-- <<ITEM:...>>` block!) with `:= by\n  sorry` as its temporary proof stub:
 ```lean
 -- <<ITEM:lem_1>>

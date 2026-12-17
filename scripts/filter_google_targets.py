@@ -153,6 +153,65 @@ _UNTESTABLE_PENALTY_SIGNALS: list[tuple[str, re.Pattern[str]]] = [
     ("ExternalLiteratureCitation", re.compile(r"\b(?:cited\s+to|external\s+(?:theorem|bound|result|subroutine|lemma)|omitted\s+from|black-?box)\b", re.IGNORECASE)),
 ]
 
+# Detect older literature conjectures (pre-2026 citations, prior arXiv preprints, or established named conjectures)
+# so 2026 paper-original speculative conjectures (never community-tested, like 2601.19775) get priority bonus.
+_TEX_FILENAME_RE = re.compile(r"[A-Za-z0-9._-]+\.tex\b", re.IGNORECASE)
+_OLDER_LITERATURE_CONJ_RE = re.compile(
+    r"(?:"
+    r"\b(?:19\d\d|200\d|201\d|202[0-5])\b"
+    r"|arXiv:(?:1\d|2[0-5])\d{2}\.\d{4,5}"
+    r"|\b(?:cited\s+(?:from|to|in)|attributed\s+to|classical\s+conjecture)\b"
+    r"|HappyEdges|SwitchingMainEigenvalues|SignatureMainEigenvalues"
+    r"|HuangJiangOblomkov|AlmkvistGuillera|GuilleraFibLucas|Zudilin"
+    r"|IwaniecSbordone|IwaniecMartin|KrivelevichSamotij|CambieWanless"
+    r"|Daskalakis|BarringtonConjecture|ComplexSpencer|FflvDemazure"
+    r"|BjorckSaffari|SmallQuasiKernel|PrimeFourSpaceDirectionLine"
+    r"|DiagonalPowerSumPerm|JaikinZapirain|KuronyaPintye|SchattenToeplitz"
+    r"|MihailVazirani|AlbertsonBerman|ForeggerSinkhorn|Dobbertin"
+    r"|Erdos|KacConjecture|TotalColoringConjecture|Grotzsch|WalshConjecture"
+    r")",
+    re.IGNORECASE,
+)
+
+
+def classify_conjecture_novelty(
+    *,
+    hypotheses: list[dict[str, Any]],
+    cond_section: str,
+    plib_hyp_paper_counts: dict[str, int],
+) -> tuple[str, float]:
+    """Classify a Pool A paper's conjecture novelty:
+      - `original_2026` (+5.0): paper-local or single-paper PaperLib conjecture with no pre-2026 citation/classic match
+      - `older_literature` (-3.0): cites pre-2026 year/arXiv, named older literature conjecture, or multi-paper shared PaperLib conjecture
+      - `unknown` (0.0): mixed/unclear
+    """
+    raw_text = cond_section + "\n" + "\n".join(
+        f"{h.get('name', '')} {h.get('snippet', '')}" for h in hypotheses
+    )
+    cleaned_text = _TEX_FILENAME_RE.sub("", raw_text)
+    has_older_signal = bool(_OLDER_LITERATURE_CONJ_RE.search(cleaned_text))
+
+    if hypotheses:
+        has_local_or_unique = any(
+            h.get("origin") == "paper"
+            or plib_hyp_paper_counts.get(str(h.get("name", "")).split(".")[-1], 0) <= 1
+            for h in hypotheses
+        )
+        all_multi_paper_plib = all(
+            h.get("origin") == "PaperLib"
+            and plib_hyp_paper_counts.get(str(h.get("name", "")).split(".")[-1], 0) >= 2
+            for h in hypotheses
+        )
+    else:
+        has_local_or_unique = True
+        all_multi_paper_plib = False
+
+    if has_older_signal or all_multi_paper_plib:
+        return "older_literature", -3.0
+    if has_local_or_unique:
+        return "original_2026", 5.0
+    return "unknown", 0.0
+
 _FAST_HYP_HINT_RE = re.compile(
     r"(?:Hypothesis|Conjecture|Question|Assumption|Postulate)"
 )
@@ -644,6 +703,7 @@ def build_google_target_queues(
     pool_a_excluded_famous: list[dict[str, Any]] = []
     pool_b: list[dict[str, Any]] = []
     axiom_mod_papers: dict[str, list[str]] = defaultdict(list)
+    plib_hyp_ref_papers: dict[str, set[str]] = defaultdict(set)
 
     for bucket, pkey, pdir in paper_dirs:
         readme_path = pdir / "README.md"
@@ -729,6 +789,8 @@ def build_google_target_queues(
                 if not consumers and var_blob and re.search(rf"\b{re.escape(short)}\b", var_blob):
                     consumers = ["(section-variable)"]
                 if consumers:
+                    if hinfo["origin"] == "PaperLib":
+                        plib_hyp_ref_papers[short].add(pkey)
                     assumed_hyps.append(
                         {
                             "name": hinfo["name"],
@@ -805,7 +867,7 @@ def build_google_target_queues(
 
                 rec_cmd = (
                     f"python3 -m pipeline paper --paper-id screen_{pkey.replace('.', '_')} "
-                    f"--arxiv {arxiv_id} --triage-only --max-explore-rounds 5 --explore-timeout 45"
+                    f"--arxiv {arxiv_id} --triage-only --max-explore-rounds 3 --explore-timeout 45 --max-total-tokens 250000"
                     if arxiv_id
                     else ""
                 )
@@ -856,7 +918,7 @@ def build_google_target_queues(
 
             rec_cmd = (
                 f"python3 -m pipeline paper --paper-id screen_{pkey.replace('.', '_')} "
-                f"--arxiv {arxiv_id} --triage-only --max-explore-rounds 5 --explore-timeout 45"
+                f"--arxiv {arxiv_id} --triage-only --max-explore-rounds 3 --explore-timeout 45 --max-total-tokens 250000"
                 if arxiv_id
                 else ""
             )
@@ -891,10 +953,27 @@ def build_google_target_queues(
                 }
             )
 
-    # Sort Pool A: highest computable score first, then Core README tier, then not-yet-in-repo, then LOC
+    # Second pass on Pool A: apply 2026 original-conjecture novelty weighting (+5.0 vs -3.0)
+    plib_hyp_paper_counts = {short: len(pkeys) for short, pkeys in plib_hyp_ref_papers.items()}
+    for item in pool_a:
+        novelty, delta = classify_conjecture_novelty(
+            hypotheses=item["hypotheses"],
+            cond_section=item["readme_conditional_excerpt"],
+            plib_hyp_paper_counts=plib_hyp_paper_counts,
+        )
+        item["conjecture_novelty"] = novelty
+        item["novelty_score_delta"] = delta
+        item["computable_score"] = round(float(item["computable_score"]) + delta, 2)
+        if novelty == "original_2026":
+            item["positive_signals"].append("Original2026Conjecture")
+        elif novelty == "older_literature":
+            item["penalty_signals"].append("OlderLiteratureConjecture")
+
+    # Sort Pool A: highest computable score first, then 2026-original, then Core README tier, then not-yet-in-repo, then LOC
     pool_a.sort(
         key=lambda x: (
             -float(x["computable_score"]),
+            0 if x.get("conjecture_novelty") == "original_2026" else 1,
             0 if x["tier"] == "readme_conditional" else 1,
             1 if x["already_in_repo"] else 0,
             int(x["lean_lines"]),
@@ -929,6 +1008,8 @@ def build_google_target_queues(
 
     pool_a_core_count = sum(1 for x in pool_a if x["tier"] == "readme_conditional")
     pool_a_lean_count = sum(1 for x in pool_a if x["tier"] == "lean_conditional")
+    pool_a_orig_count = sum(1 for x in pool_a if x.get("conjecture_novelty") == "original_2026")
+    pool_a_older_count = sum(1 for x in pool_a if x.get("conjecture_novelty") == "older_literature")
     pool_a_keys = {x["paper_key"] for x in pool_a}
     pool_b_keys = {x["paper_key"] for x in pool_b}
     overlap_keys = sorted(pool_a_keys & pool_b_keys)
@@ -950,6 +1031,8 @@ def build_google_target_queues(
             "pool_a_total_count": len(pool_a),
             "pool_a_core_readme_count": pool_a_core_count,
             "pool_a_lean_extra_count": pool_a_lean_count,
+            "pool_a_original_2026_count": pool_a_orig_count,
+            "pool_a_older_literature_count": pool_a_older_count,
             "pool_a_excluded_famous_count": len(pool_a_excluded_famous),
             "pool_b_count": len(pool_b),
             "pool_b_unsharp_paper_count": sum(1 for x in pool_b if x["has_unsharp_axiom"]),
@@ -978,6 +1061,7 @@ def _print_summary(data: dict[str, Any], top_a: int, top_b: int) -> None:
     print(
         f"Pool A (Conditional Hyp): {s['pool_a_total_count']} total "
         f"({s['pool_a_core_readme_count']} Core README + {s['pool_a_lean_extra_count']} Lean-only; "
+        f"{s['pool_a_original_2026_count']} original-2026 vs {s['pool_a_older_literature_count']} older-lit; "
         f"excluded {s['pool_a_excluded_famous_count']} famous open problems)"
     )
     print(
@@ -993,9 +1077,14 @@ def _print_summary(data: dict[str, Any], top_a: int, top_b: int) -> None:
     for idx, item in enumerate(data["pool_a"][:top_a], start=1):
         hyps = ", ".join(h["name"] for h in item["hypotheses"][:2]) or "(README-only)"
         tier_tag = "[CORE]" if item["tier"] == "readme_conditional" else "[LEAN]"
+        nov_tag = (
+            "[2026]"
+            if item.get("conjecture_novelty") == "original_2026"
+            else ("[OLD ]" if item.get("conjecture_novelty") == "older_literature" else "[----]")
+        )
         done_tag = " [IN-REPO]" if item["already_in_repo"] else ""
         print(
-            f"  A{idx:02d}. {item['paper_key']:12s} {tier_tag} | score={item['computable_score']:5.1f} | "
+            f"  A{idx:02d}. {item['paper_key']:12s} {tier_tag}{nov_tag} | score={item['computable_score']:5.1f} | "
             f"LOC={item['lean_lines']:5d} ({item['lean_file_count']:2d}f){done_tag} | {hyps}"
         )
         print(f"       title: {item['title'][:96]}")

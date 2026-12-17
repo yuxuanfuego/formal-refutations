@@ -156,7 +156,7 @@ lean4-math-agent/
 ├── papers/          # Standalone pure-Mathlib paper formalizations & refutations
 ├── solutions/       # Verified TLMC reference submission packages
 ├── templates/       # Shared Lean 4.36 + Mathlib & TLMC submission templates
-└── tests/           # 43 unit and real Lean 4 integration tests
+└── tests/           # 47 unit and real Lean 4 integration tests
 ```
 
 ---

@@ -278,6 +278,34 @@ class TestBuildGoogleTargetQueuesSynthetic(unittest.TestCase):
             self.assertEqual(data["pool_b"][1]["category"], "unsharp_famous_open")
             self.assertEqual(data["pool_b"][2]["category"], "compact_zero_axiom_candidate")
             self.assertEqual(s["overlap_keys"], ["2601.00001"])
+            # Both synthetic Pool A papers have novel single-paper conjectures -> original_2026 (+5.0)
+            self.assertEqual(s["pool_a_original_2026_count"], 2)
+            self.assertTrue(all(x["conjecture_novelty"] == "original_2026" for x in data["pool_a"]))
+
+    def test_classify_conjecture_novelty_2026_vs_older_literature(self) -> None:
+        # 1. Local / unique 2026 conjecture (even if .tex filename has 2025 timestamp!) -> original_2026 (+5.0)
+        nov1, d1 = fgt.classify_conjecture_novelty(
+            hypotheses=[{"name": "LargeMinFortMarginalObsConjecture", "origin": "PaperLib", "snippet": "def ..."}],
+            cond_section="Section 4 open conjecture (`2025.12.08.BB.JK.SE.no.comments.tex:1447`).",
+            plib_hyp_paper_counts={"LargeMinFortMarginalObsConjecture": 1},
+        )
+        self.assertEqual((nov1, d1), ("original_2026", 5.0))
+
+        # 2. Pre-2026 cited preprint or classic named conjecture -> older_literature (-3.0)
+        nov2, d2 = fgt.classify_conjecture_novelty(
+            hypotheses=[{"name": "FflvDemazureStringEquivHypothesis", "origin": "paper", "snippet": "def ..."}],
+            cond_section="Cleusters, Fourier, and Lerner (`arXiv:2402.01492`).",
+            plib_hyp_paper_counts={},
+        )
+        self.assertEqual((nov2, d2), ("older_literature", -3.0))
+
+        # 3. Shared PaperLib conjecture referenced across >= 2 papers -> older_literature (-3.0)
+        nov3, d3 = fgt.classify_conjecture_novelty(
+            hypotheses=[{"name": "SharedConjecture", "origin": "PaperLib", "snippet": "def ..."}],
+            cond_section="Some shared conjecture.",
+            plib_hyp_paper_counts={"SharedConjecture": 2},
+        )
+        self.assertEqual((nov3, d3), ("older_literature", -3.0))
 
 
 if __name__ == "__main__":

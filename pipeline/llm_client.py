@@ -48,8 +48,69 @@ def extract_code_block(text: str, lang: str = "lean") -> str:
     return cleaned.strip()
 
 
+class TokenBudgetExceededError(RuntimeError):
+    """Raised when cumulative LLM token usage reaches or exceeds `--max-total-tokens`."""
+
+    def __init__(self, used_tokens: int, budget_tokens: int, progress_label: str = "") -> None:
+        self.used_tokens = int(used_tokens)
+        self.budget_tokens = int(budget_tokens)
+        self.progress_label = progress_label
+        loc = f" before `{progress_label}`" if progress_label else ""
+        super().__init__(
+            f"Token budget exceeded{loc}: used {self.used_tokens} >= limit {self.budget_tokens}"
+        )
+
+
+def _repair_invalid_json_escapes(text: str) -> str:
+    """Double unescaped backslashes inside JSON string literals when they do not form a valid
+    JSON escape (e.g. raw LaTeX `\\emph`, `\\sum`, `\\vec`, `\\{`, `\\underline`)."""
+    out: list[str] = []
+    in_str = False
+    i = 0
+    n = len(text)
+    valid_simple = {'"', "\\", "/", "b", "f", "n", "r", "t"}
+    hex_chars = set("0123456789abcdefABCDEF")
+    while i < n:
+        ch = text[i]
+        if not in_str:
+            out.append(ch)
+            if ch == '"':
+                in_str = True
+            i += 1
+        else:
+            if ch == '"':
+                out.append(ch)
+                in_str = False
+                i += 1
+            elif ch == "\\":
+                if i + 1 < n:
+                    nxt = text[i + 1]
+                    if nxt in valid_simple:
+                        out.append("\\")
+                        out.append(nxt)
+                        i += 2
+                    elif (
+                        nxt == "u"
+                        and i + 5 < n
+                        and all(c in hex_chars for c in text[i + 2 : i + 6])
+                    ):
+                        out.append(text[i : i + 6])
+                        i += 6
+                    else:
+                        out.append("\\\\")
+                        i += 1
+                else:
+                    out.append("\\\\")
+                    i += 1
+            else:
+                out.append(ch)
+                i += 1
+    return "".join(out)
+
+
 def extract_json_block(text: str) -> Any:
-    """Extract and parse a JSON object or array from an LLM response."""
+    """Extract and parse a JSON object or array from an LLM response, auto-repairing
+    unescaped LaTeX backslashes inside string literals if strict parsing fails."""
     if not text:
         raise ValueError("Empty LLM response when expecting JSON")
     cleaned = _strip_think_tags(text)
@@ -69,6 +130,12 @@ def extract_json_block(text: str) -> Any:
             return json.loads(cand)
         except Exception as exc:
             last_err = exc
+            try:
+                repaired = _repair_invalid_json_escapes(cand)
+                if repaired != cand:
+                    return json.loads(repaired)
+            except Exception as exc2:
+                last_err = exc2
     raise ValueError(f"Could not parse JSON from LLM output: {last_err}")
 
 
@@ -83,6 +150,7 @@ class LLMClient:
         reasoning_effort: str | None = None,
         timeout: float = 120.0,
         max_retries: int = 5,
+        max_total_tokens: int | None = None,
     ) -> None:
         load_project_env()
         env_llm_key = os.environ.get("LLM_API_KEY", "").strip()
@@ -119,6 +187,9 @@ class LLMClient:
             )
         )
         self.max_retries = max_retries
+        self.max_total_tokens: int | None = (
+            int(max_total_tokens) if max_total_tokens and int(max_total_tokens) > 0 else None
+        )
         self.calls = 0
         self.total_prompt_tokens = 0
         self.total_completion_tokens = 0
@@ -163,6 +234,9 @@ class LLMClient:
         progress_label: str = "",
         heartbeat_sec: float = 20.0,
     ) -> dict[str, Any]:
+        used_tokens = self.total_prompt_tokens + self.total_completion_tokens
+        if self.max_total_tokens is not None and used_tokens >= self.max_total_tokens:
+            raise TokenBudgetExceededError(used_tokens, self.max_total_tokens, progress_label)
         kwargs: dict[str, Any] = {
             "model": model or self.model,
             "messages": messages,

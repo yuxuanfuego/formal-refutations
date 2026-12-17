@@ -12,6 +12,7 @@ from pipeline.checkpoint import CheckpointManager
 from pipeline.ingest import ingest_source
 from pipeline.lean_runner import (
     REPO_ROOT,
+    check_def_camel_case_naming,
     parse_lean_diagnostics,
     run_compliance_audit,
     run_lake_build,
@@ -41,6 +42,39 @@ class TestLLMExtractors(unittest.TestCase):
     def test_extract_json_block(self) -> None:
         raw = 'Analysis:\n```json\n{"a": 1, "items": ["x"]}\n```'
         self.assertEqual(extract_json_block(raw), {"a": 1, "items": ["x"]})
+
+    def test_extract_json_block_repairs_unescaped_latex_backslashes(self) -> None:
+        raw = (
+            '```json\n'
+            '{"title": "Sum \\sum_{i=1}^n \\emph{x} \\vec{F}_{n,2} \\underline{f} \\{0,1\\}", '
+            '"valid": "line1\\nline2\\t\\u03b1 \\\\already_escaped"}\n'
+            '```'
+        )
+        parsed = extract_json_block(raw)
+        self.assertIn("\\sum_{i=1}^n", parsed["title"])
+        self.assertIn("\\emph{x}", parsed["title"])
+        self.assertIn("\\underline{f}", parsed["title"])
+        self.assertIn("\\{0,1\\}", parsed["title"])
+        self.assertEqual(parsed["valid"], "line1\nline2\tα \\already_escaped")
+
+    def test_check_def_camel_case_naming_in_stage_a_preflight(self) -> None:
+        bad_code = (
+            "module\n\n"
+            "def witness_digraph : Nat := 5\n"
+            "structure bad_struct where\n  x : Nat\n"
+            "private def private_ok : Nat := 1\n"
+            "def goodCamelDef : Nat := 2\n"
+            "theorem snake_case_thm : True := trivial\n"
+        )
+        naming_issues = check_def_camel_case_naming(bad_code)
+        self.assertEqual(len(naming_issues), 2)
+        self.assertTrue(any("witness_digraph" in m and "witnessDigraph" in m for m in naming_issues))
+        self.assertTrue(any("bad_struct" in m and "BadStruct" in m for m in naming_issues))
+
+        pf_no_name, _ = static_preflight_check(bad_code, allow_sorry=True, check_def_naming=False)
+        self.assertEqual(pf_no_name, [])
+        pf_with_name, _ = static_preflight_check(bad_code, allow_sorry=True, check_def_naming=True)
+        self.assertEqual(len(pf_with_name), 2)
 
 
 class TestIngest(unittest.TestCase):

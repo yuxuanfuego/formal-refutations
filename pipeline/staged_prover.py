@@ -605,7 +605,7 @@ def run_staged_prover(
             ckpt.save()
 
             preflight_issues, bad_imports = static_preflight_check(
-                skeleton_code, allow_sorry=True
+                skeleton_code, allow_sorry=True, check_def_naming=True
             )
             slots = parse_item_slots(skeleton_code)
             if not slots:

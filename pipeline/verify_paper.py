@@ -42,7 +42,12 @@ from pipeline.lean_runner import (
     scaffold_paper_project,
     static_preflight_check,
 )
-from pipeline.llm_client import MiniMaxClient, extract_code_block, extract_json_block
+from pipeline.llm_client import (
+    MiniMaxClient,
+    TokenBudgetExceededError,
+    extract_code_block,
+    extract_json_block,
+)
 from pipeline.mathlib_search import (
     collect_v436_migration_hints,
     format_grounding_context,
@@ -617,17 +622,24 @@ def verify_paper(
     blind_audit: bool = True,
     dual_track: bool = True,
     triage_only: bool = False,
-    max_explore_rounds: int = 4,
+    refute_only: bool = False,
+    max_total_tokens: int | None = None,
+    max_explore_rounds: int | None = None,
     explore_timeout: int = 45,
     max_triage_targets: int = 2,
     temperature: float | None = 0.2,
     client_override: MiniMaxClient | None = None,
 ) -> dict[str, Any]:
-    """Run the complete end-to-end dual-track paper verification pipeline (v0.6)."""
+    """Run the complete end-to-end dual-track paper verification pipeline (v0.6.3)."""
     papers_root = out_root or (REPO_ROOT / "papers")
     project_dir = (papers_root / paper_id).resolve()
     ckpt = CheckpointManager(project_dir / ".source" / "checkpoint.json")
     triage_cache_path = project_dir / ".source" / "dual_track_triage.json"
+    effective_explore_rounds = (
+        int(max_explore_rounds)
+        if max_explore_rounds is not None
+        else (3 if triage_only else 4)
+    )
 
     print(f"[1/6] Ingesting source into {project_dir / '.source'} ...", flush=True)
     paper = ingest_source(
@@ -641,13 +653,14 @@ def verify_paper(
         flush=True,
     )
 
-    client = client_override or MiniMaxClient(model=model, reasoning_effort=reasoning_effort)
+    client = client_override or MiniMaxClient(
+        model=model,
+        reasoning_effort=reasoning_effort,
+        max_total_tokens=max_total_tokens,
+    )
+    if max_total_tokens is not None and int(max_total_tokens) > 0:
+        client.max_total_tokens = int(max_total_tokens)
     effective_model = client.model
-    item_records: list[dict[str, Any]] = []
-    iteration_log: list[dict[str, Any]] = []
-    converged_iter = 0
-    effective_mode = mode
-    audit_paper: IngestedPaper = paper
     dual_track_report: dict[str, Any] = {
         "enabled": bool(dual_track),
         "premise_scan": None,
@@ -658,6 +671,109 @@ def verify_paper(
         "downstream_refuted": False,
         "witness_summary": "",
     }
+    try:
+        return _verify_paper_core(
+            paper_id=paper_id,
+            paper=paper,
+            project_dir=project_dir,
+            ckpt=ckpt,
+            triage_cache_path=triage_cache_path,
+            client=client,
+            effective_model=effective_model,
+            dual_track_report=dual_track_report,
+            lib_name=lib_name,
+            mode=mode,
+            layout=layout,
+            max_iters=max_iters,
+            max_skeleton_iters=max_skeleton_iters,
+            max_item_iters=max_item_iters,
+            reset_after=reset_after,
+            decompose_after=decompose_after,
+            max_polish_iters=max_polish_iters,
+            force=force,
+            resume=resume,
+            audit_only=audit_only,
+            skip_skeleton_audit=skip_skeleton_audit,
+            blind_audit=blind_audit,
+            dual_track=dual_track,
+            triage_only=triage_only,
+            refute_only=refute_only,
+            max_explore_rounds=effective_explore_rounds,
+            explore_timeout=explore_timeout,
+            max_triage_targets=max_triage_targets,
+            temperature=temperature,
+        )
+    except TokenBudgetExceededError as exc:
+        if dual_track_report.get("premise_scan") or dual_track_report.get("triage_results"):
+            triage_cache_path.parent.mkdir(parents=True, exist_ok=True)
+            triage_cache_path.write_text(
+                json.dumps(dual_track_report, indent=2, ensure_ascii=False),
+                encoding="utf-8",
+            )
+        if ckpt.data:
+            ckpt.data["usage"] = client.usage_summary()
+            ckpt.save()
+        usage = client.usage_summary()
+        budget_report: dict[str, Any] = {
+            "paper": paper.to_metadata(),
+            "mode": "triage_only" if triage_only else ("refute_only" if refute_only else mode),
+            "model": effective_model,
+            "passed": False,
+            "budget_exceeded": True,
+            "budget_limit": exc.budget_tokens,
+            "budget_error": str(exc),
+            "usage": usage,
+            "dual_track": dual_track_report,
+        }
+        project_dir.mkdir(parents=True, exist_ok=True)
+        (project_dir / "verification_report.json").write_text(
+            json.dumps(budget_report, indent=2, ensure_ascii=False),
+            encoding="utf-8",
+        )
+        print(
+            f"=== BUDGET EXCEEDED: {paper_id} | {exc} | Tokens: {usage['total_tokens']} ===",
+            flush=True,
+        )
+        return budget_report
+
+
+def _verify_paper_core(
+    *,
+    paper_id: str,
+    paper: IngestedPaper,
+    project_dir: Path,
+    ckpt: CheckpointManager,
+    triage_cache_path: Path,
+    client: MiniMaxClient,
+    effective_model: str,
+    dual_track_report: dict[str, Any],
+    lib_name: str,
+    mode: str,
+    layout: str,
+    max_iters: int,
+    max_skeleton_iters: int,
+    max_item_iters: int,
+    reset_after: int,
+    decompose_after: int,
+    max_polish_iters: int,
+    force: bool,
+    resume: bool,
+    audit_only: bool,
+    skip_skeleton_audit: bool,
+    blind_audit: bool,
+    dual_track: bool,
+    triage_only: bool,
+    refute_only: bool,
+    max_explore_rounds: int,
+    explore_timeout: int,
+    max_triage_targets: int,
+    temperature: float | None,
+) -> dict[str, Any]:
+    item_records: list[dict[str, Any]] = []
+    iteration_log: list[dict[str, Any]] = []
+    converged_iter = 0
+    effective_mode = mode
+    audit_paper: IngestedPaper = paper
     disproved_triage: dict[str, Any] | None = None
 
     # ---- Dual-Track Trigger 1: Pre-Proof Unproved Premise & Conditional Hypothesis Scanner ----
@@ -756,6 +872,7 @@ def verify_paper(
                         max_rounds=max_explore_rounds,
                         timeout_sec=explore_timeout,
                         temperature=temperature,
+                        fast_triage=triage_only,
                     )
                     tri["trigger"] = "unproved_premise"
                     print(
@@ -809,6 +926,33 @@ def verify_paper(
                 flush=True,
             )
             return report_triage
+
+        if refute_only and disproved_triage is None:
+            triage_cache_path.write_text(
+                json.dumps(dual_track_report, indent=2, ensure_ascii=False),
+                encoding="utf-8",
+            )
+            usage = client.usage_summary()
+            report_refute: dict[str, Any] = {
+                "paper": paper.to_metadata(),
+                "mode": "refute_only",
+                "model": effective_model,
+                "passed": False,
+                "skipped_forward_proving": True,
+                "usage": usage,
+                "dual_track": dual_track_report,
+            }
+            (project_dir / "verification_report.json").write_text(
+                json.dumps(report_refute, indent=2, ensure_ascii=False),
+                encoding="utf-8",
+            )
+            print(
+                f"=== REFUTE-ONLY DONE: {paper_id} | Flipped: False | "
+                f"Skipped forward proving | Targets triaged: {len(dual_track_report['triage_results'])} | "
+                f"Tokens: {usage['total_tokens']} ===",
+                flush=True,
+            )
+            return report_refute
 
     if audit_only:
         plan_path = project_dir / ".source" / "plan.json"
@@ -1234,7 +1378,9 @@ def main() -> int:
     parser.add_argument("--no-blind-audit", action="store_true", help="Disable 2-stage Blind Back-Translation audit (use legacy single-pass alignment)")
     parser.add_argument("--no-dual-track", action="store_true", help="Disable Dual-Track unproved-premise & forward-stall counterexample triage")
     parser.add_argument("--triage-only", action="store_true", help="Run only Dual-Track premise scan + multi-round Python exploration + triage (skip Lean proving)")
-    parser.add_argument("--max-explore-rounds", type=int, default=4, help="Max iterative Python exploration rounds per suspicious/stalled target (default: 4)")
+    parser.add_argument("--refute-only", action="store_true", help="Run Dual-Track scan + triage, and launch Lean 4 proving ONLY if a counterexample flips to refutation (never fall back to full-paper forward proving)")
+    parser.add_argument("--max-total-tokens", type=int, default=0, help="Hard cumulative token budget circuit-breaker (0 = unlimited)")
+    parser.add_argument("--max-explore-rounds", type=int, default=None, help="Max iterative Python exploration rounds per target (default: 3 in --triage-only, 4 otherwise)")
     parser.add_argument("--explore-timeout", type=int, default=45, help="Timeout in seconds per Python exploration script (default: 45)")
     parser.add_argument("--max-triage-targets", type=int, default=2, help="Max unproved premises or stalled items to explore per paper (default: 2)")
     args = parser.parse_args()
@@ -1262,6 +1408,8 @@ def main() -> int:
         blind_audit=not args.no_blind_audit,
         dual_track=not args.no_dual_track,
         triage_only=args.triage_only,
+        refute_only=args.refute_only,
+        max_total_tokens=args.max_total_tokens or None,
         max_explore_rounds=args.max_explore_rounds,
         explore_timeout=args.explore_timeout,
         max_triage_targets=args.max_triage_targets,

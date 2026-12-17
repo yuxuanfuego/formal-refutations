@@ -119,13 +119,49 @@ def strip_lean_comments_and_strings(src: str) -> str:
     return "".join(out)
 
 
+_DEF_NAME_LINE_RE = re.compile(
+    r"^\s*(?:@\[[^\]]*\]\s*)*(?:(?:protected|noncomputable|unsafe)\s+)*"
+    r"(def|abbrev|structure|class|inductive)\s+([A-Za-z_][A-Za-z0-9_'.]*)\b"
+)
+
+
+def check_def_camel_case_naming(lean_code: str) -> list[str]:
+    """Catch public `def`/`abbrev`/`structure`/`class`/`inductive` names containing underscores
+    during Stage A so they never fail Mathlib's `defsWithUnderscore` linter after Stage B locks
+    theorem signatures."""
+    cleaned = strip_lean_comments_and_strings(lean_code)
+    issues: list[str] = []
+    for lineno, line in enumerate(cleaned.splitlines(), start=1):
+        if re.match(r"^\s*(?:@\[[^\]]*\]\s*)*private\s+", line):
+            continue
+        m = _DEF_NAME_LINE_RE.match(line)
+        if not m:
+            continue
+        kind, full_name = m.group(1), m.group(2)
+        short_name = full_name.split(".")[-1]
+        if "_" in short_name:
+            parts = [p for p in short_name.split("_") if p]
+            if kind in {"structure", "class", "inductive"}:
+                sugg = "".join(p[:1].upper() + p[1:] for p in parts)
+            else:
+                sugg = (parts[0] + "".join(p[:1].upper() + p[1:] for p in parts[1:])) if parts else short_name
+            issues.append(
+                f"Line {lineno}: `{kind} {full_name}` contains an underscore (`defsWithUnderscore` "
+                f"linter error). Rename it to camelCase (e.g. `{sugg}`); ONLY `theorem`/`lemma` "
+                f"declarations should use `snake_case`."
+            )
+    return issues
+
+
 def static_preflight_check(
     lean_code: str,
     *,
     allow_sorry: bool = False,
     require_module: bool = True,
+    check_def_naming: bool = False,
 ) -> tuple[list[str], dict[str, list[str]]]:
-    """Fast pre-build check for forbidden tokens and non-existent Mathlib v4.36.0 imports."""
+    """Fast pre-build check for forbidden tokens, non-existent Mathlib v4.36.0 imports,
+    and (optionally in Stage A) `defsWithUnderscore` camelCase naming."""
     issues: list[str] = []
     from scripts.audit_lean import scan_source_policy_text
 
@@ -137,6 +173,9 @@ def static_preflight_check(
 
     if require_module and not re.match(r"^\s*(?:/-.*?-/\s*)*module\b", cleaned, re.DOTALL):
         issues.append("File must start with `module` (Lean 4 v4.36.0 module system).")
+
+    if check_def_naming:
+        issues.extend(check_def_camel_case_naming(lean_code))
 
     bad_imp_map: dict[str, list[str]] = {}
     for item in verify_mathlib_imports(lean_code):

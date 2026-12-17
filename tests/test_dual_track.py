@@ -15,6 +15,7 @@ from pipeline.explorer import (
     decide_explore_round_mode,
     detect_exploration_signal,
     extract_defective_near_miss_signature,
+    is_fast_python_crash,
     is_negative_remark_target,
     rank_premise_targets,
     run_iterative_exploration,
@@ -22,6 +23,7 @@ from pipeline.explorer import (
     triage_paper_target,
 )
 from pipeline.ingest import IngestedPaper
+from pipeline.llm_client import TokenBudgetExceededError
 from pipeline.verify_paper import verify_paper
 from scripts.validate_formalization_yaml import validate_formalization_yaml
 
@@ -29,9 +31,10 @@ from scripts.validate_formalization_yaml import validate_formalization_yaml
 class _ScriptedMockClient:
     """Deterministic mock MiniMaxClient matching `client.chat(...)` for offline dual-track tests."""
 
-    def __init__(self, responses: list[str]) -> None:
+    def __init__(self, responses: list[str], *, max_total_tokens: int | None = None) -> None:
         self.model = "mock-minimax-m4"
         self.reasoning_effort = None
+        self.max_total_tokens = max_total_tokens
         self._responses = list(responses)
         self.calls: list[dict[str, Any]] = []
 
@@ -44,6 +47,9 @@ class _ScriptedMockClient:
         reasoning_effort: str | None = None,
         progress_label: str = "",
     ) -> dict[str, Any]:
+        used = len(self.calls) * 100
+        if self.max_total_tokens is not None and used >= self.max_total_tokens:
+            raise TokenBudgetExceededError(used, self.max_total_tokens, progress_label)
         if not self._responses:
             raise AssertionError(
                 f"Mock client ran out of scripted responses at label={progress_label!r} "
@@ -557,6 +563,138 @@ class TestDualTrackExplorerUnit(unittest.TestCase):
             self.assertEqual(dt["trigger"], "downstream_refutation")
             self.assertTrue(dt["downstream_refuted"])
             self.assertEqual(dt["triage_results"][0]["verdict"], "Downstream_Disproved")
+
+    def test_v063_fast_crash_2x_repair_refute_only_and_token_budget_breaker(self) -> None:
+        """v0.6.3 upgrades:
+        1. Fast Python coding crashes (SyntaxError/TypeError) get 2 quick repairs, while timeouts get 1.
+        2. `fast_triage=True` uses low reasoning effort and defaults `--triage-only` to 3 rounds.
+        3. `--refute-only` stops cleanly when no refutation flips (never enters forward proving).
+        4. `--max-total-tokens` triggers clean circuit-breaker shutdown and saves `budget_exceeded=True`.
+        """
+        self.assertTrue(is_fast_python_crash(False, "SyntaxError: invalid syntax", 0.05, 45))
+        self.assertTrue(is_fast_python_crash(False, "TypeError: cannot unpack", 0.2, 45))
+        self.assertFalse(is_fast_python_crash(False, "TIMEOUT after 45s", 45.0, 45))
+
+        with tempfile.TemporaryDirectory(prefix="test_v063_") as tmp:
+            root = Path(tmp)
+            # 1. Two consecutive fast Python crashes (SyntaxError -> TypeError -> OK) succeed via 2 repairs!
+            client_crash = _ScriptedMockClient(
+                [
+                    "```python\ndef broken(:\n```",
+                    "```python\na, b = 1\n```",
+                    "```python\nprint('Witness ok')\nprint('STATUS: COUNTEREXAMPLE_FOUND')\n```",
+                ]
+            )
+            res = run_iterative_exploration(
+                target_id="crash_demo",
+                work_dir=root / "crash",
+                client=client_crash,
+                round_prompt_builder=lambda r, prior: [{"role": "user", "content": f"r={r}"}],
+                repair_prompt_builder=lambda r, code, err: [{"role": "user", "content": f"fix {err}"}],
+                max_rounds=3,
+                max_repairs_per_round=1,
+                max_fast_crash_repairs=2,
+                timeout_sec=15,
+                fast_triage=True,
+            )
+            self.assertEqual(len(res.rounds), 1)
+            self.assertTrue(res.rounds[0].ok)
+            self.assertEqual(res.rounds[0].repairs_used, 2)
+            self.assertTrue(res.counterexample_signaled)
+            self.assertTrue(all(c["reasoning_effort"] == "low" for c in client_crash.calls))
+
+            # 2. `--refute-only` skips forward proving when triage is Inconclusive
+            tex = root / "paper.tex"
+            tex.write_text("\\title{Open Conjecture}\n\\begin{conjecture}P holds.\\end{conjecture}\n", encoding="utf-8")
+            scan_json = json.dumps(
+                {
+                    "has_unproved_premises": True,
+                    "scan_summary": "One conjecture.",
+                    "targets": [
+                        {
+                            "id": "p1",
+                            "kind": "unproved_conjecture",
+                            "paper_polarity": "universal_claim",
+                            "source_ref": "Sec 1",
+                            "title": "P holds",
+                            "definitions": "Exact.",
+                            "statement": "For all n, P(n).",
+                            "downstream_dependents": [],
+                            "downstream_statement": "",
+                            "testability": "high",
+                            "rationale": "Test P(n).",
+                        }
+                    ],
+                }
+            )
+            no_ce_py = "```python\nprint('checked')\nprint('STATUS: NO_COUNTEREXAMPLE_YET')\n```"
+            inconc_json = json.dumps(
+                {
+                    "target_id": "p1",
+                    "verdict": "Inconclusive",
+                    "confidence": "high",
+                    "witness_verified_in_output": False,
+                    "refutes_paper_polarity": False,
+                    "downstream_refuted": False,
+                    "short_title": "No CE",
+                    "triage_rationale": "None found.",
+                    "witness_summary": "",
+                    "items": [],
+                }
+            )
+            client_refonly = _ScriptedMockClient([scan_json, no_ce_py, inconc_json])
+            rep_ro = verify_paper(
+                paper_id="test_refute_only",
+                input_path=tex,
+                out_root=root / "papers",
+                refute_only=True,
+                max_explore_rounds=1,
+                explore_timeout=10,
+                client_override=client_refonly,
+                force=True,
+            )
+            self.assertEqual(rep_ro["mode"], "refute_only")
+            self.assertFalse(rep_ro["passed"])
+            self.assertTrue(rep_ro["skipped_forward_proving"])
+            self.assertEqual(len(client_refonly.calls), 3)
+
+            # 3. `--triage-only` defaults to 3 rounds when max_explore_rounds=None & uses low effort
+            client_fast_tri = _ScriptedMockClient(
+                [scan_json, no_ce_py, no_ce_py, no_ce_py, inconc_json]
+            )
+            rep_ft = verify_paper(
+                paper_id="test_fast_tri_default3",
+                input_path=tex,
+                out_root=root / "papers",
+                triage_only=True,
+                max_explore_rounds=None,
+                explore_timeout=10,
+                client_override=client_fast_tri,
+                force=True,
+            )
+            exp_calls = [c for c in client_fast_tri.calls if c["progress_label"].startswith("dual_exp#")]
+            self.assertEqual(len(exp_calls), 3)
+            self.assertTrue(all(c["reasoning_effort"] == "low" for c in exp_calls))
+            self.assertEqual(rep_ft["mode"], "triage_only")
+
+            # 4. `--max-total-tokens` hard budget circuit-breaker trips cleanly after 2 calls (200 tokens)
+            client_budget = _ScriptedMockClient([scan_json, no_ce_py, no_ce_py, inconc_json])
+            rep_b = verify_paper(
+                paper_id="test_budget_breaker",
+                input_path=tex,
+                out_root=root / "papers",
+                triage_only=True,
+                max_total_tokens=200,
+                max_explore_rounds=3,
+                explore_timeout=10,
+                client_override=client_budget,
+                force=True,
+            )
+            self.assertFalse(rep_b["passed"])
+            self.assertTrue(rep_b["budget_exceeded"])
+            self.assertEqual(rep_b["budget_limit"], 200)
+            self.assertEqual(rep_b["usage"]["total_tokens"], 200)
+            self.assertTrue((root / "papers" / "test_budget_breaker" / "verification_report.json").exists())
 
 
 class TestDualTrackEndToEndLean(unittest.TestCase):

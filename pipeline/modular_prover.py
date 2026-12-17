@@ -168,7 +168,7 @@ def _generate_and_check_module_file(
     for it in range(1, max_iters + 1):
         (scratch_dir / f"{tag}_iter_{it}.lean").write_text(code.rstrip() + "\n", encoding="utf-8")
         pf_issues, bad_imps = static_preflight_check(
-            code, allow_sorry=allow_sorry, require_module=True
+            code, allow_sorry=allow_sorry, require_module=True, check_def_naming=True
         )
         if pf_issues:
             diag_text = "### Preflight Issues\n" + "\n".join(f"- {m}" for m in pf_issues)

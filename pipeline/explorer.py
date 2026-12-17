@@ -70,6 +70,22 @@ def run_python_script(script_path: Path, timeout_sec: int = 45) -> tuple[bool, s
         return False, msg
 
 
+_FAST_CRASH_ERROR_RE = re.compile(
+    r"\b(?:SyntaxError|IndentationError|TabError|TypeError|IndexError|KeyError|"
+    r"NameError|AttributeError|ValueError|ZeroDivisionError|UnboundLocalError)\b"
+)
+
+
+def is_fast_python_crash(ok: bool, output: str, exec_sec: float, timeout_sec: int) -> bool:
+    """Return True when an exploration script died quickly from a Python coding/runtime bug
+    (SyntaxError/TypeError/IndexError/etc.) rather than exhausting its search timeout."""
+    if ok:
+        return False
+    if "TIMEOUT after" in output:
+        return False
+    return exec_sec < max(10.0, timeout_sec * 0.5) and bool(_FAST_CRASH_ERROR_RE.search(output))
+
+
 def detect_exploration_signal(ok: bool, output: str) -> str:
     """Parse explicit machine-readable status markers printed by an exploration script."""
     if not ok:
@@ -446,6 +462,7 @@ def build_paper_explore_round_messages(
     max_rounds: int = 4,
     prior_rounds: list[ExplorationRound] | None = None,
     timeout_sec: int = 45,
+    fast_triage: bool = False,
 ) -> list[dict[str, str]]:
     """Build domain-agnostic Python exploration prompts for Round 1 or iterative Round r >= 2."""
     prior_rounds = prior_rounds or []
@@ -553,13 +570,14 @@ def build_paper_explore_round_messages(
 - Deterministic random seed (`random.seed({1000 + round_idx})`) if randomness is used.
 - Return ONLY a single fenced ```python ... ``` code block."""
 
+    word_budget = 280 if fast_triage else 500
     return [
         {
             "role": "system",
             "content": (
                 "You are a fast, sharp experimental mathematician searching for counterexamples "
                 "using short, exact Python 3 scripts (< 160 lines). "
-                "Keep your private reasoning brief and focused (< 500 words — do NOT try to prove "
+                f"Keep your private reasoning brief and focused (< {word_budget} words — do NOT try to prove "
                 "the conjecture in your thoughts; let the Python script do the searching!) and "
                 "immediately emit a single clean ```python ... ``` code block."
             ),
@@ -710,7 +728,7 @@ def build_refutation_skeleton_messages(
 2. Explicitly construct the concrete counterexample witness in Lean 4 (with complete computable/definitional bodies — NO `sorry` inside `def` / `structure` / `abbrev`!).
 3. State lemmas proving EVERY SINGLE hypothesis of the target claim holds on the witness, a lemma proving the conclusion fails on the witness, and the main theorem proving `¬ Claim` (plus `¬ DownstreamConclusion` / conditional vacuity if planned).
 4. Pure Lean 4 kernel compliance: NEVER use `native_decide`, `bv_decide`, `sorry` (outside `-- <<ITEM:...>>` stubs), `axiom`, or `set_option`.
-5. Start with `module`, minimal `public import ...`, private `import ...`, `@[expose] public section`, and `namespace {lib_name}` ... `end {lib_name}`. Add concise `/-- ... -/` docstrings above every public `def` and `theorem` (satisfies `docBlame` linter!).
+5. Start with `module`, minimal `public import ...`, private `import ...`, `@[expose] public section`, and `namespace {lib_name}` ... `end {lib_name}`. Add concise `/-- ... -/` docstrings above every public `def` and `theorem` (satisfies `docBlame` linter!). Every `def`, `abbrev`, `structure`, `class`, and `inductive` MUST use `lowerCamelCase` or `UpperCamelCase` with **NO underscores** (satisfies `defsWithUnderscore` linter; ONLY `theorem`/`lemma` use `snake_case`!).
 6. Wrap EVERY planned `lemma` / `proposition` / `theorem` / `corollary` in EXPLICIT item markers with a `sorry` proof stub:
 ```lean
 -- <<ITEM:item_id>>
@@ -739,26 +757,33 @@ def run_iterative_exploration(
     repair_prompt_builder: Callable[[int, str, str], list[dict[str, str]]],
     max_rounds: int = 4,
     max_repairs_per_round: int = 1,
+    max_fast_crash_repairs: int = 2,
     timeout_sec: int = 45,
     temperature: float | None = 0.2,
     progress_prefix: str = "explore",
     initial_reasoning_effort: str = "low",
     iterative_reasoning_effort: str = "medium",
+    fast_triage: bool = False,
     save_canonical_files: bool = True,
 ) -> ExplorationResult:
     """Run 1..`max_rounds` of LLM-generated Python exploration with error repair & iterative feedback.
 
     Shared by BOTH TLMC (`max_rounds=1` default) and Dual-Track Paper Verification (`max_rounds=4` default).
+    Fast coding/runtime crashes (`SyntaxError`, `TypeError`, `IndexError`, etc.) get up to
+    `max_fast_crash_repairs` (default 2) quick low-effort repair passes, whereas slow timeouts
+    remain capped at `max_repairs_per_round` (default 1).
     """
     t0 = time.monotonic()
     work_dir.mkdir(parents=True, exist_ok=True)
     rounds: list[ExplorationRound] = []
     ce_signaled = False
+    explore_max_tokens = 16384 if fast_triage else 24576
+    effective_iter_effort = "low" if fast_triage else iterative_reasoning_effort
 
     for r_idx in range(1, max(1, max_rounds) + 1):
         rt0 = time.monotonic()
         eff = client.reasoning_effort or (
-            initial_reasoning_effort if r_idx == 1 else iterative_reasoning_effort
+            initial_reasoning_effort if r_idx == 1 else effective_iter_effort
         )
         label = (
             f"{progress_prefix}#{target_id}"
@@ -774,7 +799,7 @@ def run_iterative_exploration(
         resp = client.chat(
             round_msgs,
             temperature=temperature,
-            max_tokens=24576,
+            max_tokens=explore_max_tokens,
             reasoning_effort=eff,
             progress_label=label,
         )
@@ -783,12 +808,23 @@ def run_iterative_exploration(
         script_path = work_dir / script_name
         script_path.write_text(code.rstrip() + "\n", encoding="utf-8")
 
+        exec_t0 = time.monotonic()
         ok, output = run_python_script(script_path, timeout_sec=timeout_sec)
+        exec_sec = time.monotonic() - exec_t0
         repairs = 0
-        while not ok and repairs < max_repairs_per_round:
+        while not ok:
+            fast_crash = is_fast_python_crash(ok, output, exec_sec, timeout_sec)
+            allowed_repairs = (
+                max(max_repairs_per_round, max_fast_crash_repairs)
+                if fast_crash
+                else max_repairs_per_round
+            )
+            if repairs >= allowed_repairs:
+                break
             repairs += 1
+            kind_note = "fast Python crash" if fast_crash else "script failed/timed out"
             print(
-                f"      [Explore {r_idx}/{max_rounds}] Script failed/timed out; running repair {repairs}/{max_repairs_per_round} ...",
+                f"      [Explore {r_idx}/{max_rounds}] {kind_note}; running repair {repairs}/{allowed_repairs} ...",
                 flush=True,
             )
             rep_label = (
@@ -799,7 +835,7 @@ def run_iterative_exploration(
             rep_resp = client.chat(
                 repair_prompt_builder(r_idx, code, output),
                 temperature=temperature,
-                max_tokens=24576,
+                max_tokens=16384 if (fast_crash or fast_triage) else 24576,
                 reasoning_effort=client.reasoning_effort or "low",
                 progress_label=rep_label,
             )
@@ -807,7 +843,9 @@ def run_iterative_exploration(
             if repaired_code.strip():
                 code = repaired_code
                 script_path.write_text(code.rstrip() + "\n", encoding="utf-8")
+                exec_t0 = time.monotonic()
                 ok, output = run_python_script(script_path, timeout_sec=timeout_sec)
+                exec_sec = time.monotonic() - exec_t0
             else:
                 break
 
@@ -931,8 +969,10 @@ def triage_paper_target(
     client: MiniMaxClient,
     max_rounds: int = 4,
     max_repairs_per_round: int = 1,
+    max_fast_crash_repairs: int = 2,
     timeout_sec: int = 45,
     temperature: float | None = 0.2,
+    fast_triage: bool = False,
 ) -> dict[str, Any]:
     """Run multi-round Python exploration + evidence-backed Proven/Disproved triage on one target claim."""
     tid = re.sub(r"[^A-Za-z0-9_]+", "_", str(target.get("id") or "target")).strip("_") or "target"
@@ -956,6 +996,7 @@ def triage_paper_target(
             max_rounds=max_rounds,
             prior_rounds=prior,
             timeout_sec=timeout_sec,
+            fast_triage=fast_triage,
         ),
         repair_prompt_builder=lambda _r_idx, code, err: build_paper_explore_repair_messages(
             target_title=title,
@@ -966,9 +1007,11 @@ def triage_paper_target(
         ),
         max_rounds=max_rounds,
         max_repairs_per_round=max_repairs_per_round,
+        max_fast_crash_repairs=max_fast_crash_repairs,
         timeout_sec=timeout_sec,
         temperature=temperature,
         progress_prefix="dual_exp",
+        fast_triage=fast_triage,
     )
 
     print(f"      [Triage] Auditing exploration outputs for `{tid}` ({title}) ...", flush=True)
