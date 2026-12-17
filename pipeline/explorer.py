@@ -28,7 +28,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 from pipeline.ingest import IngestedPaper
-from pipeline.llm_client import MiniMaxClient, extract_code_block, extract_json_block
+from pipeline.llm_client import MiniMaxClient, TokenBudgetExceededError, extract_code_block, extract_json_block
 from pipeline.prompts import LEAN4_V436_SYSTEM_RULES, PLANNER_SYSTEM_PROMPT, _truncate_text
 
 
@@ -138,6 +138,8 @@ class ExplorationResult:
     combined_output: str
     counterexample_signaled: bool
     total_duration_sec: float
+    budget_exceeded: bool = False
+    budget_exceeded_error: str = ""
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -361,6 +363,7 @@ Identify EVERY unproved conjecture, open question, unproved hypothesis, or condi
   - Omit informal negative remarks unless you explicitly tag them `"paper_polarity": "negative_remark"` (and NEVER give a `"negative_remark"` `"testability": "high"` as a refutation target).
 - For each target, extract ALL exact mathematical definitions from the paper needed to evaluate the claim self-containedly (so a programmer reading ONLY your JSON can implement the exact definitions in Python without ambiguity!).
 - Rank targets by `testability` (`"high"` = discrete/finite/combinatorial/number-theoretic/algebraic/matrix universal claim testable with exact Python computation; `"medium"` = testable on structured finite/exact families; `"low"` = purely infinitary/analytic/abstract with no clean computational test).
+- **HARD TARGET CAP (AT MOST 8 TARGETS)**: Return **AT MOST 8** highest-value falsifiable targets in `"targets"`, ordered by impact and testability (prioritize explicit open conjectures and conditional hypotheses with downstream dependents first, then concrete discrete universal claims). If the paper has more than 8 candidates, keep ONLY the top 8 and omit minor remarks or incidental examples so your JSON stays concise and never truncates.
 - If the paper has NO unproved premises or conditional hypotheses (everything claimed is proved unconditionally inside the paper), return `"has_unproved_premises": false` and `"targets": []`.
 
 Return ONLY a STRICT JSON code block matching this exact schema:
@@ -621,6 +624,98 @@ Fix the bug (or speed up the search if it timed out).
     ]
 
 
+
+def extract_target_source_excerpt(
+    paper_text: str,
+    target: dict[str, Any],
+    *,
+    max_chars: int = 1600,
+) -> str:
+    """Extract a verbatim ~1.5k-char passage from raw paper text around the target's source_ref/title."""
+    if not paper_text or not paper_text.strip():
+        return ""
+    text = paper_text
+    source_ref = str(target.get("source_ref") or "").strip()
+    title = str(target.get("title") or "").strip()
+    statement = str(target.get("statement") or "").strip()
+
+    anchors: list[str] = []
+    for raw in (source_ref, title, statement):
+        for m in re.finditer(r"`([^`]{3,60})`", raw):
+            anchors.append(m.group(1).strip())
+        for m in re.finditer(r"\\label\{([^}]{2,60})\}", raw):
+            anchors.append(m.group(1).strip())
+    for m in re.finditer(
+        r"\b(?:Conjecture|Theorem|Proposition|Lemma|Corollary|Remark|Example|Assumption|Hypothesis|Appendix|Section)\s+[A-Za-z0-9]+(?:\.[A-Za-z0-9]+)*",
+        source_ref,
+        re.IGNORECASE,
+    ):
+        anchors.append(m.group(0).strip())
+    for raw in (source_ref, title):
+        for m in re.finditer(r'["“]([^"”]{6,80})["”]', raw):
+            anchors.append(m.group(1).strip())
+        for seg in re.split(r"[,:;()]+", raw):
+            seg = seg.strip()
+            if len(seg) >= 12 and not seg.lower().startswith(("section ", "appendix ")):
+                anchors.append(seg)
+
+    best_idx = -1
+    lower_text = text.lower()
+    for anc in anchors:
+        if not anc:
+            continue
+        pos = lower_text.find(anc.lower())
+        if pos != -1:
+            best_idx = pos
+            break
+
+    if best_idx == -1:
+        stop = {
+            "every", "there", "exists", "where", "which", "holds", "satisfies",
+            "theorem", "lemma", "conjecture", "proposition", "corollary", "section",
+            "appendix", "graph", "matrix", "number", "bound", "claim", "paper",
+        }
+        tokens = [
+            tok.lower()
+            for tok in re.findall(r"[A-Za-z_][A-Za-z0-9_]{4,}", f"{source_ref} {title} {statement}")
+            if tok.lower() not in stop
+        ]
+        uniq_tokens = list(dict.fromkeys(tokens))[:16]
+        if uniq_tokens:
+            step = max(200, max_chars // 3)
+            best_score = 0
+            for start in range(0, len(text), step):
+                win = lower_text[start : start + max_chars]
+                score = sum(1 for t in uniq_tokens if t in win)
+                if score > best_score:
+                    best_score = score
+                    best_idx = start + min(350, len(win) // 4)
+            if best_score < 2:
+                return ""
+        else:
+            return ""
+
+    lead = min(350, max_chars // 4)
+    start = max(0, best_idx - lead)
+    end = min(len(text), start + max_chars)
+    start = max(0, end - max_chars)
+    snippet = text[start:end].strip()
+    if start > 0:
+        snippet = "..." + snippet
+    if end < len(text):
+        snippet = snippet + "..."
+    return snippet
+
+
+def _slice_exploration_output_for_triage(output: str, limit: int = 4500) -> str:
+    """Keep both initial sanity checks and final witness/status block when output is verbose."""
+    if len(output) <= limit:
+        return output
+    head_len = min(1500, limit // 3)
+    tail_len = limit - head_len - 40
+    return f"{output[:head_len]}\n... [middle {len(output) - head_len - tail_len} chars truncated] ...\n{output[-tail_len:]}"
+
+
 def build_paper_triage_messages(
     *,
     target_id: str,
@@ -629,17 +724,25 @@ def build_paper_triage_messages(
     definitions: str,
     downstream_statement: str,
     exploration: ExplorationResult,
+    source_excerpt: str = "",
 ) -> list[dict[str, str]]:
     """Judge Disproved / Confirmed / Inconclusive strictly from actual Python execution output,
     and when Disproved, produce a concrete Lean 4 v4.36.0 refutation DAG plan."""
     round_summaries: list[str] = []
     for r in exploration.rounds:
+        sliced_out = _slice_exploration_output_for_triage(r.output, limit=4500)
         round_summaries.append(
             f"### Round {r.round_idx} (ok={r.ok}, signal={r.signal}, {r.duration_sec:.1f}s)\n"
-            f"Output:\n```\n{r.output[:4500]}\n```\n"
+            f"Output:\n```\n{sliced_out}\n```\n"
             f"Script:\n```python\n{r.code[:3500]}\n```"
         )
     rounds_block = "\n\n".join(round_summaries)
+    excerpt_block = (
+        f"\n### Verbatim Source Paper Excerpt (Fidelity Ground Truth)\n"
+        f"```text\n{source_excerpt[:1800]}\n```\n"
+        if source_excerpt.strip()
+        else ""
+    )
 
     user_prompt = f"""Critically audit the Python exploration results below for Target `{target_id}` (`{target_title}`) and decide strictly whether a **genuine, verified counterexample** was found.
 
@@ -651,7 +754,7 @@ def build_paper_triage_messages(
 
 ### Downstream Conditional Conclusion (if any)
 {downstream_statement or "(None)"}
-
+{excerpt_block}
 ### Executed Python Exploration Logs
 {rounds_block}
 
@@ -662,7 +765,8 @@ def build_paper_triage_messages(
 2. Set `"verdict": "Disproved"` **IF AND ONLY IF**:
    - `"refutes_paper_polarity"` is `true`, AND
    - An executed script above actually printed a **complete, explicit concrete counterexample witness**, AND
-   - You have carefully audited the script's implementation of EVERY definition and confirmed that the witness genuinely satisfies **ALL hypotheses** of the target claim (no dropped hypothesis, no misimplemented definition, no floating-point rounding illusion!) and strictly violates the conclusion.
+   - You have carefully audited the script's implementation of EVERY definition and confirmed that the witness genuinely satisfies **ALL hypotheses** of the target claim (no dropped hypothesis, no misimplemented definition, no floating-point rounding illusion!) and strictly violates the conclusion, AND
+   - **VERBATIM SOURCE FIDELITY CHECK**: Cross-check the paraphrased target definitions & statement against the **Verbatim Source Paper Excerpt** above (when provided)! If the apparent counterexample only exploits a scanner paraphrase, drops a standing hypothesis/restriction present in the verbatim paper text, OR merely exploits an isolated diagram/caption typographical slip that directly contradicts the paper's explicit governing equation (e.g., an illustrative figure misprinting an extra activation while the explicit displayed formula is correct), you MUST NOT mark it `"Disproved"` — set `"verdict": "Inconclusive"`, `"witness_verified_in_output": false`, and document the notation/paraphrase discrepancy in `"triage_rationale"`.
 3. If the script had a definition bug (false positive!), or only found near-misses, or timed out without verifying a complete witness, you MUST set `"verdict": "Inconclusive"` (or `"Confirmed"` if there is strong evidence/proof it holds) and explain the gap in `"triage_rationale"`.
 4. If `"verdict": "Disproved"`:
    - Also check whether the SAME witness refutes the `"downstream_statement"` (set `"downstream_refuted": true/false`).
@@ -777,7 +881,9 @@ def run_iterative_exploration(
     work_dir.mkdir(parents=True, exist_ok=True)
     rounds: list[ExplorationRound] = []
     ce_signaled = False
-    explore_max_tokens = 16384 if fast_triage else 24576
+    budget_exceeded = False
+    budget_exceeded_error = ""
+    explore_max_tokens = 24576 if fast_triage else 32768
     effective_iter_effort = "low" if fast_triage else iterative_reasoning_effort
 
     for r_idx in range(1, max(1, max_rounds) + 1):
@@ -796,13 +902,25 @@ def run_iterative_exploration(
         )
         round_msgs = round_prompt_builder(r_idx, rounds)
         was_repair = bool(round_msgs and "1-ROUND REPAIR BUDGET" in round_msgs[-1].get("content", ""))
-        resp = client.chat(
-            round_msgs,
-            temperature=temperature,
-            max_tokens=explore_max_tokens,
-            reasoning_effort=eff,
-            progress_label=label,
-        )
+        try:
+            resp = client.chat(
+                round_msgs,
+                temperature=temperature,
+                max_tokens=explore_max_tokens,
+                reasoning_effort=eff,
+                progress_label=label,
+            )
+        except TokenBudgetExceededError as exc:
+            if not rounds:
+                raise
+            budget_exceeded = True
+            budget_exceeded_error = str(exc)
+            print(
+                f"      [Explore {r_idx}/{max_rounds}] Token budget reached after {len(rounds)} completed "
+                f"round(s); stopping exploration for reserve triage.",
+                flush=True,
+            )
+            break
         code = extract_code_block(resp["content"], lang="python")
         script_name = "explore.py" if max_rounds == 1 else f"explore_{target_id}_r{r_idx}.py"
         script_path = work_dir / script_name
@@ -832,13 +950,23 @@ def run_iterative_exploration(
                 if max_rounds == 1
                 else f"{progress_prefix}_fix#{target_id}#r{r_idx}"
             )
-            rep_resp = client.chat(
-                repair_prompt_builder(r_idx, code, output),
-                temperature=temperature,
-                max_tokens=16384 if (fast_crash or fast_triage) else 24576,
-                reasoning_effort=client.reasoning_effort or "low",
-                progress_label=rep_label,
-            )
+            try:
+                rep_resp = client.chat(
+                    repair_prompt_builder(r_idx, code, output),
+                    temperature=temperature,
+                    max_tokens=24576 if (fast_crash or fast_triage) else 32768,
+                    reasoning_effort=client.reasoning_effort or "low",
+                    progress_label=rep_label,
+                )
+            except TokenBudgetExceededError as exc:
+                budget_exceeded = True
+                budget_exceeded_error = str(exc)
+                print(
+                    f"      [Explore {r_idx}/{max_rounds}] Token budget reached during repair; "
+                    f"saving partial round output for reserve triage.",
+                    flush=True,
+                )
+                break
             repaired_code = extract_code_block(rep_resp["content"], lang="python")
             if repaired_code.strip():
                 code = repaired_code
@@ -889,6 +1017,8 @@ def run_iterative_exploration(
                 flush=True,
             )
             break
+        if budget_exceeded:
+            break
 
     final_code = rounds[-1].code if rounds else ""
     final_output = rounds[-1].output if rounds else ""
@@ -904,6 +1034,8 @@ def run_iterative_exploration(
         combined_output=combined_output,
         counterexample_signaled=ce_signaled,
         total_duration_sec=time.monotonic() - t0,
+        budget_exceeded=budget_exceeded,
+        budget_exceeded_error=budget_exceeded_error,
     )
 
 
@@ -944,7 +1076,10 @@ def scan_paper_unproved_premises(
             targets = parsed.get("targets")
             if not isinstance(targets, list):
                 targets = []
-            parsed["targets"] = [t for t in targets if isinstance(t, dict)]
+            cleaned_targets = [t for t in targets if isinstance(t, dict)]
+            if len(cleaned_targets) > 8:
+                cleaned_targets = rank_premise_targets(cleaned_targets)[:8]
+            parsed["targets"] = cleaned_targets
             parsed["has_unproved_premises"] = bool(parsed.get("has_unproved_premises")) and bool(parsed["targets"])
             return parsed
         except Exception as exc:
@@ -973,6 +1108,7 @@ def triage_paper_target(
     timeout_sec: int = 45,
     temperature: float | None = 0.2,
     fast_triage: bool = False,
+    source_excerpt: str = "",
 ) -> dict[str, Any]:
     """Run multi-round Python exploration + evidence-backed Proven/Disproved triage on one target claim."""
     tid = re.sub(r"[^A-Za-z0-9_]+", "_", str(target.get("id") or "target")).strip("_") or "target"
@@ -1014,21 +1150,59 @@ def triage_paper_target(
         fast_triage=fast_triage,
     )
 
-    print(f"      [Triage] Auditing exploration outputs for `{tid}` ({title}) ...", flush=True)
-    tri_resp = client.chat(
-        build_paper_triage_messages(
-            target_id=tid,
-            target_title=title,
-            target_statement=statement,
-            definitions=definitions,
-            downstream_statement=downstream,
-            exploration=exploration,
-        ),
-        temperature=0.1,
-        max_tokens=16384,
-        reasoning_effort=client.reasoning_effort or "medium",
-        progress_label=f"dual_triage#{tid}",
+    is_reserve_triage = bool(exploration.budget_exceeded)
+    triage_label = f"dual_triage_reserve#{tid}" if is_reserve_triage else f"dual_triage#{tid}"
+    triage_effort = (
+        client.reasoning_effort or "low"
+        if (is_reserve_triage or fast_triage)
+        else (client.reasoning_effort or "medium")
     )
+    triage_max_tokens = 24576 if (is_reserve_triage or fast_triage) else 32768
+    if is_reserve_triage:
+        print(
+            f"      [Triage/Reserve] Budget limit reached; running lightweight reserve triage on "
+            f"{len(exploration.rounds)} completed round(s) for `{tid}` ({title}) ...",
+            flush=True,
+        )
+    else:
+        print(f"      [Triage] Auditing exploration outputs for `{tid}` ({title}) ...", flush=True)
+    triage_msgs = build_paper_triage_messages(
+        target_id=tid,
+        target_title=title,
+        target_statement=statement,
+        definitions=definitions,
+        downstream_statement=downstream,
+        exploration=exploration,
+        source_excerpt=source_excerpt,
+    )
+    try:
+        tri_resp = client.chat(
+            triage_msgs,
+            temperature=0.1,
+            max_tokens=triage_max_tokens,
+            reasoning_effort=triage_effort,
+            progress_label=triage_label,
+            bypass_budget=is_reserve_triage,
+        )
+    except TokenBudgetExceededError as exc:
+        if not exploration.rounds:
+            raise
+        is_reserve_triage = True
+        exploration.budget_exceeded = True
+        exploration.budget_exceeded_error = str(exc)
+        print(
+            f"      [Triage/Reserve] Budget limit reached before triage; running 1 lightweight "
+            f"reserve triage call on {len(exploration.rounds)} completed round(s) for `{tid}` ...",
+            flush=True,
+        )
+        tri_resp = client.chat(
+            triage_msgs,
+            temperature=0.1,
+            max_tokens=24576,
+            reasoning_effort=client.reasoning_effort or "low",
+            progress_label=f"dual_triage_reserve#{tid}",
+            bypass_budget=True,
+        )
     try:
         triage = extract_json_block(tri_resp["content"])
         if not isinstance(triage, dict):
@@ -1102,6 +1276,9 @@ def triage_paper_target(
     triage["exploration"] = exploration.to_dict()
     triage["final_explore_code"] = exploration.final_code
     triage["final_explore_output"] = exploration.final_output
+    if is_reserve_triage or exploration.budget_exceeded:
+        triage["budget_truncated"] = True
+        triage["budget_exceeded_error"] = exploration.budget_exceeded_error
     return triage
 
 

@@ -31,6 +31,7 @@ from pipeline.explorer import (
     is_negative_remark_target,
     rank_premise_targets,
     scan_paper_unproved_premises,
+    extract_target_source_excerpt,
     triage_paper_target,
 )
 from pipeline.ingest import IngestedPaper, ingest_source
@@ -873,6 +874,7 @@ def _verify_paper_core(
                         timeout_sec=explore_timeout,
                         temperature=temperature,
                         fast_triage=triage_only,
+                        source_excerpt=extract_target_source_excerpt(paper.raw_text, target),
                     )
                     tri["trigger"] = "unproved_premise"
                     print(
@@ -901,6 +903,14 @@ def _verify_paper_core(
                         encoding="utf-8",
                     )
                     break
+                if tri.get("budget_truncated"):
+                    used_now = client.usage_summary().get("total_tokens", 0)
+                    limit_now = client.max_total_tokens or used_now
+                    raise TokenBudgetExceededError(
+                        used_now,
+                        limit_now,
+                        f"reserve_triage_completed#{tid_key}",
+                    )
 
         if triage_only:
             triage_cache_path.write_text(

@@ -11,7 +11,11 @@ from typing import Any
 from pipeline.explorer import (
     ExplorationRound,
     build_paper_explore_round_messages,
+    _slice_exploration_output_for_triage,
     build_paper_scan_context,
+    build_premise_scan_messages,
+    extract_target_source_excerpt,
+    scan_paper_unproved_premises,
     decide_explore_round_mode,
     detect_exploration_signal,
     extract_defective_near_miss_signature,
@@ -46,9 +50,10 @@ class _ScriptedMockClient:
         max_tokens: int = 8192,
         reasoning_effort: str | None = None,
         progress_label: str = "",
+        bypass_budget: bool = False,
     ) -> dict[str, Any]:
         used = len(self.calls) * 100
-        if self.max_total_tokens is not None and used >= self.max_total_tokens:
+        if not bypass_budget and self.max_total_tokens is not None and used >= self.max_total_tokens:
             raise TokenBudgetExceededError(used, self.max_total_tokens, progress_label)
         if not self._responses:
             raise AssertionError(
@@ -60,6 +65,8 @@ class _ScriptedMockClient:
             {
                 "progress_label": progress_label,
                 "reasoning_effort": reasoning_effort,
+                "max_tokens": max_tokens,
+                "bypass_budget": bypass_budget,
                 "user_content": messages[-1]["content"],
             }
         )
@@ -677,8 +684,9 @@ class TestDualTrackExplorerUnit(unittest.TestCase):
             self.assertTrue(all(c["reasoning_effort"] == "low" for c in exp_calls))
             self.assertEqual(rep_ft["mode"], "triage_only")
 
-            # 4. `--max-total-tokens` hard budget circuit-breaker trips cleanly after 2 calls (200 tokens)
-            client_budget = _ScriptedMockClient([scan_json, no_ce_py, no_ce_py, inconc_json])
+            # 4. `--max-total-tokens` trips before Round 2, runs 1 lightweight reserve triage on
+            #    completed Round 1 evidence (bypass_budget=True), and halts cleanly with budget_exceeded=True!
+            client_budget = _ScriptedMockClient([scan_json, no_ce_py, inconc_json])
             rep_b = verify_paper(
                 paper_id="test_budget_breaker",
                 input_path=tex,
@@ -693,9 +701,131 @@ class TestDualTrackExplorerUnit(unittest.TestCase):
             self.assertFalse(rep_b["passed"])
             self.assertTrue(rep_b["budget_exceeded"])
             self.assertEqual(rep_b["budget_limit"], 200)
-            self.assertEqual(rep_b["usage"]["total_tokens"], 200)
+            self.assertEqual(rep_b["usage"]["total_tokens"], 300)
+            self.assertEqual(len(rep_b["dual_track"]["triage_results"]), 1)
+            self.assertTrue(rep_b["dual_track"]["triage_results"][0].get("budget_truncated"))
+            self.assertTrue(client_budget.calls[-1]["bypass_budget"])
+            self.assertEqual(client_budget.calls[-1]["progress_label"], "dual_triage_reserve#p1")
             self.assertTrue((root / "papers" / "test_budget_breaker" / "verification_report.json").exists())
 
+
+    def test_v064_max_tokens_scan_cap_verbatim_excerpt_and_head_tail_output(self) -> None:
+        """v0.6.4 upgrades:
+        1. Explore/triage max_tokens raised from 16384 to 24576 (fast_triage) / 32768 (full).
+        2. dual#scan prompt enforces <= 8 targets AND scan_paper_unproved_premises defensively caps at 8.
+        3. extract_target_source_excerpt injects ~1.5k verbatim paper text into Triage fidelity prompt.
+        4. Verbose exploration stdout keeps both head sanity checks and tail witness/status lines.
+        """
+        raw_paper = (
+            "Introduction. " + ("Filler prose. " * 200)
+            + "\n\section{Small Example of a Submodel}\label{ex:small}\n"
+            + "Consider f(x; theta) = W_2 sigma(W_1 x) with W_2 = [-2, 0].\n"
+            + "The diagram prints -2 sigma(z_1) by typo, whereas the governing formula is -2 sigma(x_1+x_2).\n"
+            + ("Trailing appendix text. " * 200)
+        )
+        target = {
+            "id": "premise_7",
+            "source_ref": "Appendix A Small Example of a Submodel (`ex:small`)",
+            "title": "Concrete end-to-end identity",
+            "statement": "The appendix asserts f(x) = -2 sigma(x_1 + x_2).",
+        }
+        excerpt = extract_target_source_excerpt(raw_paper, target, max_chars=1500)
+        self.assertIn("ex:small", excerpt)
+        self.assertIn("governing formula is -2 sigma(x_1+x_2)", excerpt)
+        self.assertLessEqual(len(excerpt), 1520)
+
+        verbose_out = (
+            "SANITY CHECKS OK\n"
+            + ("PROGRESS step i\n" * 600)
+            + "CANDIDATE WITNESS: x=42\nSTATUS: COUNTEREXAMPLE_FOUND\n"
+        )
+        sliced = _slice_exploration_output_for_triage(verbose_out, limit=4500)
+        self.assertIn("SANITY CHECKS OK", sliced)
+        self.assertIn("CANDIDATE WITNESS: x=42", sliced)
+        self.assertIn("STATUS: COUNTEREXAMPLE_FOUND", sliced)
+        self.assertLessEqual(len(sliced), 4600)
+
+        with tempfile.TemporaryDirectory(prefix="test_v064_") as tmp:
+            paper = IngestedPaper(
+                paper_id="p_v064",
+                title="Test V064",
+                authors=["A"],
+                source_type="tex",
+                source_ref="p.tex",
+                arxiv_id=None,
+                arxiv_version=None,
+                source_dir=Path(tmp),
+                source_files=["p.tex"],
+                raw_text=raw_paper,
+                outline_items=[],
+                outline_markdown="",
+            )
+            scan_msgs = build_premise_scan_messages(paper)
+            self.assertIn("AT MOST 8", scan_msgs[-1]["content"])
+
+            twelve_targets = [
+                {
+                    "id": f"p_{i}",
+                    "kind": "unproved_conjecture",
+                    "paper_polarity": "universal_claim",
+                    "source_ref": f"Sec {i}",
+                    "title": f"Claim {i}",
+                    "definitions": "Exact",
+                    "statement": f"For all n, P_{i}(n).",
+                    "downstream_dependents": ["Thm 1"] if i >= 8 else [],
+                    "testability": "high" if i >= 4 else "low",
+                }
+                for i in range(12)
+            ]
+            scan_client = _ScriptedMockClient([json.dumps({"has_unproved_premises": True, "targets": twelve_targets})])
+            scanned = scan_paper_unproved_premises(paper, scan_client)
+            self.assertEqual(len(scanned["targets"]), 8)
+            surviving_ids = {t["id"] for t in scanned["targets"]}
+            for hi in ("p_8", "p_9", "p_10", "p_11"):
+                self.assertIn(hi, surviving_ids)
+
+            py_ok = "```python\nprint('checked')\nprint('STATUS: NO_COUNTEREXAMPLE_YET')\n```"
+            tri_ok = json.dumps(
+                {
+                    "target_id": "premise_7",
+                    "verdict": "Inconclusive",
+                    "confidence": "high",
+                    "witness_verified_in_output": False,
+                    "refutes_paper_polarity": False,
+                    "downstream_refuted": False,
+                    "short_title": "Diagram typo only",
+                    "triage_rationale": "Verbatim excerpt confirms governing formula is consistent.",
+                    "witness_summary": "",
+                    "items": [],
+                }
+            )
+            c_fast = _ScriptedMockClient([py_ok, tri_ok])
+            triage_paper_target(
+                target=target,
+                work_dir=Path(tmp) / "fast",
+                client=c_fast,
+                max_rounds=1,
+                timeout_sec=10,
+                fast_triage=True,
+                source_excerpt=excerpt,
+            )
+            self.assertEqual(c_fast.calls[0]["max_tokens"], 24576)
+            self.assertEqual(c_fast.calls[1]["max_tokens"], 24576)
+            self.assertIn("Verbatim Source Paper Excerpt", c_fast.calls[1]["user_content"])
+            self.assertIn("governing formula is -2 sigma(x_1+x_2)", c_fast.calls[1]["user_content"])
+
+            c_full = _ScriptedMockClient([py_ok, tri_ok])
+            triage_paper_target(
+                target=target,
+                work_dir=Path(tmp) / "full",
+                client=c_full,
+                max_rounds=1,
+                timeout_sec=10,
+                fast_triage=False,
+                source_excerpt=excerpt,
+            )
+            self.assertEqual(c_full.calls[0]["max_tokens"], 32768)
+            self.assertEqual(c_full.calls[1]["max_tokens"], 32768)
 
 class TestDualTrackEndToEndLean(unittest.TestCase):
     def test_trigger1_unproved_premise_flips_to_lean_refutation_and_passes_audit(self) -> None:

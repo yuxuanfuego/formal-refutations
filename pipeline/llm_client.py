@@ -233,9 +233,14 @@ class LLMClient:
         stream: bool = True,
         progress_label: str = "",
         heartbeat_sec: float = 20.0,
+        bypass_budget: bool = False,
     ) -> dict[str, Any]:
         used_tokens = self.total_prompt_tokens + self.total_completion_tokens
-        if self.max_total_tokens is not None and used_tokens >= self.max_total_tokens:
+        if (
+            not bypass_budget
+            and self.max_total_tokens is not None
+            and used_tokens >= self.max_total_tokens
+        ):
             raise TokenBudgetExceededError(used_tokens, self.max_total_tokens, progress_label)
         kwargs: dict[str, Any] = {
             "model": model or self.model,

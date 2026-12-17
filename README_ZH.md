@@ -174,7 +174,7 @@ lean4-math-agent/
 ├── papers/          # 独立纯 Mathlib 正向论文形式化工程
 ├── solutions/       # 通过 8 门禁验证的 TLMC 参考提交包
 ├── templates/       # 共享 Lean 4.36 + Mathlib 与 TLMC 模板
-└── tests/           # 48 项单元测试与真实 Lean 4 集成测试
+└── tests/           # 49 项单元测试与真实 Lean 4 集成测试
 ```
 
 ---
