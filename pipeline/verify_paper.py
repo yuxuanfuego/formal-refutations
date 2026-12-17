@@ -696,7 +696,34 @@ def verify_paper(
             if isinstance(r, dict)
         }
 
-        if premise_scan.get("has_unproved_premises"):
+        # Fast-path on --resume: if an earlier triage run already verified a Disproved /
+        # Downstream_Disproved target, restore it immediately without re-exploring other targets.
+        cached_disproved = next(
+            (
+                r
+                for r in (cached_dt.get("triage_results") or [])
+                if isinstance(r, dict) and r.get("verdict") in {"Disproved", "Downstream_Disproved"}
+            ),
+            None,
+        )
+        if resume and cached_disproved is not None:
+            dual_track_report["triage_results"] = list(cached_dt.get("triage_results") or [])
+            disproved_triage = cached_disproved
+            dual_track_report["flipped_to_refutation"] = True
+            dual_track_report["trigger"] = (
+                "downstream_refutation"
+                if cached_disproved.get("verdict") == "Downstream_Disproved"
+                else "unproved_premise"
+            )
+            dual_track_report["refuted_target_id"] = cached_disproved.get("target_id")
+            dual_track_report["downstream_refuted"] = bool(cached_disproved.get("downstream_refuted"))
+            dual_track_report["witness_summary"] = str(cached_disproved.get("witness_summary") or "")
+            print(
+                f"      Resumed verified refutation for `{cached_disproved.get('target_id')}` "
+                f"(verdict={cached_disproved.get('verdict')}); skipping redundant exploration.",
+                flush=True,
+            )
+        elif premise_scan.get("has_unproved_premises"):
             # Polarity Lock: skip negative remarks (where the paper itself says a property fails),
             # then prioritize core paper premises with downstream dependents over unreferenced background.
             raw_targets = premise_scan.get("targets") or []
