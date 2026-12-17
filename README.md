@@ -114,7 +114,7 @@ python -m pipeline tlmc solve --conjecture-id 00000009493 --github-id <your_gith
 
 ## Verified Benchmarks
 
-### Research Papers (`papers/` — 9 Papers Across 7 Fields, Pure Mathlib)
+### Research Papers (`papers/` — 10 Papers Across 8 Fields, Pure Mathlib)
 
 Every paper below passes `scripts/audit_lean.py` (`KernelCheck=OK`, `0 sorry`, standard 3 axioms, 15 official linters `0` issues) and `scripts/validate_formalization_yaml.py --all`. Full provenance is logged in each paper's `formalization.yaml`.
 
@@ -122,6 +122,7 @@ Every paper below passes `scripts/audit_lean.py` (`KernelCheck=OK`, `0 sorry`, s
 |---|---|---|---|
 | [`arXiv:2601.19775v1`](papers/arxiv_2601_19775/) | Combinatorics | 4 modules · 2,129 lines · 59 decls | **Refutes Section 4 conjecture & $\beta$-threshold** via `G24` + 12 `rfl` `BridgeCheck` proofs |
 | [`arXiv:2606.16571v2`](papers/arxiv_2606_16571/) | Digraph Theory | 2 modules · 662 lines · 22 decls | **Autonomous 5-vertex refutation** of Conjecture 1.1 + `BridgeCheck` + strict $n=5$ minimality proof |
+| [`arXiv:2610.08599v1`](papers/arxiv_2610_08599/) | Spectral Graph Theory | 3 modules · 2,592 lines · 62 decls | **Blind 8-vertex refutation** of Google-unproved Conjecture 5.5 (`ConjDQDilworth`) + `BridgeCheck` + strict $n \le 8$ uniqueness |
 | [`arXiv:2602.13663v2`](papers/arxiv_2602_13663/) | Set / Graph Theory | 1 file · 206 lines · 10 decls | **100% zero-assist autonomous (9/9)**; <1/4 code size of `formal-papers-2026` (8.4 vs 36.7 KB) |
 | [`arXiv:2606.10331v4`](papers/arxiv_2606_10331/) | Number Theory | 3 files · 1,864 lines · 63 decls | Full 166 Appendix A solutions + **20 compiler-checked `BridgeCheck` theorems** |
 | [`arXiv:2601.12599v1`](papers/arxiv_2601_12599/) | Ring Theory | 1 file · 2,003 lines · 19 decls | Elementary ring commutativity (`n ∈ {2,3,4,5,7}`, `2^i+2^j`, Herstein `n=2,4,8`) |
