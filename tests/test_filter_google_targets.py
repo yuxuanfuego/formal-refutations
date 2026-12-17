@@ -307,6 +307,17 @@ class TestBuildGoogleTargetQueuesSynthetic(unittest.TestCase):
         )
         self.assertEqual((nov3, d3), ("older_literature", -3.0))
 
+    def test_find_local_repo_papers_scans_refutations(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "papers" / "arxiv_2601_12599").mkdir(parents=True)
+            (root / "refutations" / "open_conjectures" / "arxiv_2610_08599").mkdir(parents=True)
+            (root / "refutations" / "premise_and_errata" / "arxiv_2606_16571").mkdir(parents=True)
+            done = fgt._find_local_repo_papers(root / "papers")
+            self.assertIn("2601.12599", done)
+            self.assertIn("2610.08599", done)
+            self.assertIn("2606.16571", done)
+
 
 if __name__ == "__main__":
     unittest.main()

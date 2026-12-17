@@ -41,7 +41,7 @@ Fed **only the raw arXiv LaTeX source** (`ArXiv.tex`, zero access to Google's re
 
 ## Comparison with `google-deepmind/formal-papers-2026`
 
-| Aspect | `formal-papers-2026` (`arxiv/2610.08599`) | `lean4-math-agent` (`papers/arxiv_2610_08599/`) |
+| Aspect | `formal-papers-2026` (`arxiv/2610.08599`) | `lean4-math-agent` (`refutations/open_conjectures/arxiv_2610_08599/`) |
 |---|---|---|
 | Conjecture 5.5 (`ConjDQDilworth`) | Left as unproved open predicate (`## Conditional Hypotheses`) | **Verbatim refuted** (`not_googleConjDQDilworth`) via `C(1,1,1,1,1,1,1,1)` |
 | Order-8 minimality & uniqueness | Proved tightness on `C(1,3,1,2)` only | **Machine-proved strict minimality ($n \le 7$, 63 graphs) & uniqueness ($n \le 8$, 127 graphs)** |
@@ -51,6 +51,6 @@ Fed **only the raw arXiv LaTeX source** (`ArXiv.tex`, zero access to Google's re
 ## Verify Locally
 
 ```bash
-cd papers/arxiv_2610_08599 && lake exe cache get && lake build
-cd ../.. && python scripts/audit_lean.py papers/arxiv_2610_08599
+cd refutations/open_conjectures/arxiv_2610_08599 && lake exe cache get && lake build
+cd ../../.. && python scripts/audit_lean.py refutations/open_conjectures/arxiv_2610_08599
 ```

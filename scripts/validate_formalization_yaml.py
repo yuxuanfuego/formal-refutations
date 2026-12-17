@@ -161,16 +161,36 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Validate v0.4 formalization.yaml files.")
     grp = parser.add_mutually_exclusive_group(required=True)
     grp.add_argument("yaml_file", nargs="?", type=Path, help="Single formalization.yaml path")
-    grp.add_argument("--all", action="store_true", help="Validate all papers/*/formalization.yaml")
-    parser.add_argument("--papers-root", type=Path, default=None, help="Override papers/ root directory")
+    grp.add_argument(
+        "--all",
+        action="store_true",
+        help="Validate all formalization.yaml files under papers/ and refutations/",
+    )
+    parser.add_argument("--papers-root", type=Path, default=None, help="Override root directory to scan recursively")
     parser.add_argument("--no-parity", action="store_true", help="Skip sibling file parity checks")
     args = parser.parse_args(argv)
 
+    def _collect_yamls(base: Path) -> list[Path]:
+        if not base.is_dir():
+            return []
+        found = []
+        for p in sorted(base.rglob("formalization.yaml")):
+            if any(part in {".lake", ".source", ".git"} for part in p.parts):
+                continue
+            found.append(p)
+        return found
+
     if args.all:
-        root = args.papers_root or (REPO_ROOT / "papers")
-        targets = sorted(root.glob("*/formalization.yaml"))
+        if args.papers_root is not None:
+            targets = _collect_yamls(args.papers_root)
+        else:
+            targets = sorted(
+                _collect_yamls(REPO_ROOT / "papers")
+                + _collect_yamls(REPO_ROOT / "refutations")
+            )
         if not targets:
-            print(f"No formalization.yaml files found under {root}")
+            scope = args.papers_root or REPO_ROOT
+            print(f"No formalization.yaml files found under {scope}")
             return 0
     else:
         targets = [args.yaml_file]

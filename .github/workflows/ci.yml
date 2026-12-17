@@ -111,10 +111,10 @@ jobs:
           cd templates/lean4-mathlib
           lake exe cache get
 
-      - name: Link shared Mathlib cache into papers/ and solutions/
+      - name: Link shared Mathlib cache into papers/, refutations/, and solutions/
         run: |
           PKG_DIR="$PWD/templates/lean4-mathlib/.lake/packages"
-          for d in papers/*; do
+          for d in papers/* refutations/*/*; do
             [ -f "$d/lakefile.toml" ] || continue
             mkdir -p "$d/.lake"
             ln -sfn "$PKG_DIR" "$d/.lake/packages"
@@ -128,9 +128,9 @@ jobs:
       - name: Run full unit & Lean 4 integration test suite
         run: python -m unittest discover -s tests -v
 
-      - name: Audit all formalized papers (lake build + KernelCheck + axioms + runLinter)
+      - name: Audit all formalized papers and refutations (lake build + KernelCheck + axioms + runLinter)
         run: |
-          for d in papers/*; do
+          for d in papers/* refutations/*/*; do
             [ -f "$d/lakefile.toml" ] || continue
             echo "=== Auditing $d ==="
             python scripts/audit_lean.py "$d"

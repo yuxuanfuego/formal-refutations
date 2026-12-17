@@ -26,13 +26,13 @@
 
 在 Bjorkman–English–Koch 论文 *Cost-Benefit Analysis for PMU Placement in Power Grids*（[`arXiv:2601.19775v1`](https://arxiv.org/abs/2601.19775v1)）Section 4 中，作者对 $\underline{f}(G) \ge 4$ 的图提出边际观测猜想并推导最小功率支配集的 $\beta$-最优阈值。`google-deepmind/formal-papers-2026`（`arxiv/2601.19775`）将该猜想声明为未证明假设 `LargeMinFortMarginalObsConjecture`，在其下条件证明了两条定理。
 
-我们在 [`papers/arxiv_2601_19775/`](papers/arxiv_2601_19775/) 中构造出 **24 顶点连通图 `G24`**（`Hub + AG(2, 3) + 2 个平行类守卫顶点`，56 条边，$\delta(G_{24}) = 4$），在纯 Mathlib 中完成三项机器证明（`0 sorry`、`0 native_decide`、`0 bv_decide`、标准三公理、15 项官方 Linter 0 问题）：
+我们在 [`refutations/open_conjectures/arxiv_2601_19775/`](refutations/open_conjectures/arxiv_2601_19775/) 中构造出 **24 顶点连通图 `G24`**（`Hub + AG(2, 3) + 2 个平行类守卫顶点`，56 条边，$\delta(G_{24}) = 4$），在纯 Mathlib 中完成三项机器证明（`0 sorry`、`0 native_decide`、`0 bv_decide`、标准三公理、15 项官方 Linter 0 问题）：
 
 - **直接证伪未证明前提**（`not_largeMinFortMarginalObsConjecture`）：`G24` 满足 $\underline{f} = 6 \ge 4$、$\gamma_P = 3 \ge 2$，精确观测序列 $\mathrm{maxObs} = [0, 15, 18, 24]$，故 $\mathrm{MObs}(2) = 3 < 4$。
-- **证明上游两条条件定理为真空命题**（[`BridgeCheck.lean`](papers/arxiv_2601_19775/Paper/BridgeCheck.lean)）：12 条 `rfl` / `Iff.rfl` 桥接证明与 `formal-papers-2026` 定义逐字符等价，前件恒假（`False → ...`）。
+- **证明上游两条条件定理为真空命题**（[`BridgeCheck.lean`](refutations/open_conjectures/arxiv_2601_19775/Paper/BridgeCheck.lean)）：12 条 `rfl` / `Iff.rfl` 桥接证明与 `formal-papers-2026` 定义逐字符等价，前件恒假（`False → ...`）。
 - **直接证伪下游 $\beta$-最优阈值公式**（`not_section_4_beta_threshold_unconditional`）：在阈值点 $\beta = 1/5$（乃至整个 $[1/5, 2/9)$）上，单 PMU 枢纽 $\{0\}$ 的代价为 $2.8 < 3$，严格击败所有最小功率支配集。
 
-| 维度 | `formal-papers-2026`（`arxiv/2601.19775`） | `lean4-math-agent`（[`papers/arxiv_2601_19775/`](papers/arxiv_2601_19775/)） |
+| 维度 | `formal-papers-2026`（`arxiv/2601.19775`） | `lean4-math-agent`（[`refutations/open_conjectures/arxiv_2601_19775/`](refutations/open_conjectures/arxiv_2601_19775/)） |
 |---|---|---|
 | Section 4 猜想 | 声明为未证明假设 `hconj` | **直接证伪**（24 顶点连通图 `G24`） |
 | 下游 $\beta$-最优阈值 | 条件证明（`False → ...`） | **无条件直接证伪**（$\beta = 1/5$ 时 $C(\{0\}) = 2.8 < 3$） |
@@ -42,8 +42,8 @@
 本地一键复现：
 
 ```bash
-cd papers/arxiv_2601_19775 && lake exe cache get && lake build
-cd ../.. && python scripts/audit_lean.py papers/arxiv_2601_19775
+cd refutations/open_conjectures/arxiv_2601_19775 && lake exe cache get && lake build
+cd ../../.. && python scripts/audit_lean.py refutations/open_conjectures/arxiv_2601_19775
 ```
 
 ---
@@ -114,13 +114,29 @@ python -m pipeline tlmc solve --conjecture-id 00000009493 --github-id <your_gith
 
 ## 已验证基准库
 
-### 科研论文库（`papers/` — 横跨 7 个方向的 8 篇纯 Mathlib 形式化）
+下表全部工程均通过 `scripts/audit_lean.py`（`KernelCheck=OK`、`0 sorry`、标准三公理、15 项官方 Linter 0 问题）与 `scripts/validate_formalization_yaml.py --all`，详细记录见各目录 `formalization.yaml`。
 
-全部论文均通过 `scripts/audit_lean.py`（`KernelCheck=OK`、`0 sorry`、标准三公理、15 项官方 Linter 0 问题）与 `scripts/validate_formalization_yaml.py --all`，详细记录见各目录 `formalization.yaml`。
+### 1. Google 漏网开放猜想证伪（`refutations/open_conjectures/` — 2 篇）
+
+在 `google-deepmind/formal-papers-2026` 中被留作未证开放猜想/条件假设、由本引擎独立证伪并完成编译器级逐字 `BridgeCheck` 桥接的核心案例：
+
+| 论文 | 领域 | 规模（纯 Mathlib） | 核心证伪亮点 |
+|---|---|---|---|
+| [`arXiv:2601.19775v1`](refutations/open_conjectures/arxiv_2601_19775/) | 组合图论 | 4 模块 · 2,129 行 · 59 声明 | **证伪 Section 4 开放猜想及 $\beta$-最优阈值**（`G24` + 12 条 `rfl` 桥接证明，证实上游条件定理前件恒假） |
+| [`arXiv:2610.08599v1`](refutations/open_conjectures/arxiv_2610_08599/) | 谱图论 | 3 模块 · 2,592 行 · 62 声明 | **盲扫命中 8 顶点极小反例** `C(1,...,1)` 逐字证伪 Google 未证猜想 Conjecture 5.5（`ConjDQDilworth`）+ `BridgeCheck` + 纯内核证明 **$n \le 7$ 极小性（63 图）与 $n \le 8$ 唯一性（127 图）** |
+
+### 2. 条件前提 / 论文勘误与更紧最小阶反例（`refutations/premise_and_errata/` — 1 篇）
+
+独立盲测发现并给出更紧最小阶反例的条件前提/陈述勘误证伪：
 
 | 论文 | 领域 | 规模（纯 Mathlib） | 核心亮点 |
 |---|---|---|---|
-| [`arXiv:2601.19775v1`](papers/arxiv_2601_19775/) | 组合图论 | 4 模块 · 2,129 行 · 59 声明 | **证伪 Section 4 猜想及 $\beta$-最优阈值**（`G24` + 12 条 `rfl` 桥接证明） |
+| [`arXiv:2606.16571v2`](refutations/premise_and_errata/arxiv_2606_16571/) | 有向图论 | 2 模块 · 662 行 · 22 声明 | **全自动 5 顶点证伪** Conjecture 1.1（`sink-free` 出边 2-核）+ `BridgeCheck` + 严格 $n=5$ 最小阶证明（紧于 Google 的 7 顶点反例） |
+
+### 3. 正向纯 Mathlib 论文形式化（`papers/` — 7 篇，横跨 6 个方向）
+
+| 论文 | 领域 | 规模（纯 Mathlib） | 核心亮点 |
+|---|---|---|---|
 | [`arXiv:2602.13663v2`](papers/arxiv_2602_13663/) | 集合论 / 图论 | 1 文件 · 206 行 · 10 声明 | **100% 零人工介入全自动（9/9）**；体量不足 `formal-papers-2026` 的 1/4（8.4 vs 36.7 KB） |
 | [`arXiv:2606.10331v4`](papers/arxiv_2606_10331/) | 数论 | 3 文件 · 1,864 行 · 63 声明 | 覆盖 Appendix A 全 166 解 + **20 条编译器级 `BridgeCheck` 等价定理** |
 | [`arXiv:2601.12599v1`](papers/arxiv_2601_12599/) | 结合环论 | 1 文件 · 2,003 行 · 19 声明 | 环交换性初等证明（`n ∈ {2,3,4,5,7}`、`2^i+2^j`、Herstein `n=2,4,8`） |
@@ -152,10 +168,13 @@ lean4-math-agent/
 ├── assets/          # 架构示意图
 ├── pipeline/        # 双轨反例探索器、模块化证明引擎与 TLMC CLI
 ├── scripts/         # KernelCheck / Linter 审计、Schema 校验、脚手架与 Google 目标筛选
-├── papers/          # 独立纯 Mathlib 论文形式化与反例证伪工程
+├── refutations/
+│   ├── open_conjectures/    # Google 漏网开放猜想独立证伪 + BridgeCheck
+│   └── premise_and_errata/  # 条件前提/勘误证伪与更紧最小阶反例
+├── papers/          # 独立纯 Mathlib 正向论文形式化工程
 ├── solutions/       # 通过 8 门禁验证的 TLMC 参考提交包
 ├── templates/       # 共享 Lean 4.36 + Mathlib 与 TLMC 模板
-└── tests/           # 43 项单元测试与真实 Lean 4 集成测试
+└── tests/           # 48 项单元测试与真实 Lean 4 集成测试
 ```
 
 ---
@@ -184,4 +203,4 @@ lean4-math-agent/
 
 欢迎贡献新论文形式化、反例验证或引擎改进，详见 [`CONTRIBUTING.md`](CONTRIBUTING.md) 与 [`AGENTS.md`](AGENTS.md)。
 
-本项目软件代码、脚本、模板与测试采用 **Apache License 2.0** 开源（见 [`LICENSE`](LICENSE)）；`papers/` 下各论文形式化保留原论文署名与对应协议元数据（如 CC-BY-4.0，记录在各目录 `formalization.yaml` 中）。
+本项目软件代码、脚本、模板与测试采用 **Apache License 2.0** 开源（见 [`LICENSE`](LICENSE)）；`papers/` 与 `refutations/` 下各论文形式化保留原论文署名与对应协议元数据（如 CC-BY-4.0，记录在各目录 `formalization.yaml` 中）。

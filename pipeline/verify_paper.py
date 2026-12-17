@@ -1370,7 +1370,7 @@ def main() -> int:
     parser.add_argument("--model", default=None, help="Override LLM model (default: LLM_MODEL / OPENAI_MODEL / MINIMAX_MODEL)")
     parser.add_argument("--reasoning-effort", default=None, help="Optional reasoning effort")
     parser.add_argument("--temperature", type=float, default=0.2, help="Sampling temperature")
-    parser.add_argument("--out-root", type=Path, default=None, help="Override papers/ output root directory")
+    parser.add_argument("--out-root", type=Path, default=None, help="Override output root directory (default: papers/; e.g. refutations/open_conjectures or refutations/premise_and_errata)")
     parser.add_argument("--force", action="store_true", help="Overwrite an existing papers/<paper_id>/ project")
     parser.add_argument("--resume", action="store_true", help="Resume from .source/checkpoint.json (skips proved items)")
     parser.add_argument("--audit-only", action="store_true", help="Skip proving; re-run build, audit, alignment, and reports")

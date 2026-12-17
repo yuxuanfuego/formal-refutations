@@ -662,18 +662,39 @@ def discover_gfp2026_paper_dirs(gfp2026_dir: Path) -> list[tuple[str, str, Path]
     return results
 
 
-def _find_local_repo_papers(repo_papers_dir: Path) -> set[str]:
-    """Return normalized paper keys already formalized in our own `papers/` directory."""
+def _find_local_repo_papers(
+    repo_papers_dir: Path,
+    repo_refutations_dir: Path | None = None,
+) -> set[str]:
+    """Return normalized paper keys already formalized under `papers/` and `refutations/*/*`."""
     done: set[str] = set()
-    if not repo_papers_dir.is_dir():
-        return done
-    for d in repo_papers_dir.iterdir():
-        if d.is_dir():
-            name = d.name
-            done.add(name)
-            m = re.match(r"^arxiv_(\d{4})_(\d{4,5})$", name)
-            if m:
-                done.add(f"{m.group(1)}.{m.group(2)}")
+
+    def _record_dir(d: Path) -> None:
+        name = d.name
+        done.add(name)
+        m = re.match(r"^arxiv_(\d{4})_(\d{4,5})$", name)
+        if m:
+            done.add(f"{m.group(1)}.{m.group(2)}")
+
+    if repo_papers_dir.is_dir():
+        for d in repo_papers_dir.iterdir():
+            if d.is_dir() and not d.name.startswith("."):
+                _record_dir(d)
+
+    ref_dir = repo_refutations_dir
+    if ref_dir is None and repo_papers_dir.name == "papers":
+        ref_dir = repo_papers_dir.parent / "refutations"
+    if ref_dir is not None and ref_dir.is_dir():
+        for cat in ref_dir.iterdir():
+            if not cat.is_dir() or cat.name.startswith("."):
+                continue
+            # Support both direct refutations/arxiv_* and nested refutations/<category>/arxiv_*
+            if (cat / "lakefile.toml").is_file() or re.match(r"^arxiv_\d{4}_\d{4,5}$", cat.name):
+                _record_dir(cat)
+            else:
+                for sub in cat.iterdir():
+                    if sub.is_dir() and not sub.name.startswith("."):
+                        _record_dir(sub)
     return done
 
 

@@ -66,7 +66,7 @@ In `google-deepmind/formal-papers-2026/arxiv/2601.19775`, Google DeepMind formal
 ## Verification
 
 ```bash
-cd papers/arxiv_2601_19775 && lake exe cache get && lake build
-cd ../.. && python3 scripts/audit_lean.py papers/arxiv_2601_19775
-python3 scripts/validate_formalization_yaml.py papers/arxiv_2601_19775/formalization.yaml
+cd refutations/open_conjectures/arxiv_2601_19775 && lake exe cache get && lake build
+cd ../.. && python3 scripts/audit_lean.py refutations/open_conjectures/arxiv_2601_19775
+python3 scripts/validate_formalization_yaml.py refutations/open_conjectures/arxiv_2601_19775/formalization.yaml
 ```

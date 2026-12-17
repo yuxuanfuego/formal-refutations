@@ -44,7 +44,7 @@ In [`Paper/BridgeCheck.lean`](Paper/BridgeCheck.lean), we additionally prove in 
 ## Local Verification
 
 ```bash
-cd papers/arxiv_2606_16571 && lake build
-cd ../.. && python3 scripts/audit_lean.py papers/arxiv_2606_16571
+cd refutations/premise_and_errata/arxiv_2606_16571 && lake build
+cd ../.. && python3 scripts/audit_lean.py refutations/premise_and_errata/arxiv_2606_16571
 python3 scripts/validate_formalization_yaml.py --all
 ```
