@@ -194,7 +194,7 @@ lean4-math-agent/
 
 ### 🏆 Core Team
 
-- 🧑‍💻 **Yuxuan Fu** ([Homepage](https://yuxuanfuego.github.io/) · [GitHub](https://github.com/yuxuanfuego)) – Project Lead, Architecture & Formal Verification  
+- 🧑‍💻 **Yuxuan Fu** ([Homepage](https://yuxuanfuego.github.io/) · [GitHub](https://github.com/yuxuanfuego)) – Project Lead  
   *AI researcher based in Shanghai focusing on AI agents, reinforcement learning, and formal mathematical verification.*
 
 - 🧑‍🔬 **Xiaoyu Tan** ([Google Scholar](https://scholar.google.com/citations?user=ftq5rBYAAAAJ&hl=en) · [GitHub](https://github.com/WilliamBUG)) – Research Advisor  
