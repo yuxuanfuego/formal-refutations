@@ -20,9 +20,21 @@
 
 `lean4-math-agent` verifies research mathematics in pure **Lean 4 + Mathlib** with zero external helper libraries. Instead of blindly turning unproved assumptions into vacuous conditional theorems (`False → B`), its dual-track engine actively hunts for counterexamples to unproved premises or stalled claims, flips refuted claims into kernel-checked `¬ Claim` proofs, and enforces a 5-layer kernel & semantic audit.
 
+> [!NOTE]
+> 🔄 **Continuously Updated**: This project is under active, ongoing development. We continuously audit additional papers from `google-deepmind/formal-papers-2026` and new arXiv preprints, regularly adding new machine-checked counterexamples, pure-Mathlib formalizations, and engine improvements.
+
 ---
 
-## 🔥 Key Result: Machine-Checked Counterexample to `arXiv:2601.19775v1`
+## 🔥 Key Results: Machine-Checked Refutations Against `formal-papers-2026`
+
+We currently host **3 machine-checked refutations** benchmarked against `google-deepmind/formal-papers-2026` (all pure Mathlib, `0 sorry`, `0 native_decide`, standard 3 axioms, 15 official linters with `0` issues, and compiler-checked `BridgeCheck.lean` proofs) — and **we will keep adding more**:
+
+- 💥 **2 Google-unproved open conjectures independently refuted** → [`papers/formal_papers_2026/open_conjectures/`](papers/formal_papers_2026/open_conjectures/) (`arXiv:2601.19775v1`, `arXiv:2610.08599v1`, ...)
+- 🔍 **1 tighter minimum-order premise/errata refutation** → [`papers/formal_papers_2026/premise_and_errata/`](papers/formal_papers_2026/premise_and_errata/) (`arXiv:2606.16571v2`, ...)
+
+Below we walk through one representative example (**`arXiv:2601.19775v1`**). All other refutations — including the unique 8-vertex refutation of `arXiv:2610.08599v1` and the autonomous 5-vertex refutation of `arXiv:2606.16571v2` — live in the directories linked above and are summarized in [Verified Benchmarks](#-verified-benchmarks).
+
+### 🎯 Featured Case Study: `arXiv:2601.19775v1` (`G24`)
 
 In Section 4 of Bjorkman, English & Koch (*Cost-Benefit Analysis for PMU Placement in Power Grids*, [`arXiv:2601.19775v1`](https://arxiv.org/abs/2601.19775v1)), the authors conjecture a marginal observation lower bound for graphs with $\underline{f}(G) \ge 4$ and derive a $\beta$-best threshold for minimum power dominating sets. In `google-deepmind/formal-papers-2026` (`arxiv/2601.19775`), that conjecture is assumed as an unproved hypothesis `LargeMinFortMarginalObsConjecture` to prove two conditional theorems.
 
@@ -114,7 +126,7 @@ python -m pipeline tlmc solve --conjecture-id 00000009493 --github-id <your_gith
 
 ## 📊 Verified Benchmarks
 
-Every project below passes `scripts/audit_lean.py` (`KernelCheck=OK`, `0 sorry`, standard 3 axioms, 15 official linters `0` issues) and `scripts/validate_formalization_yaml.py --all`. Full provenance is logged in each project's `formalization.yaml`.
+🔄 *This catalog is continuously updated as new papers are audited.* Every project below passes `scripts/audit_lean.py` (`KernelCheck=OK`, `0 sorry`, standard 3 axioms, 15 official linters `0` issues) and `scripts/validate_formalization_yaml.py --all`. Full provenance is logged in each project's `formalization.yaml`.
 
 ### 🧭 1. Benchmarks Against Google `formal-papers-2026` (`papers/formal_papers_2026/` — 7 Papers)
 

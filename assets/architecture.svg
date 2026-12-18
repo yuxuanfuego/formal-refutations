@@ -256,9 +256,9 @@
 
     <!-- Highlight Telemetry Badge -->
     <rect x="864" y="199" width="212" height="54" rx="3" fill="#141414"/>
-    <text x="874" y="216" class="mono" style="font-size:8.5px; font-weight:700; letter-spacing:0.1em; fill:#FF4D00;">REFUTATION BENCHMARK</text>
-    <text x="874" y="232" class="mono" style="font-size:9.5px; fill:#F2F2EE;">arXiv:2601.19775 → G24</text>
-    <text x="874" y="245" class="mono" style="font-size:8.5px; fill:#9A9A92;">MObs(2)=3&lt;4 · C({0})=2.8&lt;3</text>
+    <text x="874" y="216" class="mono" style="font-size:8.5px; font-weight:700; letter-spacing:0.1em; fill:#FF4D00;">REFUTATIONS · ONGOING</text>
+    <text x="874" y="232" class="mono" style="font-size:9px; fill:#F2F2EE;">3 Google Refutations + Bridge</text>
+    <text x="874" y="245" class="mono" style="font-size:8px; fill:#9A9A92;">2601.19775 · 2610.08599 · 2606.16571</text>
   </g>
 
   <!-- Output B: TLMC Packages -->

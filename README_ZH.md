@@ -20,9 +20,21 @@
 
 `lean4-math-agent` 在纯 **Lean 4 + Mathlib** 环境下对科研论文进行端到端形式化验证与真伪审查（零外置辅助库）。与传统“把未证明猜想直接写成条件假设（`False → B`）”的做法不同，本引擎通过正反双轨探索主动搜寻反例，一旦证伪即自动翻转为内核级 `¬ Claim` 机器证明，并强制经过 5 层内核与语义审计。
 
+> [!NOTE]
+> 🔄 **持续更新中**：本项目正在持续迭代与扩展中——我们将不断审计更多 `google-deepmind/formal-papers-2026` 与最新 arXiv 数学论文，持续补充新的机器验证反例、纯 Mathlib 正向形式化与双轨引擎升级。
+
 ---
 
-## 🔥 核心成果：机器验证反例证伪 `arXiv:2601.19775v1`
+## 🔥 核心成果：对标 `formal-papers-2026` 的机器验证反例
+
+目前仓库已收录 **3 篇对标 `google-deepmind/formal-papers-2026` 的机器验证反例**（全部纯 Mathlib、`0 sorry`、`0 native_decide`、仅标准三公理、15 项官方 Linter 0 问题，并附带编译器级逐字 `BridgeCheck.lean` 桥接证明），且**仍在持续扩充中**：
+
+- 💥 **2 篇 Google 未能证伪的开放猜想独立证伪** → 详见 [`papers/formal_papers_2026/open_conjectures/`](papers/formal_papers_2026/open_conjectures/)（`arXiv:2601.19775v1`、`arXiv:2610.08599v1`，持续更新）
+- 🔍 **1 篇盲扫命中条件前提勘误并给出更紧最小阶反例** → 详见 [`papers/formal_papers_2026/premise_and_errata/`](papers/formal_papers_2026/premise_and_errata/)（`arXiv:2606.16571v2`，持续更新）
+
+下面以其中一篇 **`arXiv:2601.19775v1`** 作为代表案例展开说明；其余反例（包括 `arXiv:2610.08599v1` 的 8 顶点极小唯一反例、`arXiv:2606.16571v2` 的全自动 5 顶点最小阶反例）请直接查阅上方具体目录与下方 [已验证基准库](#-已验证基准库)。
+
+### 🎯 代表案例：`arXiv:2601.19775v1`（`G24` 反例）
 
 在 Bjorkman–English–Koch 论文 *Cost-Benefit Analysis for PMU Placement in Power Grids*（[`arXiv:2601.19775v1`](https://arxiv.org/abs/2601.19775v1)）Section 4 中，作者对 $\underline{f}(G) \ge 4$ 的图提出边际观测猜想并推导最小功率支配集的 $\beta$-最优阈值。`google-deepmind/formal-papers-2026`（`arxiv/2601.19775`）将该猜想声明为未证明假设 `LargeMinFortMarginalObsConjecture`，在其下条件证明了两条定理。
 
@@ -114,7 +126,7 @@ python -m pipeline tlmc solve --conjecture-id 00000009493 --github-id <your_gith
 
 ## 📊 已验证基准库
 
-下表全部工程均通过 `scripts/audit_lean.py`（`KernelCheck=OK`、`0 sorry`、标准三公理、15 项官方 Linter 0 问题）与 `scripts/validate_formalization_yaml.py --all`，详细记录见各目录 `formalization.yaml`。
+🔄 *本基准库随新论文审计持续更新。* 下表全部工程均通过 `scripts/audit_lean.py`（`KernelCheck=OK`、`0 sorry`、标准三公理、15 项官方 Linter 0 问题）与 `scripts/validate_formalization_yaml.py --all`，详细记录见各目录 `formalization.yaml`。
 
 ### 🧭 1. 对标 Google `formal-papers-2026`（`papers/formal_papers_2026/` — 7 篇）
 
