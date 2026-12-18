@@ -194,7 +194,7 @@ lean4-math-agent/
 
 ### 🏆 核心团队
 
-- 🧑‍💻 **Yuxuan Fu**（[个人主页](https://yuxuanfuego.github.io/) · [GitHub](https://github.com/yuxuanfuego)）– 项目负责人、架构设计与形式化验证  
+- 🧑‍💻 **Yuxuan Fu**（[个人主页](https://yuxuanfuego.github.io/) · [GitHub](https://github.com/yuxuanfuego)）– 项目负责人  
   *AI 研究者（现居上海），研究方向涵盖智能体（Agents）、强化学习与形式化数学验证。*
 
 - 🧑‍🔬 **Xiaoyu Tan**（[Google Scholar](https://scholar.google.com/citations?user=ftq5rBYAAAAJ&hl=en) · [GitHub](https://github.com/WilliamBUG)）– 研究指导  
