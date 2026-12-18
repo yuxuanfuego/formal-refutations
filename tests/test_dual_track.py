@@ -827,6 +827,59 @@ class TestDualTrackExplorerUnit(unittest.TestCase):
             self.assertEqual(c_full.calls[0]["max_tokens"], 32768)
             self.assertEqual(c_full.calls[1]["max_tokens"], 32768)
 
+    def test_v065_preceding_definition_blocks_attached_for_triage_fidelity(self) -> None:
+        """v0.6.5: extract_target_source_excerpt prepends matching preceding Definition / recursive
+        definition blocks from earlier sections so Triage catches cross-section definition drift
+        (e.g., Paley Walsh-Hadamard WH_N vs standard Hadamard H⊗H) without exceeding prompt cap."""
+        raw_paper = (
+            "\\section{Introduction}\n"
+            + ("Background remarks on Fourier analysis. " * 60)
+            + "\n\n\\subsection{Walsh--Hadamard matrices}\n"
+            r"Define {\emph WH}_N recursively as follows. For N=1 let WH_1 be the Haar matrix. "
+            r"For N>1 we define WH_N whose first 2^{N-1} rows form WH_{N-1} \otimes [1,1]/\sqrt{2} "
+            r"and last 2^{N-1} rows form WH_{N-1} \otimes [1,-1]/\sqrt{2}." + "\n\n"
+            r"\begin{definition}\label{def:unrelated}" + "\n"
+            r"Let a Widget be a red-blue coloring of a complete bipartite graph." + "\n"
+            r"\end{definition}" + "\n\n"
+            r"\begin{definition}\label{def:standard_truncation}" + "\n"
+            r"The standard Walsh--Hadamard truncation W_N^{opt} zeroes entries from the first negative entry, "
+            r"and B_{N-1,K} = [W_{N-1}^{opt} \otimes (1,1)^T/\sqrt{2} | W_K^{opt} \otimes a(N-K) | T_{N-1,K}]." + "\n"
+            r"\end{definition}" + "\n\n"
+            + ("Intermediate section proofs and figures. " * 120)
+            + "\n\\section{Evidence}\n"
+            r"\begin{conjecture}\label{claim:bnk_opt}" + "\n"
+            r"For fixed N and K=0,...,N, the norm of B_{N-1,K} is less than that of W_N^{opt}." + "\n"
+            r"\end{conjecture}" + "\n"
+            + ("Closing discussion. " * 40)
+        )
+        target = {
+            "id": "premise_3",
+            "source_ref": "Section 4, Conjecture claim:bnk_opt",
+            "title": "Standard two-branch truncations have smaller norm than W_N^opt",
+            "definitions": "WH_N is the recursively normalized Walsh-Hadamard matrix; W_N^opt and B_{N-1,K} are truncations.",
+            "statement": "For fixed N and K, ||B_{N-1,K}|| < ||W_N^opt||.",
+        }
+        excerpt = extract_target_source_excerpt(raw_paper, target, max_chars=1200, def_max_chars=1200)
+        self.assertIn("[Preceding Definition Context]", excerpt)
+        self.assertIn("[Target Passage]", excerpt)
+        self.assertIn("WH_{N-1}", excerpt)
+        self.assertIn("def:standard_truncation", excerpt)
+        self.assertIn("claim:bnk_opt", excerpt)
+        self.assertNotIn("def:unrelated", excerpt)
+        from pipeline.explorer import ExplorationResult, build_paper_triage_messages
+        msgs = build_paper_triage_messages(
+            target_id="premise_3",
+            target_title=target["title"],
+            target_statement=target["statement"],
+            definitions=target["definitions"],
+            downstream_statement="",
+            exploration=ExplorationResult(target_id="premise_3", rounds=[], final_code="", final_output="", combined_output="", counterexample_signaled=False, total_duration_sec=0.0),
+            source_excerpt=excerpt,
+        )
+        self.assertIn("WH_{N-1}", msgs[-1]["content"])
+        self.assertIn("claim:bnk_opt", msgs[-1]["content"])
+
+
 class TestDualTrackEndToEndLean(unittest.TestCase):
     def test_trigger1_unproved_premise_flips_to_lean_refutation_and_passes_audit(self) -> None:
         """Trigger 1: Premise scanner spots unproved conjecture -> 2-round Python explore finds

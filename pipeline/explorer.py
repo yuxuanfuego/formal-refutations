@@ -625,13 +625,135 @@ Fix the bug (or speed up the search if it timed out).
 
 
 
+def _extract_preceding_definition_blocks(
+    prefix_text: str,
+    target: dict[str, Any],
+    *,
+    max_chars: int = 2100,
+) -> str:
+    """Extract up to 2 relevant preceding Definition/recursive-definition blocks from earlier sections.
+
+    Prevents cross-section definition drift during Triage (e.g. a Section 4 conjecture relying on a
+    Section 2 recursive definition such as Paley Walsh-Hadamard `WH_N` vs standard Hadamard).
+    """
+    if not prefix_text or not prefix_text.strip() or max_chars <= 0:
+        return ""
+    query_text = " ".join(
+        str(target.get(k) or "") for k in ("title", "statement", "definitions")
+    )
+    if not query_text.strip():
+        return ""
+
+    # 1. High-weight symbol stems (e.g. WH_N, WH, DTWH, W_N, B_{N-1,K}, ConjDQDilworth)
+    sym_stems: list[str] = []
+    for m in re.finditer(r"\b([A-Za-z]{1,6})_\{?([A-Za-z0-9,-]+)\}?", query_text):
+        base = m.group(1)
+        full = f"{base}_{m.group(2)}"
+        sym_stems.append(full)
+        if len(base) >= 2 and base[0].isupper():
+            sym_stems.append(base)
+    for m in re.finditer(r"\b([A-Z]{2,8}|[A-Z][a-z]+[A-Z][A-Za-z0-9]*)\b", query_text):
+        sym_stems.append(m.group(1))
+    sym_stems = list(dict.fromkeys(sym_stems))[:18]
+
+    # 2. Domain words (lowercase, len >= 5, excluding generic prose/math scaffolding)
+    stop = {
+        "every", "there", "exists", "where", "which", "holds", "satisfies", "satisfy",
+        "theorem", "lemma", "conjecture", "proposition", "corollary", "section",
+        "appendix", "definition", "define", "defined", "denote", "denoted", "paper",
+        "claim", "proof", "false", "counterexample", "bound", "bounds", "standard",
+        "following", "below", "above", "given", "other", "these", "those", "their",
+        "since", "because", "using", "valid", "indices", "smaller", "larger", "equal",
+        "matrix", "matrices", "graph", "graphs", "number", "numbers", "value", "values",
+        "function", "functions", "column", "columns", "entries", "entry", "first",
+    }
+    domain_words = list(
+        dict.fromkeys(
+            w.lower()
+            for w in re.findall(r"[A-Za-z]{5,}", query_text)
+            if w.lower() not in stop
+        )
+    )[:24]
+
+    if not sym_stems and not domain_words:
+        return ""
+
+    # 3. Collect candidate definition spans strictly inside prefix_text
+    candidates: list[tuple[int, int, str]] = []
+    used_spans: list[tuple[int, int]] = []
+
+    def _overlaps(a: int, b: int) -> bool:
+        return any(not (b <= ua or a >= ub) for ua, ub in used_spans)
+
+    env_pat = re.compile(
+        r"\\begin\{(definition|defn|notation|convention|terminology)\*?\}.*?\\end\{\1\*?\}",
+        re.DOTALL | re.IGNORECASE,
+    )
+    for m in env_pat.finditer(prefix_text):
+        s, e = m.start(), m.end()
+        blk = m.group(0).strip()
+        if len(blk) >= 40:
+            candidates.append((s, e, blk))
+            used_spans.append((s, e))
+
+    def_trigger = re.compile(
+        r"(?:^|\n)\s*(?:\\textbf\{)?(?:Definition|Notation|Convention)\b"
+        r"|\b(?:we\s+define|is\s+defined\s+(?:as|recursively|by)|define\s+[^\n]{1,40}\s+(?:recursively|as\s+follows|to\s+be|by)|recursively\s+as\s+follows)\b",
+        re.IGNORECASE,
+    )
+    para_pat = re.compile(r"(?:^|\n\s*\n)(.*?)(?=\n\s*\n|\Z)", re.DOTALL)
+    for m in para_pat.finditer(prefix_text):
+        s, e = m.start(1), m.end(1)
+        if _overlaps(s, e):
+            continue
+        blk = m.group(1).strip()
+        if 60 <= len(blk) <= 2600 and def_trigger.search(blk):
+            candidates.append((s, e, blk))
+            used_spans.append((s, e))
+
+    if not candidates:
+        return ""
+
+    scored: list[tuple[int, int, int, str]] = []
+    for s, e, blk in candidates:
+        sym_hits = 0
+        for stem in sym_stems:
+            pat = r"(?<![A-Za-z0-9])" + re.escape(stem) + r"(?![A-Za-z])"
+            if re.search(pat, blk):
+                sym_hits += 1
+        blk_low = blk.lower()
+        word_hits = sum(1 for w in domain_words if w in blk_low)
+        score = 3 * sym_hits + word_hits
+        if score >= 3:
+            scored.append((score, s, e, blk))
+
+    if not scored:
+        return ""
+
+    # Pick top 2 highest-scoring blocks, then restore original document order
+    scored.sort(key=lambda item: (-item[0], item[1]))
+    chosen = sorted(scored[:3], key=lambda item: item[1])
+
+    per_block = max(350, (max_chars - 30) // len(chosen))
+    parts: list[str] = []
+    for _, _, _, blk in chosen:
+        if len(blk) > per_block:
+            blk = blk[:per_block].rstrip() + "..."
+        parts.append(blk)
+    joined = "\n\n[...]\n\n".join(parts)
+    if len(joined) > max_chars:
+        joined = joined[:max_chars].rstrip() + "..."
+    return joined
+
+
 def extract_target_source_excerpt(
     paper_text: str,
     target: dict[str, Any],
     *,
     max_chars: int = 1600,
+    def_max_chars: int = 2100,
 ) -> str:
-    """Extract a verbatim ~1.5k-char passage from raw paper text around the target's source_ref/title."""
+    """Extract a verbatim ~1.5k-char passage around the target plus up to 2 matching preceding Definition blocks."""
     if not paper_text or not paper_text.strip():
         return ""
     text = paper_text
@@ -704,6 +826,12 @@ def extract_target_source_excerpt(
         snippet = "..." + snippet
     if end < len(text):
         snippet = snippet + "..."
+    if def_max_chars > 0 and start > 0:
+        def_ctx = _extract_preceding_definition_blocks(
+            text[:start], target, max_chars=def_max_chars
+        )
+        if def_ctx:
+            return f"[Preceding Definition Context]\n{def_ctx}\n\n[Target Passage]\n{snippet}"
     return snippet
 
 
@@ -739,7 +867,7 @@ def build_paper_triage_messages(
     rounds_block = "\n\n".join(round_summaries)
     excerpt_block = (
         f"\n### Verbatim Source Paper Excerpt (Fidelity Ground Truth)\n"
-        f"```text\n{source_excerpt[:1800]}\n```\n"
+        f"```text\n{source_excerpt[:4000]}\n```\n"
         if source_excerpt.strip()
         else ""
     )
@@ -766,7 +894,7 @@ def build_paper_triage_messages(
    - `"refutes_paper_polarity"` is `true`, AND
    - An executed script above actually printed a **complete, explicit concrete counterexample witness**, AND
    - You have carefully audited the script's implementation of EVERY definition and confirmed that the witness genuinely satisfies **ALL hypotheses** of the target claim (no dropped hypothesis, no misimplemented definition, no floating-point rounding illusion!) and strictly violates the conclusion, AND
-   - **VERBATIM SOURCE FIDELITY CHECK**: Cross-check the paraphrased target definitions & statement against the **Verbatim Source Paper Excerpt** above (when provided)! If the apparent counterexample only exploits a scanner paraphrase, drops a standing hypothesis/restriction present in the verbatim paper text, OR merely exploits an isolated diagram/caption typographical slip that directly contradicts the paper's explicit governing equation (e.g., an illustrative figure misprinting an extra activation while the explicit displayed formula is correct), you MUST NOT mark it `"Disproved"` — set `"verdict": "Inconclusive"`, `"witness_verified_in_output": false`, and document the notation/paraphrase discrepancy in `"triage_rationale"`.
+   - **VERBATIM SOURCE FIDELITY CHECK**: Cross-check the paraphrased target definitions, earlier foundational definitions (including `[Preceding Definition Context]` such as matrix/ordering/Kronecker conventions), & target statement against the **Verbatim Source Paper Excerpt** above (when provided)! If the apparent counterexample only exploits a scanner paraphrase, drops a standing hypothesis/restriction present in the verbatim paper text, OR merely exploits an isolated diagram/caption typographical slip that directly contradicts the paper's explicit governing equation (e.g., an illustrative figure misprinting an extra activation while the explicit displayed formula is correct), you MUST NOT mark it `"Disproved"` — set `"verdict": "Inconclusive"`, `"witness_verified_in_output": false`, and document the notation/paraphrase discrepancy in `"triage_rationale"`.
 3. If the script had a definition bug (false positive!), or only found near-misses, or timed out without verifying a complete witness, you MUST set `"verdict": "Inconclusive"` (or `"Confirmed"` if there is strong evidence/proof it holds) and explain the gap in `"triage_rationale"`.
 4. If `"verdict": "Disproved"`:
    - Also check whether the SAME witness refutes the `"downstream_statement"` (set `"downstream_refuted": true/false`).
