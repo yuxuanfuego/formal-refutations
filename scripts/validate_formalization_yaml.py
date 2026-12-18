@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Strict validator for v0.4 `formalization.yaml` files under `papers/<paper_id>/`.
+"""Strict validator for v0.4 `formalization.yaml` files recursively under `papers/`.
 
 Checks schema completeness, arXiv version hygiene, standard-axiom compliance,
 and cross-file parity with sibling `lean-toolchain` and `verification_report.json`.
@@ -164,9 +164,14 @@ def main(argv: list[str] | None = None) -> int:
     grp.add_argument(
         "--all",
         action="store_true",
-        help="Validate all formalization.yaml files under papers/ and refutations/",
+        help="Validate all formalization.yaml files recursively under papers/",
     )
-    parser.add_argument("--papers-root", type=Path, default=None, help="Override root directory to scan recursively")
+    parser.add_argument(
+        "--papers-root",
+        type=Path,
+        default=REPO_ROOT / "papers",
+        help="Override root directory to scan recursively (default: papers/)",
+    )
     parser.add_argument("--no-parity", action="store_true", help="Skip sibling file parity checks")
     args = parser.parse_args(argv)
 
@@ -181,16 +186,9 @@ def main(argv: list[str] | None = None) -> int:
         return found
 
     if args.all:
-        if args.papers_root is not None:
-            targets = _collect_yamls(args.papers_root)
-        else:
-            targets = sorted(
-                _collect_yamls(REPO_ROOT / "papers")
-                + _collect_yamls(REPO_ROOT / "refutations")
-            )
+        targets = _collect_yamls(args.papers_root)
         if not targets:
-            scope = args.papers_root or REPO_ROOT
-            print(f"No formalization.yaml files found under {scope}")
+            print(f"No formalization.yaml files found under {args.papers_root}")
             return 0
     else:
         targets = [args.yaml_file]

@@ -111,14 +111,14 @@ jobs:
           cd templates/lean4-mathlib
           lake exe cache get
 
-      - name: Link shared Mathlib cache into papers/, refutations/, and solutions/
+      - name: Link shared Mathlib cache into papers/ and solutions/
         run: |
           PKG_DIR="$PWD/templates/lean4-mathlib/.lake/packages"
-          for d in papers/* refutations/*/*; do
-            [ -f "$d/lakefile.toml" ] || continue
+          while IFS= read -r lf; do
+            d="$(dirname "$lf")"
             mkdir -p "$d/.lake"
             ln -sfn "$PKG_DIR" "$d/.lake/packages"
-          done
+          done < <(find papers -type f -name lakefile.toml -not -path '*/.lake/*' -not -path '*/.source/*' | sort)
           for d in solutions/*/*/lean; do
             [ -f "$d/lakefile.toml" ] || continue
             mkdir -p "$d/.lake"
@@ -128,13 +128,19 @@ jobs:
       - name: Run full unit & Lean 4 integration test suite
         run: python -m unittest discover -s tests -v
 
-      - name: Audit all formalized papers and refutations (lake build + KernelCheck + axioms + runLinter)
+      - name: Audit all formalized papers (lake build + KernelCheck + axioms + runLinter)
         run: |
-          for d in papers/* refutations/*/*; do
-            [ -f "$d/lakefile.toml" ] || continue
+          count=0
+          while IFS= read -r lf; do
+            d="$(dirname "$lf")"
+            count=$((count + 1))
             echo "=== Auditing $d ==="
             python scripts/audit_lean.py "$d"
-          done
+          done < <(find papers -type f -name lakefile.toml -not -path '*/.lake/*' -not -path '*/.source/*' | sort)
+          if [ "$count" -eq 0 ]; then
+            echo "ERROR: no Lean paper projects discovered under papers/"
+            exit 1
+          fi
 
       - name: Run 8-gate Proven/Disproved audit across all TLMC submissions
         run: python -m pipeline tlmc verify --all

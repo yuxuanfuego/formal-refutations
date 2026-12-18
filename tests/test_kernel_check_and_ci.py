@@ -53,11 +53,11 @@ class TestSourcePolicyAndSchema(unittest.TestCase):
         self.assertTrue(any("set_option" in m for m in pf_issues), pf_issues)
 
     def test_formalization_yaml_validator_and_parity(self) -> None:
-        # Real checked-in paper must pass cleanly
-        real_yaml = REPO_ROOT / "papers" / "arxiv_2612_16887" / "formalization.yaml"
-        if real_yaml.exists():
-            res = validate_formalization_yaml(real_yaml, check_parity=True)
-            self.assertTrue(res["ok"], f"Real paper formalization.yaml failed: {res}")
+        # Real checked-in papers discovered recursively under papers/ must all pass cleanly
+        real_yaml = REPO_ROOT / "papers" / "standalone" / "arxiv_2612_16887" / "formalization.yaml"
+        self.assertTrue(real_yaml.exists(), f"Expected checked-in formalization.yaml at {real_yaml}")
+        res = validate_formalization_yaml(real_yaml, check_parity=True)
+        self.assertTrue(res["ok"], f"Real paper formalization.yaml failed: {res}")
 
         with tempfile.TemporaryDirectory(prefix="test_fyaml_") as tmp:
             pdir = Path(tmp)

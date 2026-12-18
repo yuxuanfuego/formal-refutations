@@ -63,5 +63,5 @@ The formalization faithfully captures the paper's definitions, parity identity, 
 lake exe cache get
 lake build
 lake env lean -DwarningAsError=true Paper/Main.lean Paper.lean
-python3 ../../scripts/audit_lean.py .
+python3 ../../../scripts/audit_lean.py .
 ```

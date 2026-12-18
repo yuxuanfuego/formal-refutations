@@ -33,7 +33,7 @@ Every Lean 4 artifact in `papers/` or `solutions/` must pass all automated gates
 3. **Standard kernel axioms only**: `scripts/audit_lean.py` verifies via Lean 4 kernel reflection (`Lean.collectAxioms`) that all declarations use only `{propext, Classical.choice, Quot.sound}` and checks proof terms against totalization junk-value lemmas (e.g., `Nat.div_zero`, `Nat.sub_self`).
 4. **Official Lean / Batteries linter**: `Batteries.Tactic.Lint` (`runLinter`, 15 linters) must report **0 issues**.
 5. **Metadata & zero path leaks**:
-   - Every paper under `papers/<paper_id>/` must include a valid `formalization.yaml` passing `python scripts/validate_formalization_yaml.py --all`.
+   - Every paper under `papers/` (e.g., `papers/formal_papers_2026/<category>/<paper_id>/` or `papers/standalone/<paper_id>/`) must include a valid `formalization.yaml` passing `python scripts/validate_formalization_yaml.py --all`.
    - Never commit `.env`, `.source/`, `.lake/`, `.tlmc_work/`, local environment scripts (`env.sh`), or machine-specific absolute paths (`/home/...`, `/Users/...`, `/media/...`).
 
 ## 3. Adding a New Paper Formalization or Counterexample
@@ -48,10 +48,10 @@ Every Lean 4 artifact in `papers/` or `solutions/` must pass all automated gates
    ```
 2. Verify the project end-to-end:
    ```bash
-   python scripts/audit_lean.py papers/arxiv_2601_xxxxx
-   python scripts/validate_formalization_yaml.py papers/arxiv_2601_xxxxx/formalization.yaml
+   python scripts/audit_lean.py papers/standalone/arxiv_2601_xxxxx
+   python scripts/validate_formalization_yaml.py papers/standalone/arxiv_2601_xxxxx/formalization.yaml
    ```
-3. Document the source paper, license/attribution (e.g., arXiv CC-BY-4.0), and semantic alignment (or counterexample bridge) in `papers/arxiv_2601_xxxxx/README.md`.
+3. Document the source paper, license/attribution (e.g., arXiv CC-BY-4.0), and semantic alignment (or counterexample bridge) in `papers/standalone/arxiv_2601_xxxxx/README.md`.
 
 ## 4. Running the Test Suite Before Opening a PR
 

@@ -85,5 +85,5 @@ The central definitions and proved structural results—McCranie's conjecture, t
 lake exe cache get
 lake build
 lake env lean -DwarningAsError=true Paper/Main.lean Paper.lean
-python3 ../../scripts/audit_lean.py .
+python3 ../../../../scripts/audit_lean.py .
 ```

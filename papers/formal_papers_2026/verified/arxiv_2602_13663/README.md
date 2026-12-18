@@ -93,5 +93,5 @@ The main constructions and non-equality results are faithfully represented, incl
 lake exe cache get
 lake build
 lake env lean -DwarningAsError=true Paper/Main.lean Paper.lean
-python3 ../../scripts/audit_lean.py .
+python3 ../../../../scripts/audit_lean.py .
 ```

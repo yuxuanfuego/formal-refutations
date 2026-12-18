@@ -307,16 +307,29 @@ class TestBuildGoogleTargetQueuesSynthetic(unittest.TestCase):
         )
         self.assertEqual((nov3, d3), ("older_literature", -3.0))
 
-    def test_find_local_repo_papers_scans_refutations(self) -> None:
+    def test_find_local_repo_papers_scans_nested_papers(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            (root / "papers" / "arxiv_2601_12599").mkdir(parents=True)
-            (root / "refutations" / "open_conjectures" / "arxiv_2610_08599").mkdir(parents=True)
-            (root / "refutations" / "premise_and_errata" / "arxiv_2606_16571").mkdir(parents=True)
-            done = fgt._find_local_repo_papers(root / "papers")
-            self.assertIn("2601.12599", done)
+            papers = root / "papers"
+            (papers / "formal_papers_2026" / "open_conjectures" / "arxiv_2610_08599").mkdir(parents=True)
+            (papers / "formal_papers_2026" / "premise_and_errata" / "arxiv_2606_16571").mkdir(parents=True)
+            (papers / "formal_papers_2026" / "verified" / "arxiv_2601_12599").mkdir(parents=True)
+            (papers / "standalone" / "arxiv_2612_16887").mkdir(parents=True)
+            # Also verify non-arXiv custom projects with lakefile.toml are discovered and .lake is ignored
+            custom = papers / "standalone" / "custom_proj"
+            (custom / ".lake" / "packages" / "arxiv_9999_99999").mkdir(parents=True)
+            (custom / "lakefile.toml").write_text('name = "custom"\n', encoding="utf-8")
+
+            done = fgt._find_local_repo_papers(papers)
             self.assertIn("2610.08599", done)
             self.assertIn("2606.16571", done)
+            self.assertIn("2601.12599", done)
+            self.assertIn("2612.16887", done)
+            self.assertIn("custom_proj", done)
+            self.assertNotIn("formal_papers_2026", done)
+            self.assertNotIn("open_conjectures", done)
+            self.assertNotIn("standalone", done)
+            self.assertNotIn("9999.99999", done)
 
 
 if __name__ == "__main__":

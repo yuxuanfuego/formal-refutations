@@ -26,13 +26,13 @@ English · [简体中文](README_ZH.md)
 
 In Section 4 of Bjorkman, English & Koch (*Cost-Benefit Analysis for PMU Placement in Power Grids*, [`arXiv:2601.19775v1`](https://arxiv.org/abs/2601.19775v1)), the authors conjecture a marginal observation lower bound for graphs with $\underline{f}(G) \ge 4$ and derive a $\beta$-best threshold for minimum power dominating sets. In `google-deepmind/formal-papers-2026` (`arxiv/2601.19775`), that conjecture is assumed as an unproved hypothesis `LargeMinFortMarginalObsConjecture` to prove two conditional theorems.
 
-In [`refutations/open_conjectures/arxiv_2601_19775/`](refutations/open_conjectures/arxiv_2601_19775/), we construct a **24-vertex connected graph `G24`** (`Hub + AG(2, 3) + 2 parallel-class guards`, 56 edges, $\delta(G_{24}) = 4$) and verify three results in pure Mathlib (`0 sorry`, `0 native_decide`, `0 bv_decide`, standard 3 axioms, 15 official linters with `0` issues):
+In [`papers/formal_papers_2026/open_conjectures/arxiv_2601_19775/`](papers/formal_papers_2026/open_conjectures/arxiv_2601_19775/), we construct a **24-vertex connected graph `G24`** (`Hub + AG(2, 3) + 2 parallel-class guards`, 56 edges, $\delta(G_{24}) = 4$) and verify three results in pure Mathlib (`0 sorry`, `0 native_decide`, `0 bv_decide`, standard 3 axioms, 15 official linters with `0` issues):
 
 - **Premise refuted** (`not_largeMinFortMarginalObsConjecture`): `G24` satisfies $\underline{f} = 6 \ge 4$ and $\gamma_P = 3 \ge 2$ with $\mathrm{maxObs} = [0, 15, 18, 24]$, so $\mathrm{MObs}(2) = 3 < 4$.
-- **Upstream conditional theorems proved vacuous** ([`BridgeCheck.lean`](refutations/open_conjectures/arxiv_2601_19775/Paper/BridgeCheck.lean)): 12 definitional `rfl`/`Iff.rfl` bridges confirm verbatim equivalence with `formal-papers-2026` and establish `False → ...`.
+- **Upstream conditional theorems proved vacuous** ([`BridgeCheck.lean`](papers/formal_papers_2026/open_conjectures/arxiv_2601_19775/Paper/BridgeCheck.lean)): 12 definitional `rfl`/`Iff.rfl` bridges confirm verbatim equivalence with `formal-papers-2026` and establish `False → ...`.
 - **Downstream $\beta$-best threshold refuted directly** (`not_section_4_beta_threshold_unconditional`): at the Section 4 threshold $\beta = 1/5$ (and all $\beta \in [1/5, 2/9)$), the single-PMU hub $\{0\}$ achieves cost $2.8 < 3$, strictly beating every minimum power dominating set.
 
-| Aspect | `formal-papers-2026` (`arxiv/2601.19775`) | `lean4-math-agent` ([`refutations/open_conjectures/arxiv_2601_19775/`](refutations/open_conjectures/arxiv_2601_19775/)) |
+| Aspect | `formal-papers-2026` (`arxiv/2601.19775`) | `lean4-math-agent` ([`papers/formal_papers_2026/open_conjectures/arxiv_2601_19775/`](papers/formal_papers_2026/open_conjectures/arxiv_2601_19775/)) |
 |---|---|---|
 | Section 4 conjecture | Assumed as unproved hypothesis `hconj` | **Refuted** via 24-vertex connected graph `G24` |
 | Downstream $\beta$-threshold | Conditional proof (`False → ...`) | **Unconditionally refuted** ($C(\{0\}) = 2.8 < 3$ at $\beta = 1/5$) |
@@ -42,8 +42,8 @@ In [`refutations/open_conjectures/arxiv_2601_19775/`](refutations/open_conjectur
 Verify locally:
 
 ```bash
-cd refutations/open_conjectures/arxiv_2601_19775 && lake exe cache get && lake build
-cd ../../.. && python scripts/audit_lean.py refutations/open_conjectures/arxiv_2601_19775
+cd papers/formal_papers_2026/open_conjectures/arxiv_2601_19775 && lake exe cache get && lake build
+cd ../../../.. && python scripts/audit_lean.py papers/formal_papers_2026/open_conjectures/arxiv_2601_19775
 ```
 
 ---
@@ -77,7 +77,7 @@ cd templates/lean4-mathlib && lake exe cache get && cd ../..
 
 # 3. Verify offline metadata, audit a paper, and run the test suite
 python scripts/validate_formalization_yaml.py --all
-python scripts/audit_lean.py papers/arxiv_2602_13663
+python scripts/audit_lean.py papers/formal_papers_2026/verified/arxiv_2602_13663
 python -m unittest discover -s tests -v
 ```
 
@@ -116,34 +116,41 @@ python -m pipeline tlmc solve --conjecture-id 00000009493 --github-id <your_gith
 
 Every project below passes `scripts/audit_lean.py` (`KernelCheck=OK`, `0 sorry`, standard 3 axioms, 15 official linters `0` issues) and `scripts/validate_formalization_yaml.py --all`. Full provenance is logged in each project's `formalization.yaml`.
 
-### 1. Open Conjecture Refutations (`refutations/open_conjectures/` — 2 Google-Unproved Conjectures Refuted)
+### 1. Benchmarks Against Google `formal-papers-2026` (`papers/formal_papers_2026/` — 7 Papers)
+
+#### Open Conjecture Refutations (`papers/formal_papers_2026/open_conjectures/` — 2 Google-Unproved Conjectures Refuted)
 
 Conjectures left unproved under `## Conditional Hypotheses` in `google-deepmind/formal-papers-2026`, independently refuted by our dual-track engine with verbatim compiler-checked `BridgeCheck` proofs:
 
 | Paper | Area | Scope (Pure Mathlib) | Refutation Highlight |
 |---|---|---|---|
-| [`arXiv:2601.19775v1`](refutations/open_conjectures/arxiv_2601_19775/) | Combinatorics | 4 modules · 2,129 lines · 59 decls | **Refutes Section 4 conjecture & $\beta$-threshold** via `G24` + 12 `rfl` `BridgeCheck` proofs (proving upstream conditional theorems vacuous) |
-| [`arXiv:2610.08599v1`](refutations/open_conjectures/arxiv_2610_08599/) | Spectral Graph Theory | 3 modules · 2,592 lines · 62 decls | **Blind 8-vertex refutation** of Google-unproved Conjecture 5.5 (`ConjDQDilworth`) via `C(1,...,1)` + `BridgeCheck` + kernel-proved **strict $n \le 7$ minimality (63 graphs) & $n \le 8$ uniqueness (127 graphs)** |
+| [`arXiv:2601.19775v1`](papers/formal_papers_2026/open_conjectures/arxiv_2601_19775/) | Combinatorics | 4 modules · 2,129 lines · 59 decls | **Refutes Section 4 conjecture & $\beta$-threshold** via `G24` + 12 `rfl` `BridgeCheck` proofs (proving upstream conditional theorems vacuous) |
+| [`arXiv:2610.08599v1`](papers/formal_papers_2026/open_conjectures/arxiv_2610_08599/) | Spectral Graph Theory | 3 modules · 2,592 lines · 62 decls | **Blind 8-vertex refutation** of Google-unproved Conjecture 5.5 (`ConjDQDilworth`) via `C(1,...,1)` + `BridgeCheck` + kernel-proved **strict $n \le 7$ minimality (63 graphs) & $n \le 8$ uniqueness (127 graphs)** |
 
-### 2. Premise & Errata Refutations (`refutations/premise_and_errata/` — Tighter Minimum-Order Counterexamples)
+#### Premise & Errata Refutations (`papers/formal_papers_2026/premise_and_errata/` — Tighter Minimum-Order Counterexample)
 
 Statement/premise bugs independently discovered via blind screening and sharpened to minimum possible order:
 
 | Paper | Area | Scope (Pure Mathlib) | Highlight |
 |---|---|---|---|
-| [`arXiv:2606.16571v2`](refutations/premise_and_errata/arxiv_2606_16571/) | Digraph Theory | 2 modules · 662 lines · 22 decls | **Autonomous 5-vertex refutation** of Conjecture 1.1 (`sink-free` outgoing 2-kernel) + `BridgeCheck` + strict $n=5$ minimality proof (tighter than Google's 7-vertex witness) |
+| [`arXiv:2606.16571v2`](papers/formal_papers_2026/premise_and_errata/arxiv_2606_16571/) | Digraph Theory | 2 modules · 662 lines · 22 decls | **Autonomous 5-vertex refutation** of Conjecture 1.1 (`sink-free` outgoing 2-kernel) + `BridgeCheck` + strict $n=5$ minimality proof (tighter than Google's 7-vertex witness) |
 
-### 3. Forward Paper Formalizations (`papers/` — 7 Papers Across 6 Fields, Pure Mathlib)
+#### Verified Forward Formalizations (`papers/formal_papers_2026/verified/` — 4 Papers, Pure Mathlib)
 
 | Paper | Area | Scope (Pure Mathlib) | Highlight |
 |---|---|---|---|
-| [`arXiv:2602.13663v2`](papers/arxiv_2602_13663/) | Set / Graph Theory | 1 file · 206 lines · 10 decls | **100% zero-assist autonomous (9/9)**; <1/4 code size of `formal-papers-2026` (8.4 vs 36.7 KB) |
-| [`arXiv:2606.10331v4`](papers/arxiv_2606_10331/) | Number Theory | 3 files · 1,864 lines · 63 decls | Full 166 Appendix A solutions + **20 compiler-checked `BridgeCheck` theorems** |
-| [`arXiv:2601.12599v1`](papers/arxiv_2601_12599/) | Ring Theory | 1 file · 2,003 lines · 19 decls | Elementary ring commutativity (`n ∈ {2,3,4,5,7}`, `2^i+2^j`, Herstein `n=2,4,8`) |
-| [`arXiv:2609.14610v1`](papers/arxiv_2609_14610/) | Statistics | 1 file · 2,470 lines · 22 decls | Both directions of $S_d^F = P_d \iff d \le 5$ from first principles |
-| [`arXiv:2610.30174v1`](papers/arxiv_2610_30174/) | Graph Theory | 1 file · 845 lines · 18 decls | Potential-function proof of additive chromatic number $\eta(G) \le \Delta(G)+1$ |
-| [`arXiv:2612.05052v1`](papers/arxiv_2612_05052/) | Functional Analysis | 1 file · 1,275 lines · 13 decls | Real Hilbert space Friedrichs angle duality $c(M,N)=c(M^\perp,N^\perp)$ |
-| [`arXiv:2612.16887v1`](papers/arxiv_2612_16887/) | Combinatorics | 1 file · 9 decls | End-to-end automated Eventown theorem formalization |
+| [`arXiv:2602.13663v2`](papers/formal_papers_2026/verified/arxiv_2602_13663/) | Set / Graph Theory | 1 file · 206 lines · 10 decls | **100% zero-assist autonomous (9/9)**; <1/4 code size of `formal-papers-2026` (8.4 vs 36.7 KB) |
+| [`arXiv:2606.10331v4`](papers/formal_papers_2026/verified/arxiv_2606_10331/) | Number Theory | 3 files · 1,864 lines · 63 decls | Full 166 Appendix A solutions + **20 compiler-checked `BridgeCheck` theorems** |
+| [`arXiv:2601.12599v1`](papers/formal_papers_2026/verified/arxiv_2601_12599/) | Ring Theory | 1 file · 2,003 lines · 19 decls | Elementary ring commutativity (`n ∈ {2,3,4,5,7}`, `2^i+2^j`, Herstein `n=2,4,8`) |
+| [`arXiv:2609.14610v1`](papers/formal_papers_2026/verified/arxiv_2609_14610/) | Statistics | 1 file · 2,470 lines · 22 decls | Both directions of $S_d^F = P_d \iff d \le 5$ from first principles |
+
+### 2. Standalone Forward Formalizations (`papers/standalone/` — 3 Independent Papers Not in `formal-papers-2026`)
+
+| Paper | Area | Scope (Pure Mathlib) | Highlight |
+|---|---|---|---|
+| [`arXiv:2610.30174v1`](papers/standalone/arxiv_2610_30174/) | Graph Theory | 1 file · 845 lines · 18 decls | Potential-function proof of additive chromatic number $\eta(G) \le \Delta(G)+1$ |
+| [`arXiv:2612.05052v1`](papers/standalone/arxiv_2612_05052/) | Functional Analysis | 1 file · 1,275 lines · 13 decls | Real Hilbert space Friedrichs angle duality $c(M,N)=c(M^\perp,N^\perp)$ |
+| [`arXiv:2612.16887v1`](papers/standalone/arxiv_2612_16887/) | Combinatorics | 1 file · 9 decls | End-to-end automated Eventown theorem formalization |
 
 <details>
 <summary><strong>TLMC Reference Submissions (<code>solutions/</code> — 6 PRs, 48/48 Compliance Gates Passing)</strong></summary>
@@ -168,10 +175,12 @@ lean4-math-agent/
 ├── assets/          # Architecture schematics
 ├── pipeline/        # Dual-track counterexample explorer, modular prover & TLMC CLI
 ├── scripts/         # KernelCheck / linter auditor, schema validator, scaffolder & Google target filter
-├── refutations/
-│   ├── open_conjectures/    # Google-unproved open conjectures independently refuted + BridgeCheck
-│   └── premise_and_errata/  # Premise/errata refutations & tighter minimum-order counterexamples
-├── papers/          # Standalone pure-Mathlib forward paper formalizations
+├── papers/
+│   ├── formal_papers_2026/
+│   │   ├── open_conjectures/    # Google-unproved open conjectures independently refuted + BridgeCheck
+│   │   ├── premise_and_errata/  # Premise/errata refutations & tighter minimum-order counterexamples
+│   │   └── verified/            # Pure-Mathlib forward formalizations benchmarked against formal-papers-2026
+│   └── standalone/              # Independent pure-Mathlib forward paper formalizations
 ├── solutions/       # Verified TLMC reference submission packages
 ├── templates/       # Shared Lean 4.36 + Mathlib & TLMC submission templates
 └── tests/           # 49 unit and real Lean 4 integration tests

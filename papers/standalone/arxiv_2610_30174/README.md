@@ -31,6 +31,6 @@ The paper proves that every finite simple graph $G$ admits an additive coloring 
 lake exe cache get
 lake build
 lake env lean -DwarningAsError=true Paper/Main.lean Paper.lean
-python3 ../../scripts/audit_lean.py .
-python3 ../../scripts/validate_formalization_yaml.py formalization.yaml
+python3 ../../../scripts/audit_lean.py .
+python3 ../../../scripts/validate_formalization_yaml.py formalization.yaml
 ```

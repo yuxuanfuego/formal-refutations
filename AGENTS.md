@@ -26,7 +26,7 @@ Before any Lean 4 artifact is considered complete, it MUST satisfy all of the fo
 
 - `pipeline/`: Core Python orchestration (`verify_paper.py`, `explorer.py`, `staged_prover.py`, `modular_prover.py`, `mathlib_search.py`, `llm_client.py`, `lean_runner.py`, `tlmc_*.py`).
 - `scripts/`: Standalone compliance & scaffolding CLIs (`audit_lean.py`, `validate_formalization_yaml.py`, `new_project.py`).
-- `papers/<paper_id>/`: Standalone Lake project (`lakefile.toml`, `lean-toolchain`, `formalization.yaml`, `Paper/*.lean`, `README.md`).
+- `papers/` (`formal_papers_2026/{open_conjectures,premise_and_errata,verified}/<paper_id>/` and `standalone/<paper_id>/`): Standalone Lake projects (`lakefile.toml`, `lean-toolchain`, `formalization.yaml`, `Paper/*.lean`, `README.md`), discovered recursively by CI and scripts.
 - `solutions/<11-digit-id>/<github_id>_submission_<YYYYMMDDHHMMSS>/`: Standalone TLMC submission (`lean/`, `verify.py`, `proof.tex`, `proof.pdf`, `README.md`, `verification.txt`).
 
 ---
