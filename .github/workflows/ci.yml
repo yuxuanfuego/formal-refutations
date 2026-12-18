@@ -62,7 +62,8 @@ jobs:
             tests.test_v05_upgrades.TestV05ModularMultiFileProver.test_plan_module_partition_three_modules \
             tests.test_v05_upgrades.TestV05OfficialLinterAndBlindBackTranslation.test_blind_backtranslation_strips_leaks_and_catches_misformalization \
             tests.test_dual_track.TestDualTrackExplorerUnit \
-            tests.test_filter_google_targets -v
+            tests.test_filter_google_targets \
+            tests.test_bridge_prover -v
 
   lean-kernel-audit-and-tlmc:
     name: Lean 4 KernelCheck Audit, Papers & TLMC 8-Gate CI

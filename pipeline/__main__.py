@@ -1,6 +1,7 @@
 """Unified CLI entrypoint for `lean4-math-agent`:
 
   python -m pipeline paper ...         # Automated Lean 4 paper verification
+  python -m pipeline bridge ...        # Post-hoc automated BridgeCheck prover
   python -m pipeline tlmc verify ...   # 8-Gate TLMC Proven/Disproved validator
   python -m pipeline tlmc solve ...    # Automated TLMC Proven/Disproved solver
 """
@@ -16,6 +17,7 @@ def main(argv: list[str] | None = None) -> int:
         print(
             "Usage:\n"
             "  python -m pipeline paper [verify_paper options...]\n"
+            "  python -m pipeline bridge --project DIR --google-file FILE [--target-decl NAME ...]\n"
             "  python -m pipeline tlmc verify [--submission DIR | --all] [--llm-audit] ...\n"
             "  python -m pipeline tlmc solve  --conjecture-id ID [--verdict auto|proven|disproved] ...\n"
         )
@@ -32,12 +34,17 @@ def main(argv: list[str] | None = None) -> int:
         finally:
             sys.argv = old_argv
 
+    if cmd == "bridge":
+        from pipeline import bridge_prover
+
+        return bridge_prover.main(rest)
+
     if cmd == "tlmc":
         from pipeline import tlmc_pipeline
 
         return tlmc_pipeline.main(rest)
 
-    print(f"Unknown pipeline subcommand: {cmd!r} (expected 'paper' or 'tlmc')", file=sys.stderr)
+    print(f"Unknown pipeline subcommand: {cmd!r} (expected 'paper', 'bridge', or 'tlmc')", file=sys.stderr)
     return 2
 
 
