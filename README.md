@@ -10,7 +10,7 @@
 [![Mathlib](https://img.shields.io/badge/Mathlib-Pure-141414?style=flat-square)](templates/lean4-mathlib/lakefile.toml)
 [![Python](https://img.shields.io/badge/Python-3.10%2B-141414?style=flat-square)](pyproject.toml)
 
-🌐 English · [简体中文](README_ZH.md)
+**[🇬🇧 English](README.md) | [🇨🇳 简体中文](README_ZH.md)**
 
 </div>
 
@@ -93,7 +93,7 @@ python scripts/audit_lean.py papers/formal_papers_2026/verified/arxiv_2602_13663
 python -m unittest discover -s tests -v
 ```
 
-🔑 To run automated proving or counterexample search, configure any **OpenAI-compatible** endpoint (OpenAI, DeepSeek, OpenRouter, MiniMax, local vLLM, etc.):
+🔑 To run automated proving or counterexample search, configure any **OpenAI-compatible** endpoint (OpenAI, Gemini, Anthropic, MiniMax, DeepSeek, local vLLM, etc.):
 
 ```bash
 cp .env.example .env
