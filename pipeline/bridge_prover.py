@@ -31,6 +31,7 @@ from pipeline.lean_runner import (
 from pipeline.llm_client import MiniMaxClient, extract_code_block
 from pipeline.mathlib_search import (
     collect_v436_migration_hints,
+    format_grounding_context,
     infer_missing_safe_imports,
     resolve_compiler_unknowns,
 )
@@ -204,7 +205,7 @@ def build_bridge_init_messages(
 ) -> list[dict[str, str]]:
     """Build initial prompt asking MiniMax-M4 to write a complete pure-Mathlib `BridgeCheck.lean`."""
     local_blocks = "\n\n".join(
-        f"### Local Proved Module `{mod}` (`{rel}`)\n```lean\n{_truncate_text(src, 12000)}\n```"
+        f"### Local Proved Module `{mod}` (`{rel}`)\n```lean\n{_truncate_text(src, 20000)}\n```"
         for mod, rel, src in local_modules
     )
     local_imports = "\n".join(f"public import {mod}" for mod, _, _ in local_modules)
@@ -302,6 +303,7 @@ def run_bridge_prover(
     reasoning_effort: str | None = None,
     max_total_tokens: int = 0,
     skip_audit: bool = False,
+    resume: bool = False,
     client_override: Any | None = None,
 ) -> dict[str, Any]:
     """Autonomously generate, compile, repair, and 5-layer audit `Paper/BridgeCheck.lean` using MiniMax-M4."""
@@ -335,32 +337,39 @@ def run_bridge_prover(
             if not b_dep.ok:
                 raise RuntimeError(
                     f"Existing local dependency `{mod_name}` failed to build before bridge generation:\n"
-                    f"{format_diagnostics_for_llm(b_dep)}"
+                    f"{format_diagnostics_for_llm(b_dep, '')}"
                 )
 
     t0 = time.monotonic()
     eff = reasoning_effort or "medium"
-    print(
-        f"[Bridge 1/3] Generating `{out_module}` with {client.model} "
-        f"(local modules={[m for m, _, _ in local_modules]}, targets={target_decls or ['all']}) ...",
-        flush=True,
-    )
-
-    init_msgs = build_bridge_init_messages(
-        local_modules=local_modules,
-        upstream_context=upstream_context,
-        target_decls=list(target_decls or []),
-        out_module=out_module,
-        extra_instructions=extra_instructions,
-    )
-    resp = client.chat(
-        init_msgs,
-        temperature=temperature,
-        max_tokens=24576,
-        reasoning_effort=eff,
-        progress_label="bridge#init",
-    )
-    current_code = extract_code_block(resp["content"], lang="lean").strip() + "\n"
+    init_eff = reasoning_effort or "low"
+    if resume and out_path.is_file() and out_path.read_text(encoding="utf-8", errors="replace").strip():
+        current_code = out_path.read_text(encoding="utf-8", errors="replace").strip() + "\n"
+        print(
+            f"[Bridge 1/3] Resuming existing `{out_module}` ({len(current_code)} chars) with {client.model} ...",
+            flush=True,
+        )
+    else:
+        print(
+            f"[Bridge 1/3] Generating `{out_module}` with {client.model} "
+            f"(local modules={[m for m, _, _ in local_modules]}, targets={target_decls or ['all']}) ...",
+            flush=True,
+        )
+        init_msgs = build_bridge_init_messages(
+            local_modules=local_modules,
+            upstream_context=upstream_context,
+            target_decls=list(target_decls or []),
+            out_module=out_module,
+            extra_instructions=extra_instructions,
+        )
+        resp = client.chat(
+            init_msgs,
+            temperature=temperature,
+            max_tokens=32768,
+            reasoning_effort=init_eff,
+            progress_label="bridge#init",
+        )
+        current_code = extract_code_block(resp["content"], lang="lean").strip() + "\n"
 
     best_code = current_code
     best_diag_count = 10**9
@@ -415,11 +424,11 @@ def run_bridge_prover(
             break
 
         diag_count = len(chk.diagnostics) or 1
-        diag_text = format_diagnostics_for_llm(chk)
+        diag_text = format_diagnostics_for_llm(chk, current_code)
         last_diag_text = diag_text
 
         # Auto-inject missing safe non-public Mathlib imports once if detected
-        missing_imps = infer_missing_safe_imports(diag_text, current_code)
+        missing_imps = infer_missing_safe_imports(chk, current_code)
         if missing_imps:
             patched = _inject_missing_imports(current_code, missing_imps)
             if patched != current_code:
@@ -437,8 +446,9 @@ def run_bridge_prover(
                     break
                 if len(chk2.diagnostics) < diag_count:
                     current_code = patched
+                    chk = chk2
                     diag_count = len(chk2.diagnostics) or 1
-                    diag_text = format_diagnostics_for_llm(chk2)
+                    diag_text = format_diagnostics_for_llm(chk2, patched)
                     last_diag_text = diag_text
 
         # Best-candidate regression guard
@@ -454,17 +464,13 @@ def run_bridge_prover(
             repair_base = best_code
 
         # Dynamic Mathlib v4.36.0 hints
-        hint_parts: list[str] = []
+        mathlib_hints = ""
         try:
-            unknowns = resolve_compiler_unknowns(diag_text)
-            if unknowns:
-                hint_parts.append(unknowns)
+            decl_hits, mod_sugs = resolve_compiler_unknowns(chk.combined_output)
+            mig = collect_v436_migration_hints(chk.combined_output)
+            mathlib_hints = format_grounding_context(decl_hits, mod_sugs, migration_notes=mig)
         except Exception:
             pass
-        mig = collect_v436_migration_hints(diag_text)
-        if mig:
-            hint_parts.append("\n".join(f"- {h}" for h in mig))
-        mathlib_hints = "\n\n".join(p for p in hint_parts if p.strip())
 
         print(
             f"      [Bridge {attempt}/{max_iters}] Lean check FAILED ({diag_count} diags, best={best_diag_count}, {chk.duration_sec:.2f}s)",
@@ -521,7 +527,7 @@ def run_bridge_prover(
                     "duration_sec": round(time.monotonic() - t0, 2),
                     "usage": client.usage_summary(),
                     "error": "Full lake build failed after registering BridgeCheck.",
-                    "last_diagnostics": format_diagnostics_for_llm(b_full),
+                    "last_diagnostics": format_diagnostics_for_llm(b_full, current_code),
                 }
 
             print(f"[Bridge 3/3] Running 5-layer compliance audit (round {lint_round + 1}) ...", flush=True)
@@ -614,6 +620,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--reasoning-effort", default=None, help="Optional reasoning effort")
     parser.add_argument("--max-total-tokens", type=int, default=0, help="Optional cumulative token budget cap")
     parser.add_argument("--skip-audit", action="store_true", help="Skip final 5-layer audit_lean.py gate")
+    parser.add_argument("--resume", action="store_true", help="Resume compiler repair from existing BridgeCheck.lean")
     args = parser.parse_args(argv)
 
     res = run_bridge_prover(
@@ -630,6 +637,7 @@ def main(argv: list[str] | None = None) -> int:
         reasoning_effort=args.reasoning_effort,
         max_total_tokens=args.max_total_tokens,
         skip_audit=args.skip_audit,
+        resume=args.resume,
     )
     out_rep = args.project.resolve() / ".source" / "bridge_report.json"
     out_rep.parent.mkdir(parents=True, exist_ok=True)

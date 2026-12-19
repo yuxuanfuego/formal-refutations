@@ -133,5 +133,71 @@ class TestBridgeProverUnit(unittest.TestCase):
             self.assertIn("/-- Bridge proof. -/", (proj / "Paper" / "BridgeCheck.lean").read_text(encoding="utf-8"))
 
 
+
+    def test_run_bridge_prover_compiler_failure_repair_and_resume(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            proj = root / "proj"
+            (proj / "Paper").mkdir(parents=True)
+            (proj / "Paper.lean").write_text("module\n\npublic import Paper.Main\n", encoding="utf-8")
+            (proj / "Paper" / "Main.lean").write_text(
+                "module\n@[expose] public section\nnamespace Paper\ntheorem main_ok : True := trivial\nend Paper\n",
+                encoding="utf-8",
+            )
+            # Pre-seed an existing draft BridgeCheck.lean to test --resume + real failed BuildResult path
+            (proj / "Paper" / "BridgeCheck.lean").write_text(
+                "module\npublic import Paper.Main\n@[expose] public section\n"
+                "namespace GoogleVerbatim\n/-- Target. -/\ndef targetClaim : Prop := True\n"
+                "/-- Bridge. -/\ntheorem bridge_ok : targetClaim := unknownIdent\nend GoogleVerbatim\n",
+                encoding="utf-8",
+            )
+            ref = root / "GoogleRef.lean"
+            ref.write_text("def TargetClaim : Prop := True\n", encoding="utf-8")
+
+            fixed = (
+                "```lean\nmodule\npublic import Paper.Main\n@[expose] public section\n"
+                "namespace GoogleVerbatim\n/-- Target. -/\ndef targetClaim : Prop := True\n"
+                "/-- Bridge. -/\ntheorem bridge_ok : targetClaim := Paper.main_ok\nend GoogleVerbatim\n```"
+            )
+            client = _MockBridgeClient([fixed])
+            fail_res = BuildResult(
+                ok=False,
+                returncode=1,
+                duration_sec=0.2,
+                stdout="Paper/BridgeCheck.lean:6:36: error: unknown identifier 'unknownIdent'",
+                stderr="",
+                diagnostics=[
+                    LeanDiagnostic(
+                        file="Paper/BridgeCheck.lean",
+                        line=6,
+                        col=36,
+                        severity="error",
+                        message="unknown identifier 'unknownIdent'",
+                    )
+                ],
+            )
+            ok_res = BuildResult(ok=True, returncode=0, duration_sec=0.1, stdout="", stderr="", diagnostics=[])
+
+            with (
+                patch("pipeline.bridge_prover.run_lean_check_file", side_effect=[fail_res, ok_res]),
+                patch("pipeline.bridge_prover.run_lake_build", return_value=ok_res),
+                patch("pipeline.bridge_prover.run_compliance_audit", return_value={"passed": True, "linter_audit": {"ok": True, "issues": []}}),
+                patch("pipeline.bridge_prover.infer_missing_safe_imports", return_value=[]),
+                patch("pipeline.bridge_prover.resolve_compiler_unknowns", return_value=([], {})),
+            ):
+                res = run_bridge_prover(
+                    project_dir=proj,
+                    google_files=[ref],
+                    target_decls=["TargetClaim"],
+                    max_iters=4,
+                    resume=True,
+                    client_override=client,
+                )
+
+            self.assertTrue(res["passed"], res)
+            self.assertEqual([c["progress_label"] for c in client.calls], ["bridge#rep1"])
+            self.assertIn("unknownIdent", client.calls[0]["user_content"])
+
+
 if __name__ == "__main__":
     unittest.main()
