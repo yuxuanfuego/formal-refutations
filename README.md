@@ -18,21 +18,24 @@
   <img src="assets/architecture.svg" alt="formal-refutations dual-track verification architecture" width="100%" />
 </p>
 
-`formal-refutations` verifies research mathematics in pure **Lean 4 + Mathlib** with zero external helper libraries. Instead of blindly turning unproved assumptions into vacuous conditional theorems (`False → B`), its dual-track engine actively hunts for counterexamples to unproved premises or stalled claims, flips refuted claims into kernel-checked `¬ Claim` proofs, and enforces a 5-layer kernel & semantic audit.
+`formal-refutations` verifies research mathematics in pure **Lean 4 + Mathlib** with zero external helper libraries. Formalizing contemporary papers often relies on **unverified upstream premises, open conjectures, or inherited notational conventions** that compile conditionally (`H → B`) without testing the boundary of `H` itself. Our dual-track engine complements formal proving by tracing those upstream assumptions, searching for concrete finite witnesses, and certifying them in the Lean 4 kernel — **surfacing subtle premises and edge cases that warrant human mathematical review, rather than treating automated Lean compilation alone as a final verdict.**
 
 > [!NOTE]
 > 🔄 **Continuously Updated**: This project is under active, ongoing development. We continuously audit additional papers from `google-deepmind/formal-papers-2026` and new arXiv preprints, regularly adding new machine-checked counterexamples, pure-Mathlib formalizations, and engine improvements.
 
 ---
 
-## 🔥 Key Results: Machine-Checked Refutations Against `formal-papers-2026`
+## 🔥 Key Results: Premise & Open-Conjecture Audits (`formal-papers-2026`)
 
-We currently host **3 machine-checked refutations** benchmarked against `google-deepmind/formal-papers-2026` (all pure Mathlib, `0 sorry`, `0 native_decide`, standard 3 axioms, 15 official linters with `0` issues, and compiler-checked `BridgeCheck.lean` proofs) — and **we will keep adding more**:
+Building on the open formalizations in `google-deepmind/formal-papers-2026`, we currently host **3 machine-checked counterexample studies** examining unverified upstream conjectures and literal formal premises (all pure Mathlib, `0 sorry`, `0 native_decide`, standard 3 axioms, 15 official linters with `0` issues, and compiler-checked `BridgeCheck.lean` alignment) — and **we will keep adding more**:
 
-- 💥 **2 Google-unproved open conjectures independently refuted** → [`papers/formal_papers_2026/open_conjectures/`](papers/formal_papers_2026/open_conjectures/) (`arXiv:2601.19775v1`, `arXiv:2610.08599v1`, ...)
-- 🔍 **1 tighter minimum-order premise/errata refutation** → [`papers/formal_papers_2026/premise_and_errata/`](papers/formal_papers_2026/premise_and_errata/) (`arXiv:2606.16571v2`, ...)
+- 💥 **2 open conjectures stated as conditional hypotheses** → [`papers/formal_papers_2026/open_conjectures/`](papers/formal_papers_2026/open_conjectures/) (`arXiv:2601.19775v1`, `arXiv:2610.08599v1`, ...)
+- 🔍 **1 minimum-order witness for a literal hypothesis/convention boundary** → [`papers/formal_papers_2026/premise_and_errata/`](papers/formal_papers_2026/premise_and_errata/) (`arXiv:2606.16571v2`, ...)
 
-Below we walk through one representative example (**`arXiv:2601.19775v1`**). All other refutations — including the unique 8-vertex refutation of `arXiv:2610.08599v1` and the autonomous 5-vertex refutation of `arXiv:2606.16571v2` — live in the directories linked above and are summarized in [Verified Benchmarks](#-verified-benchmarks).
+> [!IMPORTANT]
+> 💡 **Scope & Human-in-the-Loop**: Each counterexample tests the **literal formalized statement and its unverified upstream assumptions**, not the broader value of a manuscript. Finite witnesses typically point to an unverified open conjecture, an unstated side condition, or a definitional convention mismatch — precisely the kind of upstream detail that merits **human mathematical review** rather than a purely automated machine judgment.
+
+Below we walk through one representative case study (**`arXiv:2601.19775v1`**). The remaining studies — including the unique 8-vertex witness for `arXiv:2610.08599v1` and the minimum-order 5-vertex witness for `arXiv:2606.16571v2` — live in the directories above and are summarized in [Verified Benchmarks](#-verified-benchmarks).
 
 ### 🎯 Featured Case Study: `arXiv:2601.19775v1` (`G24`)
 
@@ -40,14 +43,14 @@ In Section 4 of Bjorkman, English & Koch (*Cost-Benefit Analysis for PMU Placeme
 
 In [`papers/formal_papers_2026/open_conjectures/arxiv_2601_19775/`](papers/formal_papers_2026/open_conjectures/arxiv_2601_19775/), we construct a **24-vertex connected graph `G24`** (`Hub + AG(2, 3) + 2 parallel-class guards`, 56 edges, $\delta(G_{24}) = 4$) and verify three results in pure Mathlib (`0 sorry`, `0 native_decide`, `0 bv_decide`, standard 3 axioms, 15 official linters with `0` issues):
 
-- 💥 **Premise refuted** (`not_largeMinFortMarginalObsConjecture`): `G24` satisfies $\underline{f} = 6 \ge 4$ and $\gamma_P = 3 \ge 2$ with $\mathrm{maxObs} = [0, 15, 18, 24]$, so $\mathrm{MObs}(2) = 3 < 4$.
-- 🌉 **Upstream conditional theorems proved vacuous** ([`BridgeCheck.lean`](papers/formal_papers_2026/open_conjectures/arxiv_2601_19775/Paper/BridgeCheck.lean)): 12 definitional `rfl`/`Iff.rfl` bridges confirm verbatim equivalence with `formal-papers-2026` and establish `False → ...`.
-- 🎯 **Downstream $\beta$-best threshold refuted directly** (`not_section_4_beta_threshold_unconditional`): at the Section 4 threshold $\beta = 1/5$ (and all $\beta \in [1/5, 2/9)$), the single-PMU hub $\{0\}$ achieves cost $2.8 < 3$, strictly beating every minimum power dominating set.
+- 💥 **Counterexample to the unverified premise** (`not_largeMinFortMarginalObsConjecture`): `G24` satisfies $\underline{f} = 6 \ge 4$ and $\gamma_P = 3 \ge 2$ with $\mathrm{maxObs} = [0, 15, 18, 24]$, yielding $\mathrm{MObs}(2) = 3 < 4$.
+- 🌉 **Verbatim alignment with the conditional specification** ([`BridgeCheck.lean`](papers/formal_papers_2026/open_conjectures/arxiv_2601_19775/Paper/BridgeCheck.lean)): 12 definitional `rfl`/`Iff.rfl` bridges confirm exact equivalence with `formal-papers-2026`, showing that the upstream hypothesis `hconj` does not hold without additional structural conditions.
+- 🎯 **Boundary witness for the stated $\beta$-best threshold** (`not_section_4_beta_threshold_unconditional`): on `G24` at $\beta = 1/5$ (and all $\beta \in [1/5, 2/9)$), the single-PMU hub $\{0\}$ has cost $2.8 < 3$, indicating that extra hypotheses beyond the stated bounds are needed and warrant human verification.
 
 | Aspect | `formal-papers-2026` (`arxiv/2601.19775`) | `formal-refutations` ([`papers/formal_papers_2026/open_conjectures/arxiv_2601_19775/`](papers/formal_papers_2026/open_conjectures/arxiv_2601_19775/)) |
 |---|---|---|
-| Section 4 conjecture | Assumed as unproved hypothesis `hconj` | **Refuted** via 24-vertex connected graph `G24` |
-| Downstream $\beta$-threshold | Conditional proof (`False → ...`) | **Unconditionally refuted** ($C(\{0\}) = 2.8 < 3$ at $\beta = 1/5$) |
+| Section 4 conjecture | Stated as conditional hypothesis `hconj` | **Finite witness `G24`** showing the unrestricted conjecture fails |
+| Downstream $\beta$-threshold | Proved conditionally under `hconj` | **Boundary witness** ($C(\{0\}) = 2.8 < 3$ at $\beta = 1/5$) flagging missing side conditions |
 | Footprint & dependencies | 42 files · 24,504 lines (`PaperLib` + `TauCeti`) | **4 modules · 2,129 lines pure Mathlib** + `BridgeCheck.lean` |
 | Kernel & linter audit | `0 sorry`, standard axioms | `0 sorry`, `0 native_decide`, 59 decls `KernelCheck=OK`, 15 linters `0` issues |
 
@@ -130,22 +133,22 @@ python -m pipeline tlmc solve --conjecture-id 00000009493 --github-id <your_gith
 
 ### 🧭 1. Benchmarks Against Google `formal-papers-2026` (`papers/formal_papers_2026/` — 7 Papers)
 
-#### 💥 Open Conjecture Refutations (`papers/formal_papers_2026/open_conjectures/` — 2 Google-Unproved Conjectures Refuted)
+#### 💥 Open Conjectures Stated as Conditional Hypotheses (`papers/formal_papers_2026/open_conjectures/` — 2 Papers)
 
-Conjectures left unproved under `## Conditional Hypotheses` in `google-deepmind/formal-papers-2026`, independently refuted by our dual-track engine with verbatim compiler-checked `BridgeCheck` proofs:
+Open conjectures recorded as explicit conditional hypotheses in `google-deepmind/formal-papers-2026`, where our dual-track search produced concrete finite witnesses with verbatim compiler-checked `BridgeCheck` alignment for human review:
 
-| Paper | Area | Scope (Pure Mathlib) | Refutation Highlight |
+| Paper | Area | Scope (Pure Mathlib) | Witness Highlight |
 |---|---|---|---|
-| [`arXiv:2601.19775v1`](papers/formal_papers_2026/open_conjectures/arxiv_2601_19775/) | Combinatorics | 4 modules · 2,129 lines · 59 decls | **Refutes Section 4 conjecture & $\beta$-threshold** via `G24` + 12 `rfl` `BridgeCheck` proofs (proving upstream conditional theorems vacuous) |
-| [`arXiv:2610.08599v1`](papers/formal_papers_2026/open_conjectures/arxiv_2610_08599/) | Spectral Graph Theory | 3 modules · 2,592 lines · 62 decls | **Blind 8-vertex refutation** of Google-unproved Conjecture 5.5 (`ConjDQDilworth`) via `C(1,...,1)` + `BridgeCheck` + kernel-proved **strict $n \le 7$ minimality (63 graphs) & $n \le 8$ uniqueness (127 graphs)** |
+| [`arXiv:2601.19775v1`](papers/formal_papers_2026/open_conjectures/arxiv_2601_19775/) | Combinatorics | 4 modules · 2,129 lines · 59 decls | **24-vertex witness `G24`** for Section 4 conjecture & $\beta$-threshold + 12 `rfl` `BridgeCheck` alignments |
+| [`arXiv:2610.08599v1`](papers/formal_papers_2026/open_conjectures/arxiv_2610_08599/) | Spectral Graph Theory | 3 modules · 2,592 lines · 62 decls | **8-vertex witness `C(1,...,1)`** for Conjecture 5.5 (`ConjDQDilworth`) + `BridgeCheck` + kernel-proved **strict $n \le 7$ minimality (63 graphs) & $n \le 8$ uniqueness (127 graphs)** |
 
-#### 🔍 Premise & Errata Refutations (`papers/formal_papers_2026/premise_and_errata/` — Tighter Minimum-Order Counterexample)
+#### 🔍 Literal Premise & Convention Boundary Witnesses (`papers/formal_papers_2026/premise_and_errata/` — 1 Paper)
 
-Statement/premise bugs independently discovered via blind screening and sharpened to minimum possible order:
+Finite witnesses surfacing literal hypothesis or notational convention boundaries worth human inspection, sharpened to minimum possible order:
 
 | Paper | Area | Scope (Pure Mathlib) | Highlight |
 |---|---|---|---|
-| [`arXiv:2606.16571v2`](papers/formal_papers_2026/premise_and_errata/arxiv_2606_16571/) | Digraph Theory | 2 modules · 662 lines · 22 decls | **Autonomous 5-vertex refutation** of Conjecture 1.1 (`sink-free` outgoing 2-kernel) + `BridgeCheck` + strict $n=5$ minimality proof (tighter than Google's 7-vertex witness) |
+| [`arXiv:2606.16571v2`](papers/formal_papers_2026/premise_and_errata/arxiv_2606_16571/) | Digraph Theory | 2 modules · 662 lines · 22 decls | **Minimum-order 5-vertex witness** for the literal `sink-free` formulation of Conjecture 1.1 + `BridgeCheck` + strict $n=5$ minimality proof (sharpening the existing 7-vertex witness) |
 
 #### ✅ Verified Forward Formalizations (`papers/formal_papers_2026/verified/` — 4 Papers, Pure Mathlib)
 
@@ -189,8 +192,8 @@ formal-refutations/
 ├── scripts/         # KernelCheck / linter auditor, schema validator, scaffolder & Google target filter
 ├── papers/
 │   ├── formal_papers_2026/
-│   │   ├── open_conjectures/    # Google-unproved open conjectures independently refuted + BridgeCheck
-│   │   ├── premise_and_errata/  # Premise/errata refutations & tighter minimum-order counterexamples
+│   │   ├── open_conjectures/    # Counterexample witnesses for open conjectures stated as conditional hypotheses
+│   │   ├── premise_and_errata/  # Minimum-order witnesses for literal premise/convention boundaries
 │   │   └── verified/            # Pure-Mathlib forward formalizations benchmarked against formal-papers-2026
 │   └── standalone/              # Independent pure-Mathlib forward paper formalizations
 ├── solutions/       # Verified TLMC reference submission packages

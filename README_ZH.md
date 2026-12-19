@@ -18,21 +18,24 @@
   <img src="assets/architecture.svg" alt="formal-refutations dual-track verification architecture" width="100%" />
 </p>
 
-`formal-refutations` 在纯 **Lean 4 + Mathlib** 环境下对科研论文进行端到端形式化验证与真伪审查（零外置辅助库）。与传统“把未证明猜想直接写成条件假设（`False → B`）”的做法不同，本引擎通过正反双轨探索主动搜寻反例，一旦证伪即自动翻转为内核级 `¬ Claim` 机器证明，并强制经过 5 层内核与语义审计。
+`formal-refutations` 在纯 **Lean 4 + Mathlib** 环境下对科研论文进行形式化验证与前提溯源（零外置辅助库）。前沿论文的形式化常常依赖**尚未证实的上游前置假设、开放猜想或文献沿用的记号约定**，这类条件定理（`H → B`）即便编译通过也并未检验前件 `H` 本身的边界。本引擎在正向证明之外引入双轨反例探索，对前置假设与边界条件做溯源检验，并将命中的有限见证转化为内核级机器证明——**帮助定位值得数学家人工复核的源头前提与边界情形，而不是仅靠计算机或 Lean 编译结果下最终定论。**
 
 > [!NOTE]
 > 🔄 **持续更新中**：本项目正在持续迭代与扩展中——我们将不断审计更多 `google-deepmind/formal-papers-2026` 与最新 arXiv 数学论文，持续补充新的机器验证反例、纯 Mathlib 正向形式化与双轨引擎升级。
 
 ---
 
-## 🔥 核心成果：对标 `formal-papers-2026` 的机器验证反例
+## 🔥 核心成果：基于 `formal-papers-2026` 的前置假设与开放猜想溯源检验
 
-目前仓库已收录 **3 篇对标 `google-deepmind/formal-papers-2026` 的机器验证反例**（全部纯 Mathlib、`0 sorry`、`0 native_decide`、仅标准三公理、15 项官方 Linter 0 问题，并附带编译器级逐字 `BridgeCheck.lean` 桥接证明），且**仍在持续扩充中**：
+基于 `google-deepmind/formal-papers-2026` 公开的形式化基准，目前仓库已收录 **3 篇围绕未证开放猜想与字面形式化前提的机器验证反例研究**（全部纯 Mathlib、`0 sorry`、`0 native_decide`、仅标准三公理、15 项官方 Linter 0 问题，并附带编译器级逐字 `BridgeCheck.lean` 对齐证明），且**仍在持续扩充中**：
 
-- 💥 **2 篇 Google 未能证伪的开放猜想独立证伪** → 详见 [`papers/formal_papers_2026/open_conjectures/`](papers/formal_papers_2026/open_conjectures/)（`arXiv:2601.19775v1`、`arXiv:2610.08599v1`，持续更新）
-- 🔍 **1 篇盲扫命中条件前提勘误并给出更紧最小阶反例** → 详见 [`papers/formal_papers_2026/premise_and_errata/`](papers/formal_papers_2026/premise_and_errata/)（`arXiv:2606.16571v2`，持续更新）
+- 💥 **2 篇作为条件假设保留的开放猜想反例** → 详见 [`papers/formal_papers_2026/open_conjectures/`](papers/formal_papers_2026/open_conjectures/)（`arXiv:2601.19775v1`、`arXiv:2610.08599v1`，持续更新）
+- 🔍 **1 篇字面前提与记号约定边界上的最小阶见证** → 详见 [`papers/formal_papers_2026/premise_and_errata/`](papers/formal_papers_2026/premise_and_errata/)（`arXiv:2606.16571v2`，持续更新）
 
-下面以其中一篇 **`arXiv:2601.19775v1`** 作为代表案例展开说明；其余反例（包括 `arXiv:2610.08599v1` 的 8 顶点极小唯一反例、`arXiv:2606.16571v2` 的全自动 5 顶点最小阶反例）请直接查阅上方具体目录与下方 [已验证基准库](#-已验证基准库)。
+> [!IMPORTANT]
+> 💡 **定位说明与人机协同**：机器验证反例检验的是**字面形式化陈述及其尚未证实的上游前置假设**，并非对原论文整体工作的否定。有限反例往往指向某个尚未证明的开放猜想、隐含附加条件或沿用记号约定的边界差异——这些源头环节**更值得数学家人工复核与界定**，而不是仅交由计算机或 Lean 自动下结论。
+
+下面以其中一篇 **`arXiv:2601.19775v1`** 作为代表案例展开说明；其余案例（包括 `arXiv:2610.08599v1` 的 8 顶点极小唯一见证、`arXiv:2606.16571v2` 的 5 顶点最小阶见证）请直接查阅上方具体目录与下方 [已验证基准库](#-已验证基准库)。
 
 ### 🎯 代表案例：`arXiv:2601.19775v1`（`G24` 反例）
 
@@ -40,14 +43,14 @@
 
 我们在 [`papers/formal_papers_2026/open_conjectures/arxiv_2601_19775/`](papers/formal_papers_2026/open_conjectures/arxiv_2601_19775/) 中构造出 **24 顶点连通图 `G24`**（`Hub + AG(2, 3) + 2 个平行类守卫顶点`，56 条边，$\delta(G_{24}) = 4$），在纯 Mathlib 中完成三项机器证明（`0 sorry`、`0 native_decide`、`0 bv_decide`、标准三公理、15 项官方 Linter 0 问题）：
 
-- 💥 **直接证伪未证明前提**（`not_largeMinFortMarginalObsConjecture`）：`G24` 满足 $\underline{f} = 6 \ge 4$、$\gamma_P = 3 \ge 2$，精确观测序列 $\mathrm{maxObs} = [0, 15, 18, 24]$，故 $\mathrm{MObs}(2) = 3 < 4$。
-- 🌉 **证明上游两条条件定理为真空命题**（[`BridgeCheck.lean`](papers/formal_papers_2026/open_conjectures/arxiv_2601_19775/Paper/BridgeCheck.lean)）：12 条 `rfl` / `Iff.rfl` 桥接证明与 `formal-papers-2026` 定义逐字符等价，前件恒假（`False → ...`）。
-- 🎯 **直接证伪下游 $\beta$-最优阈值公式**（`not_section_4_beta_threshold_unconditional`）：在阈值点 $\beta = 1/5$（乃至整个 $[1/5, 2/9)$）上，单 PMU 枢纽 $\{0\}$ 的代价为 $2.8 < 3$，严格击败所有最小功率支配集。
+- 💥 **未证前置猜想的反例见证**（`not_largeMinFortMarginalObsConjecture`）：`G24` 满足 $\underline{f} = 6 \ge 4$、$\gamma_P = 3 \ge 2$，精确观测序列 $\mathrm{maxObs} = [0, 15, 18, 24]$，给出 $\mathrm{MObs}(2) = 3 < 4$。
+- 🌉 **与上游条件声明的逐字对齐**（[`BridgeCheck.lean`](papers/formal_papers_2026/open_conjectures/arxiv_2601_19775/Paper/BridgeCheck.lean)）：12 条 `rfl` / `Iff.rfl` 桥接确认与 `formal-papers-2026` 定义逐字符一致，表明条件假设 `hconj` 在不加额外结构限制的一般图上并不成立。
+- 🎯 **下游 $\beta$-最优阈值的边界见证**（`not_section_4_beta_threshold_unconditional`）：在 `G24` 上取 $\beta = 1/5$（乃至整个 $[1/5, 2/9)$），单 PMU 枢纽 $\{0\}$ 的代价为 $2.8 < 3$，提示仅靠字面给出的图参数下界尚不足以保证该阈值成立，适用条件值得进一步人工核查。
 
 | 维度 | `formal-papers-2026`（`arxiv/2601.19775`） | `formal-refutations`（[`papers/formal_papers_2026/open_conjectures/arxiv_2601_19775/`](papers/formal_papers_2026/open_conjectures/arxiv_2601_19775/)） |
 |---|---|---|
-| Section 4 猜想 | 声明为未证明假设 `hconj` | **直接证伪**（24 顶点连通图 `G24`） |
-| 下游 $\beta$-最优阈值 | 条件证明（`False → ...`） | **无条件直接证伪**（$\beta = 1/5$ 时 $C(\{0\}) = 2.8 < 3$） |
+| Section 4 猜想 | 声明为条件假设 `hconj` | **24 顶点有限见证 `G24`**，表明无附加限制下该猜想不成立 |
+| 下游 $\beta$-最优阈值 | 在假设 `hconj` 下条件证明 | **边界见证**（$\beta = 1/5$ 时 $C(\{0\}) = 2.8 < 3$），提示需补充适用条件 |
 | 体量与外部依赖 | 42 文件 · 24,504 行（`PaperLib` + `TauCeti`） | **4 模块 · 2,129 行纯 Mathlib** + `BridgeCheck.lean` |
 | 内核与 Linter 审计 | `0 sorry`，标准公理 | `0 sorry`，`0 native_decide`，59 声明 `KernelCheck=OK`，15 项 Linter 0 问题 |
 
@@ -130,22 +133,22 @@ python -m pipeline tlmc solve --conjecture-id 00000009493 --github-id <your_gith
 
 ### 🧭 1. 对标 Google `formal-papers-2026`（`papers/formal_papers_2026/` — 7 篇）
 
-#### 💥 Google 漏网开放猜想证伪（`papers/formal_papers_2026/open_conjectures/` — 2 篇）
+#### 💥 作为条件假设保留的开放猜想溯源反例（`papers/formal_papers_2026/open_conjectures/` — 2 篇）
 
-在 `google-deepmind/formal-papers-2026` 中被留作未证开放猜想/条件假设、由本引擎独立证伪并完成编译器级逐字 `BridgeCheck` 桥接的核心案例：
+针对 `google-deepmind/formal-papers-2026` 中显式记为未证条件假设的开放猜想，通过双轨探索产出有限见证并完成编译器级逐字 `BridgeCheck` 对齐（供人工复核参考）：
 
-| 论文 | 领域 | 规模（纯 Mathlib） | 核心证伪亮点 |
+| 论文 | 领域 | 规模（纯 Mathlib） | 见证亮点 |
 |---|---|---|---|
-| [`arXiv:2601.19775v1`](papers/formal_papers_2026/open_conjectures/arxiv_2601_19775/) | 组合图论 | 4 模块 · 2,129 行 · 59 声明 | **证伪 Section 4 开放猜想及 $\beta$-最优阈值**（`G24` + 12 条 `rfl` 桥接证明，证实上游条件定理前件恒假） |
-| [`arXiv:2610.08599v1`](papers/formal_papers_2026/open_conjectures/arxiv_2610_08599/) | 谱图论 | 3 模块 · 2,592 行 · 62 声明 | **盲扫命中 8 顶点极小反例** `C(1,...,1)` 逐字证伪 Google 未证猜想 Conjecture 5.5（`ConjDQDilworth`）+ `BridgeCheck` + 纯内核证明 **$n \le 7$ 极小性（63 图）与 $n \le 8$ 唯一性（127 图）** |
+| [`arXiv:2601.19775v1`](papers/formal_papers_2026/open_conjectures/arxiv_2601_19775/) | 组合图论 | 4 模块 · 2,129 行 · 59 声明 | **24 顶点见证 `G24`**（Section 4 猜想及 $\beta$-最优阈值边界）+ 12 条 `rfl` `BridgeCheck` 对齐 |
+| [`arXiv:2610.08599v1`](papers/formal_papers_2026/open_conjectures/arxiv_2610_08599/) | 谱图论 | 3 模块 · 2,592 行 · 62 声明 | **8 顶点见证 `C(1,...,1)`**（Conjecture 5.5 `ConjDQDilworth`）+ `BridgeCheck` + 纯内核证明 **$n \le 7$ 极小性（63 图）与 $n \le 8$ 唯一性（127 图）** |
 
-#### 🔍 条件前提 / 论文勘误与更紧最小阶反例（`papers/formal_papers_2026/premise_and_errata/` — 1 篇）
+#### 🔍 字面前提与记号约定边界的最小阶见证（`papers/formal_papers_2026/premise_and_errata/` — 1 篇）
 
-独立盲测发现并给出更紧最小阶反例的条件前提/陈述勘误证伪：
+通过无先验探索定位字面前提或记号约定边界、并收紧至最小阶的有限见证案例（供人工复核参考）：
 
 | 论文 | 领域 | 规模（纯 Mathlib） | 核心亮点 |
 |---|---|---|---|
-| [`arXiv:2606.16571v2`](papers/formal_papers_2026/premise_and_errata/arxiv_2606_16571/) | 有向图论 | 2 模块 · 662 行 · 22 声明 | **全自动 5 顶点证伪** Conjecture 1.1（`sink-free` 出边 2-核）+ `BridgeCheck` + 严格 $n=5$ 最小阶证明（紧于 Google 的 7 顶点反例） |
+| [`arXiv:2606.16571v2`](papers/formal_papers_2026/premise_and_errata/arxiv_2606_16571/) | 有向图论 | 2 模块 · 662 行 · 22 声明 | **最小阶 5 顶点见证**（Conjecture 1.1 的字面 `sink-free` 表述）+ `BridgeCheck` + 严格 $n=5$ 最小阶证明（较既有 7 顶点见证进一步收紧） |
 
 #### ✅ 同题正向纯 Mathlib 形式化（`papers/formal_papers_2026/verified/` — 4 篇）
 
@@ -189,8 +192,8 @@ formal-refutations/
 ├── scripts/         # KernelCheck / Linter 审计、Schema 校验、脚手架与 Google 目标筛选
 ├── papers/
 │   ├── formal_papers_2026/
-│   │   ├── open_conjectures/    # Google 漏网开放猜想独立证伪 + BridgeCheck
-│   │   ├── premise_and_errata/  # 条件前提/勘误证伪与更紧最小阶反例
+│   │   ├── open_conjectures/    # 针对条件假设中未证开放猜想的反例见证 + BridgeCheck
+│   │   ├── premise_and_errata/  # 字面前提/约定边界的最小阶反例见证
 │   │   └── verified/            # 对标 formal-papers-2026 的纯 Mathlib 正向形式化
 │   └── standalone/              # Google 未收录的独立自选纯 Mathlib 正向论文
 ├── solutions/       # 通过 8 门禁验证的 TLMC 参考提交包

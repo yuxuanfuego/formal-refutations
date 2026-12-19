@@ -4,7 +4,7 @@
 
 `formal-refutations` is an open-source Lean 4 verification and falsification platform serving two workflows:
 
-1. **Dual-Track Paper Formalization & Falsification (`papers/`)**: Formalize mathematical manuscripts in pure Lean 4 (`v4.36.0`) + Mathlib (`v4.36.0`) while actively screening unproved premises for counterexamples rather than wrapping false conjectures into vacuous conditional theorems.
+1. **Dual-Track Paper Formalization & Falsification (`papers/`)**: Formalize mathematical manuscripts in pure Lean 4 (`v4.36.0`) + Mathlib (`v4.36.0`) while tracing unverified upstream premises and boundary conditions to surface concrete counterexample witnesses that warrant human mathematical review.
 2. **Competition Verification (`solutions/`)**: Produce and audit self-contained `Proven` / `Disproved` submission packages for *The Last Math Competition (TLMC)* passing all 8 compliance gates.
 
 ---
