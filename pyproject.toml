@@ -3,13 +3,13 @@ requires = ["setuptools>=68.0"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "lean4-math-agent"
+name = "formal-refutations"
 version = "0.1.0"
 description = "Dual-track Lean 4 formal paper verification, counterexample falsification, and TLMC compliance engine"
 readme = "README.md"
 license = { text = "Apache-2.0" }
 requires-python = ">=3.10"
-keywords = ["lean4", "mathlib", "formal-verification", "theorem-proving", "automated-reasoning", "math"]
+keywords = ["lean4", "mathlib", "formal-papers", "formal-conjectures", "formal-verification", "counterexample", "theorem-proving"]
 classifiers = [
     "Development Status :: 4 - Beta",
     "Intended Audience :: Science/Research",
@@ -29,7 +29,7 @@ dependencies = [
 ]
 
 [project.scripts]
-lean4-math-agent = "pipeline.__main__:main"
+formal-refutations = "pipeline.__main__:main"
 
 [tool.setuptools.packages.find]
 include = ["pipeline*"]

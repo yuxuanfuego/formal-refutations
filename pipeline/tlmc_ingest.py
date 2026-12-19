@@ -99,7 +99,7 @@ def fetch_conjecture_from_github(conjecture_id: str, timeout: int = 20) -> str:
     )
     resp = requests.get(
         url,
-        headers={"Accept": "application/vnd.github+json", "User-Agent": "lean4-math-agent/0.3"},
+        headers={"Accept": "application/vnd.github+json", "User-Agent": "formal-refutations/0.3"},
         timeout=timeout,
     )
     resp.raise_for_status()
@@ -192,7 +192,7 @@ def check_tlmc_claim_status(
             )
             r1 = requests.get(
                 sol_url,
-                headers={"Accept": "application/vnd.github+json", "User-Agent": "lean4-math-agent/0.3"},
+                headers={"Accept": "application/vnd.github+json", "User-Agent": "formal-refutations/0.3"},
                 timeout=15,
             )
             result["remote_main_solution_exists"] = r1.status_code == 200
@@ -203,7 +203,7 @@ def check_tlmc_claim_status(
             )
             r2 = requests.get(
                 pr_url,
-                headers={"Accept": "application/vnd.github+json", "User-Agent": "lean4-math-agent/0.3"},
+                headers={"Accept": "application/vnd.github+json", "User-Agent": "formal-refutations/0.3"},
                 timeout=15,
             )
             if r2.status_code == 200:

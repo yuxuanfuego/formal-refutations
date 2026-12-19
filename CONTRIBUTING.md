@@ -1,6 +1,6 @@
-# Contributing to `lean4-math-agent`
+# Contributing to `formal-refutations`
 
-Thank you for your interest in contributing to `lean4-math-agent` — whether by improving the dual-track formalization & falsification engine, adding new Lean 4 paper verifications or counterexamples, or contributing benchmark audits.
+Thank you for your interest in contributing to `formal-refutations` — whether by improving the dual-track formalization & falsification engine, adding new Lean 4 paper verifications or counterexamples, or contributing benchmark audits.
 
 ## 1. Local Setup
 

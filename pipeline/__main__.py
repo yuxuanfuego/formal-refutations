@@ -1,4 +1,4 @@
-"""Unified CLI entrypoint for `lean4-math-agent`:
+"""Unified CLI entrypoint for `formal-refutations`:
 
   python -m pipeline paper ...         # Automated Lean 4 paper verification
   python -m pipeline bridge ...        # Post-hoc automated BridgeCheck prover

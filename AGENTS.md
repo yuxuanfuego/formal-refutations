@@ -2,7 +2,7 @@
 
 ## 1. Project Mission
 
-`lean4-math-agent` is an open-source Lean 4 verification and falsification platform serving two workflows:
+`formal-refutations` is an open-source Lean 4 verification and falsification platform serving two workflows:
 
 1. **Dual-Track Paper Formalization & Falsification (`papers/`)**: Formalize mathematical manuscripts in pure Lean 4 (`v4.36.0`) + Mathlib (`v4.36.0`) while actively screening unproved premises for counterexamples rather than wrapping false conjectures into vacuous conditional theorems.
 2. **Competition Verification (`solutions/`)**: Produce and audit self-contained `Proven` / `Disproved` submission packages for *The Last Math Competition (TLMC)* passing all 8 compliance gates.

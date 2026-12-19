@@ -133,7 +133,7 @@ def render_formalization_yaml(
         [
             "",
             "automation:",
-            '  pipeline: "lean4-math-agent/pipeline/verify_paper.py"',
+            '  pipeline: "formal-refutations/pipeline/verify_paper.py"',
             f"  mode: {_yaml_escape(mode)}",
             f"  timestamp_utc: {_yaml_escape(ts)}",
             "  methods:",

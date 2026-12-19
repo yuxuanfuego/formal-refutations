@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 520" width="1120" height="520" role="img" aria-label="lean4-math-agent dual-track architecture">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 520" width="1120" height="520" role="img" aria-label="formal-refutations dual-track architecture">
   <defs>
     <!-- Subtle Teenage Engineering chassis dot grid -->
     <pattern id="te-dots" width="16" height="16" patternUnits="userSpaceOnUse">
@@ -50,9 +50,9 @@
   <!-- TOP HARDWARE RAIL -->
   <line x1="0" y1="46" x2="1120" y2="46" stroke="#181818" stroke-width="1"/>
   <rect x="30" y="17" width="10" height="10" rx="1.5" fill="#FF4D00"/>
-  <text x="48" y="26.5" class="title">LEAN4-MATH-AGENT</text>
-  <line x1="232" y1="14" x2="232" y2="32" stroke="#C2C2BA" stroke-width="1"/>
-  <text x="246" y="25.5" class="micro" style="fill:#3A3A35;">DUAL-TRACK FORMAL VERIFICATION &amp; FALSIFICATION ARCHITECTURE</text>
+  <text x="48" y="26.5" class="title">FORMAL-REFUTATIONS</text>
+  <line x1="252" y1="14" x2="252" y2="32" stroke="#C2C2BA" stroke-width="1"/>
+  <text x="266" y="25.5" class="micro" style="fill:#3A3A35;">DUAL-TRACK FORMAL VERIFICATION &amp; FALSIFICATION ARCHITECTURE</text>
 
   <!-- Speaker grille perforations (classic OP-1 / EP-133 hardware detail) -->
   <g fill="#222220">

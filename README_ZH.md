@@ -1,10 +1,10 @@
 <div align="center">
 
-# 🧮 lean4-math-agent
+# 🧮 formal-refutations
 
 **基于 Lean 4 的双轨数学论文形式化验证、反例证伪与内核级合规审计引擎。**
 
-[![CI](https://github.com/yuxuanfuego/lean4-math-agent/actions/workflows/ci.yml/badge.svg)](https://github.com/yuxuanfuego/lean4-math-agent/actions/workflows/ci.yml)
+[![CI](https://github.com/yuxuanfuego/formal-refutations/actions/workflows/ci.yml/badge.svg)](https://github.com/yuxuanfuego/formal-refutations/actions/workflows/ci.yml)
 [![License](https://img.shields.io/badge/license-Apache--2.0-141414?style=flat-square)](LICENSE)
 [![Lean 4](https://img.shields.io/badge/Lean-4.36.0-FF4D00?style=flat-square)](templates/lean4-mathlib/lean-toolchain)
 [![Mathlib](https://img.shields.io/badge/Mathlib-Pure-141414?style=flat-square)](templates/lean4-mathlib/lakefile.toml)
@@ -15,10 +15,10 @@
 </div>
 
 <p align="center">
-  <img src="assets/architecture.svg" alt="lean4-math-agent dual-track verification architecture" width="100%" />
+  <img src="assets/architecture.svg" alt="formal-refutations dual-track verification architecture" width="100%" />
 </p>
 
-`lean4-math-agent` 在纯 **Lean 4 + Mathlib** 环境下对科研论文进行端到端形式化验证与真伪审查（零外置辅助库）。与传统“把未证明猜想直接写成条件假设（`False → B`）”的做法不同，本引擎通过正反双轨探索主动搜寻反例，一旦证伪即自动翻转为内核级 `¬ Claim` 机器证明，并强制经过 5 层内核与语义审计。
+`formal-refutations` 在纯 **Lean 4 + Mathlib** 环境下对科研论文进行端到端形式化验证与真伪审查（零外置辅助库）。与传统“把未证明猜想直接写成条件假设（`False → B`）”的做法不同，本引擎通过正反双轨探索主动搜寻反例，一旦证伪即自动翻转为内核级 `¬ Claim` 机器证明，并强制经过 5 层内核与语义审计。
 
 > [!NOTE]
 > 🔄 **持续更新中**：本项目正在持续迭代与扩展中——我们将不断审计更多 `google-deepmind/formal-papers-2026` 与最新 arXiv 数学论文，持续补充新的机器验证反例、纯 Mathlib 正向形式化与双轨引擎升级。
@@ -44,7 +44,7 @@
 - 🌉 **证明上游两条条件定理为真空命题**（[`BridgeCheck.lean`](papers/formal_papers_2026/open_conjectures/arxiv_2601_19775/Paper/BridgeCheck.lean)）：12 条 `rfl` / `Iff.rfl` 桥接证明与 `formal-papers-2026` 定义逐字符等价，前件恒假（`False → ...`）。
 - 🎯 **直接证伪下游 $\beta$-最优阈值公式**（`not_section_4_beta_threshold_unconditional`）：在阈值点 $\beta = 1/5$（乃至整个 $[1/5, 2/9)$）上，单 PMU 枢纽 $\{0\}$ 的代价为 $2.8 < 3$，严格击败所有最小功率支配集。
 
-| 维度 | `formal-papers-2026`（`arxiv/2601.19775`） | `lean4-math-agent`（[`papers/formal_papers_2026/open_conjectures/arxiv_2601_19775/`](papers/formal_papers_2026/open_conjectures/arxiv_2601_19775/)） |
+| 维度 | `formal-papers-2026`（`arxiv/2601.19775`） | `formal-refutations`（[`papers/formal_papers_2026/open_conjectures/arxiv_2601_19775/`](papers/formal_papers_2026/open_conjectures/arxiv_2601_19775/)） |
 |---|---|---|
 | Section 4 猜想 | 声明为未证明假设 `hconj` | **直接证伪**（24 顶点连通图 `G24`） |
 | 下游 $\beta$-最优阈值 | 条件证明（`False → ...`） | **无条件直接证伪**（$\beta = 1/5$ 时 $C(\{0\}) = 2.8 < 3$） |
@@ -77,8 +77,8 @@ cd ../../../.. && python scripts/audit_lean.py papers/formal_papers_2026/open_co
 🧰 **环境要求**：Python `3.10+` 与 [`elan`](https://github.com/leanprover/elan)（可选：PDF 提取需 `poppler-utils`，TLMC LaTeX 门禁需 TeX Live）。
 
 ```bash
-git clone https://github.com/yuxuanfuego/lean4-math-agent.git
-cd lean4-math-agent
+git clone https://github.com/yuxuanfuego/formal-refutations.git
+cd formal-refutations
 
 # 1. 安装依赖
 python3 -m venv .venv && source .venv/bin/activate
@@ -183,7 +183,7 @@ python -m pipeline tlmc solve --conjecture-id 00000009493 --github-id <your_gith
 ## 📂 目录结构
 
 ```text
-lean4-math-agent/
+formal-refutations/
 ├── assets/          # 架构示意图
 ├── pipeline/        # 双轨反例探索器、模块化证明引擎与 TLMC CLI
 ├── scripts/         # KernelCheck / Linter 审计、Schema 校验、脚手架与 Google 目标筛选
@@ -195,14 +195,14 @@ lean4-math-agent/
 │   └── standalone/              # Google 未收录的独立自选纯 Mathlib 正向论文
 ├── solutions/       # 通过 8 门禁验证的 TLMC 参考提交包
 ├── templates/       # 共享 Lean 4.36 + Mathlib 与 TLMC 模板
-└── tests/           # 49 项单元测试与真实 Lean 4 集成测试
+└── tests/           # 54 项单元测试与真实 Lean 4 集成测试
 ```
 
 ---
 
 ## 🌟 贡献者
 
-`lean4-math-agent` 由来自学术界与工业界的研究者共同推进，致力于构建开放、可机器验证且面向真实研究场景的形式化数学与推理基础设施。
+`formal-refutations` 由来自学术界与工业界的研究者共同推进，致力于构建开放、可机器验证且面向真实研究场景的形式化数学与推理基础设施。
 
 ### 🏆 核心团队
 

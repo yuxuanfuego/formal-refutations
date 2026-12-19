@@ -94,7 +94,7 @@ class TestSourcePolicyAndSchema(unittest.TestCase):
                     }
                 ],
                 "automation": {
-                    "pipeline": "lean4-math-agent/pipeline/verify_paper.py",
+                    "pipeline": "formal-refutations/pipeline/verify_paper.py",
                     "timestamp_utc": "2026-12-13T12:00:00Z",
                     "methods": [{"method": "autonomous", "models": ["MiniMax-M4"]}],
                 },

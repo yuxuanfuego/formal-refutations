@@ -19,7 +19,7 @@ import requests
 ARXIV_API = "https://export.arxiv.org/api/query"
 ARXIV_EPRINT = "https://arxiv.org/e-print/{arxiv_id}"
 ARXIV_PDF = "https://arxiv.org/pdf/{arxiv_id}.pdf"
-USER_AGENT = "lean4-math-agent/0.1 (paper-verification-pipeline)"
+USER_AGENT = "formal-refutations/0.1 (paper-verification-pipeline)"
 
 ENV_KINDS = (
     "definition",

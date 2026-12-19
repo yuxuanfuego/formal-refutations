@@ -1,10 +1,10 @@
 <div align="center">
 
-# 🧮 lean4-math-agent
+# 🧮 formal-refutations
 
 **Dual-track Lean 4 formal paper verification, counterexample falsification, and compliance auditing.**
 
-[![CI](https://github.com/yuxuanfuego/lean4-math-agent/actions/workflows/ci.yml/badge.svg)](https://github.com/yuxuanfuego/lean4-math-agent/actions/workflows/ci.yml)
+[![CI](https://github.com/yuxuanfuego/formal-refutations/actions/workflows/ci.yml/badge.svg)](https://github.com/yuxuanfuego/formal-refutations/actions/workflows/ci.yml)
 [![License](https://img.shields.io/badge/license-Apache--2.0-141414?style=flat-square)](LICENSE)
 [![Lean 4](https://img.shields.io/badge/Lean-4.36.0-FF4D00?style=flat-square)](templates/lean4-mathlib/lean-toolchain)
 [![Mathlib](https://img.shields.io/badge/Mathlib-Pure-141414?style=flat-square)](templates/lean4-mathlib/lakefile.toml)
@@ -15,10 +15,10 @@
 </div>
 
 <p align="center">
-  <img src="assets/architecture.svg" alt="lean4-math-agent dual-track verification architecture" width="100%" />
+  <img src="assets/architecture.svg" alt="formal-refutations dual-track verification architecture" width="100%" />
 </p>
 
-`lean4-math-agent` verifies research mathematics in pure **Lean 4 + Mathlib** with zero external helper libraries. Instead of blindly turning unproved assumptions into vacuous conditional theorems (`False → B`), its dual-track engine actively hunts for counterexamples to unproved premises or stalled claims, flips refuted claims into kernel-checked `¬ Claim` proofs, and enforces a 5-layer kernel & semantic audit.
+`formal-refutations` verifies research mathematics in pure **Lean 4 + Mathlib** with zero external helper libraries. Instead of blindly turning unproved assumptions into vacuous conditional theorems (`False → B`), its dual-track engine actively hunts for counterexamples to unproved premises or stalled claims, flips refuted claims into kernel-checked `¬ Claim` proofs, and enforces a 5-layer kernel & semantic audit.
 
 > [!NOTE]
 > 🔄 **Continuously Updated**: This project is under active, ongoing development. We continuously audit additional papers from `google-deepmind/formal-papers-2026` and new arXiv preprints, regularly adding new machine-checked counterexamples, pure-Mathlib formalizations, and engine improvements.
@@ -44,7 +44,7 @@ In [`papers/formal_papers_2026/open_conjectures/arxiv_2601_19775/`](papers/forma
 - 🌉 **Upstream conditional theorems proved vacuous** ([`BridgeCheck.lean`](papers/formal_papers_2026/open_conjectures/arxiv_2601_19775/Paper/BridgeCheck.lean)): 12 definitional `rfl`/`Iff.rfl` bridges confirm verbatim equivalence with `formal-papers-2026` and establish `False → ...`.
 - 🎯 **Downstream $\beta$-best threshold refuted directly** (`not_section_4_beta_threshold_unconditional`): at the Section 4 threshold $\beta = 1/5$ (and all $\beta \in [1/5, 2/9)$), the single-PMU hub $\{0\}$ achieves cost $2.8 < 3$, strictly beating every minimum power dominating set.
 
-| Aspect | `formal-papers-2026` (`arxiv/2601.19775`) | `lean4-math-agent` ([`papers/formal_papers_2026/open_conjectures/arxiv_2601_19775/`](papers/formal_papers_2026/open_conjectures/arxiv_2601_19775/)) |
+| Aspect | `formal-papers-2026` (`arxiv/2601.19775`) | `formal-refutations` ([`papers/formal_papers_2026/open_conjectures/arxiv_2601_19775/`](papers/formal_papers_2026/open_conjectures/arxiv_2601_19775/)) |
 |---|---|---|
 | Section 4 conjecture | Assumed as unproved hypothesis `hconj` | **Refuted** via 24-vertex connected graph `G24` |
 | Downstream $\beta$-threshold | Conditional proof (`False → ...`) | **Unconditionally refuted** ($C(\{0\}) = 2.8 < 3$ at $\beta = 1/5$) |
@@ -77,8 +77,8 @@ Every Lean 4 artifact passes [`scripts/audit_lean.py`](scripts/audit_lean.py) an
 🧰 **Prerequisites**: Python `3.10+` and [`elan`](https://github.com/leanprover/elan) (optional: `poppler-utils` for PDF ingestion, TeX Live for TLMC LaTeX audits).
 
 ```bash
-git clone https://github.com/yuxuanfuego/lean4-math-agent.git
-cd lean4-math-agent
+git clone https://github.com/yuxuanfuego/formal-refutations.git
+cd formal-refutations
 
 # 1. Install package & dependencies
 python3 -m venv .venv && source .venv/bin/activate
@@ -183,7 +183,7 @@ Statement/premise bugs independently discovered via blind screening and sharpene
 ## 📂 Repository Structure
 
 ```text
-lean4-math-agent/
+formal-refutations/
 ├── assets/          # Architecture schematics
 ├── pipeline/        # Dual-track counterexample explorer, modular prover & TLMC CLI
 ├── scripts/         # KernelCheck / linter auditor, schema validator, scaffolder & Google target filter
@@ -195,14 +195,14 @@ lean4-math-agent/
 │   └── standalone/              # Independent pure-Mathlib forward paper formalizations
 ├── solutions/       # Verified TLMC reference submission packages
 ├── templates/       # Shared Lean 4.36 + Mathlib & TLMC submission templates
-└── tests/           # 49 unit and real Lean 4 integration tests
+└── tests/           # 54 unit and real Lean 4 integration tests
 ```
 
 ---
 
 ## 🌟 Contributors
 
-`lean4-math-agent` is developed through collaboration between academic and industry researchers, aiming to build open, verifiable, and practically useful infrastructure for formal mathematics and reasoning.
+`formal-refutations` is developed through collaboration between academic and industry researchers, aiming to build open, verifiable, and practically useful infrastructure for formal mathematics and reasoning.
 
 ### 🏆 Core Team
 
