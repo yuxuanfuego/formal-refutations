@@ -251,6 +251,50 @@ class TestV05SublemmaDecomposition(unittest.TestCase):
         self.assertLess(normalized.index("def myConst"), normalized.index("-- <<ITEM:lem_1>>"))
         self.assertLess(normalized.index("-- <<ITEM:lem_1>>"), normalized.index("theorem target_eq"))
 
+    def test_v072_convergence_aware_reset_and_max_sub_iters(self) -> None:
+        """v0.7.2: Fresh Strategy Reset defers while diagnostics are strictly decreasing
+        (e.g. 61 -> 9 -> 4), triggers once stalled (4 -> 4), and run_staged_prover defaults
+        max_sub_iters to 5."""
+        import inspect
+        from pipeline.staged_prover import run_staged_prover, should_trigger_strategy_reset
+
+        sig = inspect.signature(run_staged_prover)
+        self.assertEqual(sig.parameters["max_sub_iters"].default, 5)
+
+        # Rapidly converging (61 -> 9 -> 4 at att=3): do NOT reset!
+        self.assertFalse(
+            should_trigger_strategy_reset(
+                att=3,
+                reset_after=3,
+                strategy_resets=0,
+                best_diag_count=4,
+                reset_min_diags=3,
+                strictly_improved=True,
+            )
+        )
+        # Stalled at att=4 (4 -> 4, not strictly improved): DO reset!
+        self.assertTrue(
+            should_trigger_strategy_reset(
+                att=4,
+                reset_after=3,
+                strategy_resets=0,
+                best_diag_count=4,
+                reset_min_diags=3,
+                strictly_improved=False,
+            )
+        )
+        # Already reset once: do NOT reset a second time!
+        self.assertFalse(
+            should_trigger_strategy_reset(
+                att=5,
+                reset_after=3,
+                strategy_resets=1,
+                best_diag_count=4,
+                reset_min_diags=3,
+                strictly_improved=False,
+            )
+        )
+
     def test_sublemma_auto_decomposition_real_lean(self) -> None:
         """Real Lean 4 test: truncated Attempt 1 (`finish_reason='length'`) triggers
         `_try_sublemma_decomposition`, splits into 2 private helper lemmas, proves each

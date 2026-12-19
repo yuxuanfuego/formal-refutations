@@ -146,6 +146,28 @@ def _run_auto_import_recovery(
     return spliced, chk, candidate, all_added
 
 
+
+def should_trigger_strategy_reset(
+    *,
+    att: int,
+    reset_after: int,
+    strategy_resets: int,
+    best_diag_count: int,
+    reset_min_diags: int,
+    strictly_improved: bool,
+) -> bool:
+    """Trigger Fresh Strategy Reset once an item has stalled (`att >= reset_after`) and
+    is NOT actively converging (`not strictly_improved`). Never throw away a converging
+    proof (e.g. `61 -> 9 -> 4` diagnostics) mid-descent."""
+    return (
+        reset_after > 0
+        and strategy_resets == 0
+        and att >= reset_after
+        and not strictly_improved
+        and best_diag_count >= reset_min_diags
+    )
+
+
 def _try_sublemma_decomposition(
     *,
     paper: IngestedPaper,
@@ -495,7 +517,7 @@ def run_staged_prover(
     reset_after: int = 3,
     reset_min_diags: int = 3,
     decompose_after: int = 3,
-    max_sub_iters: int = 3,
+    max_sub_iters: int = 5,
     max_polish_iters: int = 2,
     temperature: float | None = 0.2,
     skip_skeleton_audit: bool = False,
@@ -1060,6 +1082,7 @@ def run_staged_prover(
 
             # Best-Candidate Retention: never drift away from a 1-2 error near-converged proof!
             regressed = False
+            strictly_improved = (best_diag_count < 10**9) and (n_diags < best_diag_count)
             if n_diags <= best_diag_count:
                 best_candidate = candidate
                 best_diag_count = n_diags
@@ -1083,7 +1106,7 @@ def run_staged_prover(
                 and not item_decomposed
                 and (
                     (last_finish_reason == "length" and att >= 1)
-                    or (att == decompose_after and best_diag_count >= 2)
+                    or (att >= decompose_after and not strictly_improved and best_diag_count >= 2)
                 )
             )
             if use_decompose:
@@ -1129,10 +1152,13 @@ def run_staged_prover(
                     )
                     break
 
-            use_reset = (
-                reset_after > 0
-                and att == reset_after
-                and best_diag_count >= reset_min_diags
+            use_reset = should_trigger_strategy_reset(
+                att=att,
+                reset_after=reset_after,
+                strategy_resets=strategy_resets,
+                best_diag_count=best_diag_count,
+                reset_min_diags=reset_min_diags,
+                strictly_improved=strictly_improved,
             )
             if use_reset:
                 strategy_resets += 1
