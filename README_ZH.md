@@ -206,8 +206,13 @@ formal-refutations/
 
 ### 🏆 核心团队
 
-- 🧑‍💻 **Yuxuan Fu**（[个人主页](https://yuxuanfuego.github.io/) · [GitHub](https://github.com/yuxuanfuego)）– 项目负责人  
+- 🧑‍💻 **Yuxuan Fu**（[个人主页](https://yuxuanfuego.github.io/) · [GitHub](https://github.com/yuxuanfuego) · [微信](assets/wechat_yuxuan.jpg)）– 项目负责人  
   *AI 研究者（现居上海），研究方向涵盖智能体（Agents）、强化学习与形式化数学验证。*
+
+  <details>
+  <summary>💬 微信二维码（点击展开扫码）</summary>
+  <p><img src="assets/wechat_yuxuan.jpg" alt="Yuxuan Fu 微信二维码" width="180" /></p>
+  </details>
 
 - 🧑‍🔬 **Xiaoyu Tan**（[Google Scholar](https://scholar.google.com/citations?user=ftq5rBYAAAAJ&hl=en) · [GitHub](https://github.com/WilliamBUG)）– 研究指导  
   *MiniMax AI 研究员，专注于大语言模型、后训练（Post-Training）与智能体强化学习。*

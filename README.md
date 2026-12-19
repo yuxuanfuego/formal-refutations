@@ -206,8 +206,13 @@ formal-refutations/
 
 ### 🏆 Core Team
 
-- 🧑‍💻 **Yuxuan Fu** ([Homepage](https://yuxuanfuego.github.io/) · [GitHub](https://github.com/yuxuanfuego)) – Project Lead  
+- 🧑‍💻 **Yuxuan Fu** ([Homepage](https://yuxuanfuego.github.io/) · [GitHub](https://github.com/yuxuanfuego) · [WeChat](assets/wechat_yuxuan.jpg)) – Project Lead  
   *AI researcher based in Shanghai focusing on AI agents, reinforcement learning, and formal mathematical verification.*
+
+  <details>
+  <summary>💬 WeChat QR Code (click to scan)</summary>
+  <p><img src="assets/wechat_yuxuan.jpg" alt="Yuxuan Fu WeChat QR Code" width="180" /></p>
+  </details>
 
 - 🧑‍🔬 **Xiaoyu Tan** ([Google Scholar](https://scholar.google.com/citations?user=ftq5rBYAAAAJ&hl=en) · [GitHub](https://github.com/WilliamBUG)) – Research Advisor  
   *AI researcher at MiniMax specializing in large language models, post-training, and agentic reinforcement learning.*
