@@ -233,7 +233,7 @@ def run_modular_staged_prover(
     reset_after: int = 3,
     reset_min_diags: int = 3,
     decompose_after: int = 3,
-    max_sub_iters: int = 3,
+    max_sub_iters: int = 5,
     temperature: float | None = 0.2,
     precomputed_plan: dict[str, Any] | None = None,
 ) -> tuple[dict[str, Any], str, dict[str, Any], list[dict[str, Any]], int]:

@@ -163,7 +163,7 @@ def _try_sublemma_decomposition(
     client: MiniMaxClient,
     scratch_dir: Path,
     temperature: float | None,
-    max_sub_iters: int = 3,
+    max_sub_iters: int = 5,
 ) -> tuple[bool, str, int, int]:
     """v0.5 Automatic Sub-Lemma Decomposition for long/stalled/truncated proofs.
 
@@ -331,8 +331,13 @@ def _try_sublemma_decomposition(
         )
         used_tokens += int(sub_resp.get("call_tokens") or 0)
         sub_cand = extract_code_block(sub_resp["content"], lang="lean")
+        sub_best_cand = sub_cand
+        sub_best_diag = ""
+        sub_best_ctx = extra_ctx
+        sub_best_n = 10**9
 
         for satt in range(1, max_sub_iters + 1):
+            cur_diag_n = 10**6
             next_item_block, sub_imps, sub_issues, sub_bad_imps = splice_sub_proof(
                 working_item_block,
                 sub.item_id,
@@ -343,6 +348,7 @@ def _try_sublemma_decomposition(
             if sub_issues or next_item_block is None:
                 sub_diag = "### Sub-Lemma Validation Errors\n" + "\n".join(f"- {m}" for m in sub_issues)
                 sub_ctx = format_grounding_context([], sub_bad_imps)
+                cur_diag_n = 10**5 + len(sub_issues)
             else:
                 file_with_imps, _ = add_private_imports(working_file, sub_imps)
                 spliced_sub, sp_issues, _ = splice_item_proof(
@@ -357,6 +363,7 @@ def _try_sublemma_decomposition(
                 if sp_issues or spliced_sub is None:
                     sub_diag = "\n".join(f"- {m}" for m in sp_issues)
                     sub_ctx = extra_ctx
+                    cur_diag_n = 10**5 + len(sp_issues)
                 else:
                     main_lean_path.write_text(spliced_sub, encoding="utf-8")
                     chk_sub = run_lean_check_file(project_dir, rel_file, allow_sorry=True)
@@ -382,10 +389,21 @@ def _try_sublemma_decomposition(
                             flush=True,
                         )
                         break
+                    cur_diag_n = len(chk_sub.diagnostics) or 1
                     sub_diag = format_diagnostics_for_llm(chk_sub, spliced_sub)
                     dh, ms = resolve_compiler_unknowns(chk_sub.combined_output)
                     mh = collect_v436_migration_hints(chk_sub.combined_output)
                     sub_ctx = format_grounding_context(dh, ms, migration_notes=mh)
+
+            # Best-candidate regression guard inside sub-lemma repair loop
+            if cur_diag_n <= sub_best_n:
+                sub_best_n = cur_diag_n
+                sub_best_cand = sub_cand
+                sub_best_diag = sub_diag
+                sub_best_ctx = sub_ctx
+                repair_cand, repair_diag, repair_ctx = sub_cand, sub_diag, sub_ctx
+            else:
+                repair_cand, repair_diag, repair_ctx = sub_best_cand, sub_best_diag, sub_best_ctx
 
             if satt == max_sub_iters:
                 break
@@ -397,9 +415,9 @@ def _try_sublemma_decomposition(
                     sub.item_id,
                     sub.decl_name,
                     sub.block_text,
-                    sub_cand,
-                    sub_diag,
-                    sub_ctx,
+                    repair_cand,
+                    repair_diag,
+                    repair_ctx,
                     satt,
                     lib_name=lib_name,
                 ),

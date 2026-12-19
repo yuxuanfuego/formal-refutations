@@ -190,6 +190,67 @@ class TestV05SublemmaDecomposition(unittest.TestCase):
         self.assertNotIn("<<SUB:", cleaned)
         self.assertIn("omega", cleaned)
 
+    def test_v071_splice_preserves_leading_defs_and_hoists_in_skeleton(self) -> None:
+        """v0.7.1: splice_item_proof preserves shared leading defs/abbrevs trapped inside an
+        `-- <<ITEM:...>>` slot, and ensure_item_markers hoists non-sorry leading defs above the slot."""
+        from pipeline.skeleton import ensure_item_markers, splice_item_proof
+
+        skel = (
+            "module\n\n"
+            "namespace Paper\n\n"
+            "-- <<ITEM:lem_1>>\n"
+            "/-- Shared helper def accidentally placed inside item marker. -/\n"
+            "abbrev MyNat := Nat\n\n"
+            "def myConst : MyNat := 42\n\n"
+            "/-- Target theorem. -/\n"
+            "theorem target_eq : myConst = 42 := by\n"
+            "  sorry\n"
+            "-- <</ITEM:lem_1>>\n\n"
+            "end Paper\n"
+        )
+        # 1. Even on an already-checkpointed skeleton, splicing only `theorem target_eq` keeps abbrev/def!
+        cand_only_thm = (
+            "/-- Target theorem. -/\n"
+            "theorem target_eq : myConst = 42 := by\n"
+            "  rfl\n"
+        )
+        spliced, issues, _ = splice_item_proof(
+            skel,
+            "lem_1",
+            cand_only_thm,
+            locked_decl_name="target_eq",
+            allow_sorry=False,
+        )
+        self.assertEqual(issues, [])
+        assert spliced is not None
+        self.assertIn("abbrev MyNat := Nat", spliced)
+        self.assertIn("def myConst : MyNat := 42", spliced)
+        self.assertEqual(spliced.count("def myConst"), 1)
+        self.assertIn("rfl", spliced)
+
+        # 2. If candidate ALREADY included the leading defs, do NOT duplicate them!
+        cand_with_defs = (
+            "abbrev MyNat := Nat\n"
+            "def myConst : MyNat := 42\n"
+            "theorem target_eq : myConst = 42 := by\n"
+            "  rfl\n"
+        )
+        spliced2, issues2, _ = splice_item_proof(
+            skel,
+            "lem_1",
+            cand_with_defs,
+            locked_decl_name="target_eq",
+            allow_sorry=False,
+        )
+        self.assertEqual(issues2, [])
+        assert spliced2 is not None
+        self.assertEqual(spliced2.count("def myConst"), 1)
+
+        # 3. For fresh skeletons, ensure_item_markers automatically hoists leading defs ABOVE `-- <<ITEM:...>>`!
+        normalized = ensure_item_markers(skel)
+        self.assertLess(normalized.index("def myConst"), normalized.index("-- <<ITEM:lem_1>>"))
+        self.assertLess(normalized.index("-- <<ITEM:lem_1>>"), normalized.index("theorem target_eq"))
+
     def test_sublemma_auto_decomposition_real_lean(self) -> None:
         """Real Lean 4 test: truncated Attempt 1 (`finish_reason='length'`) triggers
         `_try_sublemma_decomposition`, splits into 2 private helper lemmas, proves each

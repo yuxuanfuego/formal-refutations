@@ -107,6 +107,114 @@ def parse_item_slots(code: str) -> list[ItemSlot]:
     return slots
 
 
+
+def _find_decl_block_start_line(block_text: str, target_decl: str) -> int | None:
+    """Return 0-indexed line in `block_text` where `target_decl` (including any immediately
+    attached docstring or `--` comment directly above it) begins, or None if not found."""
+    if not target_decl:
+        return None
+    cleaned = strip_lean_comments_and_strings(block_text)
+    matches = [m for m in DECL_START_RE.finditer(cleaned) if m.group(2) == target_decl]
+    if not matches:
+        return None
+    m = matches[-1]
+    decl_line = cleaned[: m.start()].count("\n")
+    lines = block_text.splitlines()
+    idx = decl_line
+    # Walk backward over an immediately attached `/-- ... -/` docstring or `--` comment block
+    while idx > 0:
+        prev = lines[idx - 1].strip()
+        if not prev:
+            break
+        if prev.startswith("--"):
+            idx -= 1
+            continue
+        if prev.endswith("-/"):
+            j = idx - 1
+            found_doc = False
+            while j >= 0:
+                s = lines[j].strip()
+                if s.startswith("/--"):
+                    found_doc = True
+                    break
+                if s.startswith("/-"):
+                    break
+                j -= 1
+            if found_doc:
+                idx = j
+                continue
+        break
+    return idx
+
+
+def _preserve_leading_slot_prefix(
+    original_block: str,
+    candidate_body: str,
+    target_decl: str,
+) -> str:
+    """If an `-- <<ITEM:...>>` slot in the skeleton mistakenly contains shared leading
+    `def`/`abbrev`/`structure`/`theorem` declarations before `target_decl`, and the solver's
+    per-item replacement outputs only `target_decl`, preserve those leading declarations
+    instead of deleting them and breaking downstream references."""
+    start_idx = _find_decl_block_start_line(original_block, target_decl)
+    if start_idx is None or start_idx <= 0:
+        return candidate_body
+    orig_lines = original_block.splitlines()
+    leading_prefix = "\n".join(orig_lines[:start_idx]).strip()
+    if not leading_prefix:
+        return candidate_body
+
+    lead_clean = strip_lean_comments_and_strings(leading_prefix)
+    lead_decls = [m.group(2) for m in ANY_TOP_DECL_RE.finditer(lead_clean)]
+    if not lead_decls:
+        return candidate_body
+
+    cand_clean = strip_lean_comments_and_strings(candidate_body)
+    cand_decls = {m.group(2) for m in ANY_TOP_DECL_RE.finditer(cand_clean)}
+    if any(name not in cand_decls for name in lead_decls):
+        return leading_prefix + "\n\n" + candidate_body.lstrip()
+    return candidate_body
+
+
+def hoist_leading_defs_outside_item_markers(code: str) -> str:
+    """Move any non-`sorry` leading `def`/`abbrev`/`structure`/helper declarations trapped
+    inside an `-- <<ITEM:id>>` block immediately above `-- <<ITEM:id>>`."""
+    slots = parse_item_slots(code)
+    if not slots:
+        return code
+    lines = code.splitlines()
+    changed = False
+    for slot in reversed(slots):
+        if not slot.decl_name:
+            continue
+        start_idx = _find_decl_block_start_line(slot.block_text, slot.decl_name)
+        if start_idx is None or start_idx <= 0:
+            continue
+        block_lines = slot.block_text.splitlines()
+        leading_lines = block_lines[:start_idx]
+        leading_text = "\n".join(leading_lines).strip()
+        if not leading_text:
+            continue
+        lead_clean = strip_lean_comments_and_strings(leading_text)
+        if re.search(r"\bsorry\b", lead_clean):
+            continue
+        if not ANY_TOP_DECL_RE.search(lead_clean):
+            continue
+        tail_lines = block_lines[start_idx:]
+        marker_line = lines[slot.start_line - 1]
+        replacement = (
+            leading_text.splitlines()
+            + [""]
+            + [marker_line]
+            + tail_lines
+        )
+        lines[slot.start_line - 1 : slot.end_line - 1] = replacement
+        changed = True
+    if not changed:
+        return code
+    return "\n".join(lines) + ("\n" if code.endswith("\n") else "")
+
+
 def ensure_item_markers(code: str) -> str:
     """Ensure every top-level theorem/lemma containing `sorry` is wrapped in `-- <<ITEM:...>>`.
 
@@ -166,13 +274,14 @@ def ensure_item_markers(code: str) -> str:
             wraps.append((start_ln, end_ln, item_id))
 
     if not wraps:
-        return code
+        return hoist_leading_defs_outside_item_markers(code)
 
     out_lines = list(lines)
     for start_ln, end_ln, item_id in reversed(wraps):
         out_lines.insert(end_ln, f"-- <</ITEM:{item_id}>>")
         out_lines.insert(start_ln - 1, f"-- <<ITEM:{item_id}>>")
-    return "\n".join(out_lines) + ("\n" if code.endswith("\n") else "")
+    marked = "\n".join(out_lines) + ("\n" if code.endswith("\n") else "")
+    return hoist_leading_defs_outside_item_markers(marked)
 
 
 def add_private_imports(file_code: str, modules: list[str]) -> tuple[str, list[str]]:
@@ -321,11 +430,15 @@ def splice_item_proof(
     if issues:
         return None, issues, bad_imp_map
 
-    # 5. Splice replacement strictly inside `-- <<ITEM:item_id>> ... -- <</ITEM:item_id>>`
+    # 5. Preserve any shared leading declarations inside the slot if the solver returned only target decl
+    effective_decl = locked_decl_name or target.decl_name
+    final_body = _preserve_leading_slot_prefix(target.block_text, clean_body, effective_decl)
+
+    # 6. Splice replacement strictly inside `-- <<ITEM:item_id>> ... -- <</ITEM:item_id>>`
     lines = updated_file.splitlines()
     new_lines = (
         lines[: target.start_line]
-        + clean_body.splitlines()
+        + final_body.splitlines()
         + lines[target.end_line - 1 :]
     )
     return "\n".join(new_lines) + "\n", [], {}
