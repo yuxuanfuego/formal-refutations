@@ -1,4 +1,4 @@
-"""Offline unit tests for v0.7.0 post-hoc automated BridgeCheck prover (`pipeline/bridge_prover.py`)."""
+"""Offline unit tests for post-hoc automated BridgeCheck prover (`pipeline/bridge_prover.py`)."""
 
 from __future__ import annotations
 
@@ -190,6 +190,7 @@ class TestBridgeProverUnit(unittest.TestCase):
                     google_files=[ref],
                     target_decls=["TargetClaim"],
                     max_iters=4,
+                    staged=False,
                     resume=True,
                     client_override=client,
                 )
@@ -198,6 +199,303 @@ class TestBridgeProverUnit(unittest.TestCase):
             self.assertEqual([c["progress_label"] for c in client.calls], ["bridge#rep1"])
             self.assertIn("unknownIdent", client.calls[0]["user_content"])
 
+
+
+    def test_parse_decls_closers_and_per_theorem_staged_repair(self) -> None:
+        from pipeline.bridge_prover import compute_open_end_closers, parse_top_level_decls
+
+        sample = (
+            "module\n"
+            "@[expose] public section\n"
+            "namespace GoogleVerbatim\n"
+            "/-- Target def. -/\n"
+            "def targetDef : Nat := 1\n\n"
+            "/-- First broken theorem. -/\n"
+            "theorem thm_one : targetDef = 1 := by\n"
+            "  exact bad1\n\n"
+            "/-- Second broken theorem. -/\n"
+            "theorem thm_two : targetDef = 1 := by\n"
+            "  exact bad2\n"
+            "end GoogleVerbatim\n"
+        )
+        spans = parse_top_level_decls(sample)
+        self.assertEqual([(s.kind, s.name) for s in spans], [("def", "targetDef"), ("theorem", "thm_one"), ("theorem", "thm_two")])
+        self.assertIn("/-- First broken theorem. -/", spans[1].text)
+        self.assertEqual(compute_open_end_closers(sample, spans[1].start_line), ["end GoogleVerbatim"])
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            proj = root / "proj"
+            (proj / "Paper").mkdir(parents=True)
+            (proj / "Paper.lean").write_text("module\n\npublic import Paper.Main\n", encoding="utf-8")
+            (proj / "Paper" / "Main.lean").write_text(
+                "module\n@[expose] public section\nnamespace Paper\ntheorem main_ok : True := trivial\nend Paper\n",
+                encoding="utf-8",
+            )
+            (proj / "Paper" / "BridgeCheck.lean").write_text(sample, encoding="utf-8")
+            ref = root / "GoogleRef.lean"
+            ref.write_text("def targetDef : Nat := 1\n", encoding="utf-8")
+
+            fix1 = "```lean\n/-- First broken theorem. -/\ntheorem thm_one : targetDef = 1 := by\n  rfl\n```"
+            fix2 = "```lean\n/-- Second broken theorem. -/\ntheorem thm_two : targetDef = 1 := by\n  rfl\n```"
+            client = _MockBridgeClient([fix1, fix2])
+
+            def _fake_check(pdir: Path, rel: str, allow_sorry: bool = False) -> BuildResult:
+                text = (pdir / rel).read_text(encoding="utf-8")
+                diags: list[LeanDiagnostic] = []
+                for ln, line in enumerate(text.splitlines(), 1):
+                    if "bad1" in line:
+                        diags.append(LeanDiagnostic(file=rel, line=ln, col=9, severity="error", message="unknown identifier 'bad1'"))
+                    if "bad2" in line:
+                        diags.append(LeanDiagnostic(file=rel, line=ln, col=9, severity="error", message="unknown identifier 'bad2'"))
+                return BuildResult(ok=(len(diags) == 0), returncode=(0 if not diags else 1), duration_sec=0.05, stdout="", stderr="", diagnostics=diags)
+
+            ok_res = BuildResult(ok=True, returncode=0, duration_sec=0.05, stdout="", stderr="", diagnostics=[])
+            with (
+                patch("pipeline.bridge_prover.run_lean_check_file", side_effect=_fake_check),
+                patch("pipeline.bridge_prover.run_lake_build", return_value=ok_res),
+                patch("pipeline.bridge_prover.run_compliance_audit", return_value={"passed": True, "linter_audit": {"ok": True, "issues": []}}),
+                patch("pipeline.bridge_prover.resolve_compiler_unknowns", return_value=([], {})),
+            ):
+                res = run_bridge_prover(
+                    project_dir=proj,
+                    google_files=[ref],
+                    target_decls=["targetDef"],
+                    max_theorem_iters=3,
+                    staged=True,
+                    resume=True,
+                    client_override=client,
+                )
+
+            self.assertTrue(res["passed"], res)
+            self.assertEqual([c["progress_label"] for c in client.calls], ["bridge#thm#thm_one#r1", "bridge#thm#thm_two#r1"])
+            final_txt = (proj / "Paper" / "BridgeCheck.lean").read_text(encoding="utf-8")
+            self.assertNotIn("bad1", final_txt)
+            self.assertNotIn("bad2", final_txt)
+            self.assertIn("end GoogleVerbatim", final_txt)
+            self.assertFalse((proj / "Paper" / "_BridgeCheckPrefix.lean").exists())
+
+
+
+    def test_local_context_skip_and_continue_and_fresh_reset_pass2(self) -> None:
+        from pipeline.bridge_prover import extract_compact_local_context
+
+        local_src = (
+            "module\n"
+            "@[expose] public section\n"
+            "namespace Paper\n"
+            "/-- Local helper def. -/\n"
+            "def localTarget (x : Nat) : Nat := x + 1\n\n"
+            "/-- Local main theorem. -/\n"
+            "theorem local_main : localTarget 0 = 1 := by\n"
+            "  have h1 : 0 + 1 = 1 := rfl\n"
+            "  exact h1\n"
+            "end Paper\n"
+        )
+        ctx = extract_compact_local_context([("Paper.Main", "Paper/Main.lean", local_src)])
+        self.assertIn("def localTarget (x : Nat) : Nat := x + 1", ctx)
+        self.assertIn("theorem local_main : localTarget 0 = 1 := by", ctx)
+        self.assertNotIn("have h1 : 0 + 1 = 1", ctx)
+
+        sample = (
+            "module\n"
+            "public import Paper.Main\n"
+            "@[expose] public section\n"
+            "namespace GoogleVerbatim\n"
+            "/-- Target def. -/\n"
+            "def targetDef : Nat := 1\n\n"
+            "/-- First stubborn theorem. -/\n"
+            "theorem thm_one : targetDef = 1 := by\n"
+            "  exact bad1\n\n"
+            "/-- Second easy theorem. -/\n"
+            "theorem thm_two : targetDef = 1 := by\n"
+            "  exact bad2\n"
+            "end GoogleVerbatim\n"
+        )
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            proj = root / "proj"
+            (proj / "Paper").mkdir(parents=True)
+            (proj / "Paper.lean").write_text("module\n\npublic import Paper.Main\n", encoding="utf-8")
+            (proj / "Paper" / "Main.lean").write_text(local_src, encoding="utf-8")
+            (proj / "Paper" / "BridgeCheck.lean").write_text(sample, encoding="utf-8")
+            ref = root / "GoogleRef.lean"
+            ref.write_text("def targetDef : Nat := 1\n", encoding="utf-8")
+
+            # Pass 1: thm_one fails both attempts (max_theorem_iters=2) -> skipped!
+            #         thm_two fixes on attempt 1 even while thm_one still fails above it!
+            # Pass 2: thm_one retried with Fresh Strategy Reset -> fixed!
+            still_bad1 = "```lean\n/-- First stubborn theorem. -/\ntheorem thm_one : targetDef = 1 := by\n  exact bad1\n```"
+            fix2 = "```lean\n/-- Second easy theorem. -/\ntheorem thm_two : targetDef = 1 := by\n  rfl\n```"
+            fix1 = "```lean\n/-- First stubborn theorem. -/\ntheorem thm_one : targetDef = 1 := by\n  rfl\n```"
+            client = _MockBridgeClient([still_bad1, still_bad1, fix2, fix1])
+
+            def _fake_check(pdir: Path, rel: str, allow_sorry: bool = False) -> BuildResult:
+                text = (pdir / rel).read_text(encoding="utf-8")
+                diags: list[LeanDiagnostic] = []
+                for ln, line in enumerate(text.splitlines(), 1):
+                    if "bad1" in line:
+                        diags.append(LeanDiagnostic(file=rel, line=ln, col=9, severity="error", message="unknown identifier 'bad1'"))
+                    if "bad2" in line:
+                        diags.append(LeanDiagnostic(file=rel, line=ln, col=9, severity="error", message="unknown identifier 'bad2'"))
+                return BuildResult(ok=(len(diags) == 0), returncode=(0 if not diags else 1), duration_sec=0.05, stdout="", stderr="", diagnostics=diags)
+
+            ok_res = BuildResult(ok=True, returncode=0, duration_sec=0.05, stdout="", stderr="", diagnostics=[])
+            with (
+                patch("pipeline.bridge_prover.run_lean_check_file", side_effect=_fake_check),
+                patch("pipeline.bridge_prover.run_lake_build", return_value=ok_res),
+                patch("pipeline.bridge_prover.run_compliance_audit", return_value={"passed": True, "linter_audit": {"ok": True, "issues": []}}),
+                patch("pipeline.bridge_prover.resolve_compiler_unknowns", return_value=([], {})),
+            ):
+                res = run_bridge_prover(
+                    project_dir=proj,
+                    google_files=[ref],
+                    target_decls=["targetDef"],
+                    max_iters=4,
+                    max_theorem_iters=2,
+                    staged=True,
+                    resume=True,
+                    client_override=client,
+                )
+
+            self.assertTrue(res["passed"], res)
+            self.assertEqual(
+                [c["progress_label"] for c in client.calls],
+                [
+                    "bridge#thm#thm_one#r1",
+                    "bridge#thm#thm_one#r2",
+                    "bridge#thm#thm_two#r1",
+                    "bridge#thm#thm_one#r1",
+                ],
+            )
+            # Local module definition must be visible in per-theorem prompt
+            self.assertIn("def localTarget (x : Nat) : Nat := x + 1", client.calls[0]["user_content"])
+            # Pass 2 on thm_one must trigger Fresh Strategy Reset
+            self.assertIn("FRESH STRATEGY RESET", client.calls[3]["user_content"])
+            final_txt = (proj / "Paper" / "BridgeCheck.lean").read_text(encoding="utf-8")
+            self.assertNotIn("bad1", final_txt)
+            self.assertNotIn("bad2", final_txt)
+
+    def test_stalled_theorems_stop_cleanly_without_monolithic_rewrite(self) -> None:
+        sample = (
+            "module\n"
+            "public import Paper.Main\n"
+            "@[expose] public section\n"
+            "namespace GoogleVerbatim\n"
+            "/-- Target def. -/\n"
+            "def targetDef : Nat := 1\n\n"
+            "/-- Always stubborn theorem. -/\n"
+            "theorem thm_one : targetDef = 1 := by\n"
+            "  exact bad1\n\n"
+            "/-- Second easy theorem. -/\n"
+            "theorem thm_two : targetDef = 1 := by\n"
+            "  exact bad2\n"
+            "end GoogleVerbatim\n"
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            proj = root / "proj"
+            (proj / "Paper").mkdir(parents=True)
+            (proj / "Paper.lean").write_text("module\n\npublic import Paper.Main\n", encoding="utf-8")
+            (proj / "Paper" / "Main.lean").write_text(
+                "module\n@[expose] public section\nnamespace Paper\ntheorem main_ok : True := trivial\nend Paper\n",
+                encoding="utf-8",
+            )
+            (proj / "Paper" / "BridgeCheck.lean").write_text(sample, encoding="utf-8")
+            ref = root / "GoogleRef.lean"
+            ref.write_text("def targetDef : Nat := 1\n", encoding="utf-8")
+
+            still_bad1 = "```lean\n/-- Always stubborn theorem. -/\ntheorem thm_one : targetDef = 1 := by\n  exact bad1\n```"
+            fix2 = "```lean\n/-- Second easy theorem. -/\ntheorem thm_two : targetDef = 1 := by\n  rfl\n```"
+            # Pass 1: thm_one fails (1 iter), thm_two fixes; Pass 2: thm_one fails (1 iter) -> stops cleanly!
+            client = _MockBridgeClient([still_bad1, fix2, still_bad1])
+
+            def _fake_check(pdir: Path, rel: str, allow_sorry: bool = False) -> BuildResult:
+                text = (pdir / rel).read_text(encoding="utf-8")
+                diags: list[LeanDiagnostic] = []
+                for ln, line in enumerate(text.splitlines(), 1):
+                    if "bad1" in line:
+                        diags.append(LeanDiagnostic(file=rel, line=ln, col=9, severity="error", message="unknown identifier 'bad1'"))
+                    if "bad2" in line:
+                        diags.append(LeanDiagnostic(file=rel, line=ln, col=9, severity="error", message="unknown identifier 'bad2'"))
+                return BuildResult(ok=(len(diags) == 0), returncode=(0 if not diags else 1), duration_sec=0.05, stdout="", stderr="", diagnostics=diags)
+
+            with (
+                patch("pipeline.bridge_prover.run_lean_check_file", side_effect=_fake_check),
+                patch("pipeline.bridge_prover.resolve_compiler_unknowns", return_value=([], {})),
+            ):
+                res = run_bridge_prover(
+                    project_dir=proj,
+                    google_files=[ref],
+                    target_decls=["targetDef"],
+                    max_iters=4,
+                    max_theorem_iters=1,
+                    staged=True,
+                    resume=True,
+                    client_override=client,
+                )
+
+            self.assertFalse(res["passed"])
+            self.assertEqual(res["fixed_theorems"], ["thm_two"])
+            self.assertEqual(res["stalled_theorems"], ["thm_one"])
+            # Must NOT invoke slow monolithic bridge#rep* fallback
+            self.assertTrue(all(not c["progress_label"].startswith("bridge#rep") for c in client.calls))
+            final_txt = (proj / "Paper" / "BridgeCheck.lean").read_text(encoding="utf-8")
+            self.assertNotIn("bad2", final_txt)
+
+
+    def test_parse_decls_preserves_attributes_without_splitting_simp(self) -> None:
+        from pipeline.bridge_prover import parse_top_level_decls
+
+        sample = (
+            "module\n"
+            "namespace GoogleVerbatim\n"
+            "@[simp]\n"
+            "private theorem helper_a : True := by\n"
+            "  trivial\n\n"
+            "@[simp]\n"
+            "private theorem helper_b : True := by\n"
+            "  exact bad_b\n\n"
+            "/-- Public theorem after simp helpers. -/\n"
+            "theorem pub_c : True := trivial\n"
+            "end GoogleVerbatim\n"
+        )
+        spans = parse_top_level_decls(sample)
+        self.assertEqual([s.name for s in spans], ["helper_a", "helper_b", "pub_c"])
+        self.assertTrue(spans[0].text.startswith("@[simp]"))
+        self.assertFalse(spans[0].text.rstrip().endswith("@[simp]"))
+        self.assertTrue(spans[1].text.startswith("@[simp]"))
+        self.assertEqual(spans[1].start_line, 7)
+        self.assertEqual(spans[1].end_line, 9)
+        self.assertTrue(spans[2].text.startswith("/-- Public theorem"))
+
+
+    def test_implicit_transparency_and_over_intro_hints(self) -> None:
+        from pipeline.mathlib_search import collect_v436_migration_hints
+
+        diag = (
+            "Note: The target expression is not type-correct under the `implicit` transparency level.\n"
+            "Type mismatch: hsub has type Foo of sort `Type` but is expected to have type A ⊆ B of sort `Prop`"
+        )
+        hints = collect_v436_migration_hints(diag)
+        joined = "\n".join(hints)
+        self.assertIn("OUTER terms BEFORE inner ones", joined)
+        self.assertIn("Over-`intro` pitfall", joined)
+
+        from pipeline.lean_runner import parse_lean_diagnostics
+        long_diag = (
+            "error: Paper/BridgeCheck.lean:535:12: Tactic `rewrite` failed\n"
+            + "".join(f"h{i} : Nat\n" for i in range(25))
+            + "⊢ Foo = Bar\n\n"
+            + "Note: The target expression is not type-correct under the `implicit` transparency level.\n"
+            + "Full error:\n  Application type mismatch\n"
+        )
+        parsed = parse_lean_diagnostics(long_diag)
+        self.assertEqual(len(parsed), 1)
+        self.assertIn("⊢ Foo = Bar", parsed[0].message)
+        self.assertIn("implicit` transparency level", parsed[0].message)
+        self.assertIn("Application type mismatch", parsed[0].message)
 
 if __name__ == "__main__":
     unittest.main()

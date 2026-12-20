@@ -250,7 +250,13 @@ def parse_lean_diagnostics(output: str) -> list[LeanDiagnostic]:
     def flush() -> None:
         nonlocal current, buf
         if current is not None:
-            current.message = "\n".join(buf).strip()
+            # Preserve head (error summary) AND tail (goal `⊢`, `Hint:`, `Note:`, `Full error:`)
+            # when a tactic state has many local hypotheses.
+            if len(buf) > 55:
+                kept = buf[:18] + ["  ... (middle context omitted) ..."] + buf[-32:]
+            else:
+                kept = buf
+            current.message = "\n".join(kept).strip()
             diags.append(current)
             current = None
             buf = []
@@ -278,7 +284,7 @@ def parse_lean_diagnostics(output: str) -> list[LeanDiagnostic]:
             if line.startswith(("trace:", "Some required targets", "✖", "✔", "error: build failed")):
                 flush()
             else:
-                if len(buf) < 18:
+                if len(buf) < 200:
                     buf.append(line)
     flush()
     return diags

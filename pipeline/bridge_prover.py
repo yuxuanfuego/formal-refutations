@@ -1,4 +1,4 @@
-"""Post-hoc Automated BridgeCheck Prover (`python -m pipeline bridge`, v0.7.0).
+"""Post-hoc Automated BridgeCheck Prover (`python -m pipeline bridge`).
 
 Strictly post-hoc: runs ONLY AFTER blind discovery and main proving (`Paper/*.lean`) have
 already succeeded. Given a verified local paper project and one or more upstream reference
@@ -11,6 +11,7 @@ author and verify `Paper/BridgeCheck.lean` with ZERO hand-written Lean proof cod
 from __future__ import annotations
 
 import argparse
+import dataclasses
 import json
 import re
 import sys
@@ -27,7 +28,13 @@ from pipeline.lean_runner import (
     run_lake_build_target,
     run_lean_check_file,
     static_preflight_check,
+    strip_lean_comments_and_strings,
 )
+from pipeline.skeleton import (
+    ANY_TOP_DECL_RE,
+    hoist_imports,
+)
+from pipeline.staged_prover import should_trigger_strategy_reset
 from pipeline.llm_client import MiniMaxClient, extract_code_block
 from pipeline.mathlib_search import (
     collect_v436_migration_hints,
@@ -285,6 +292,677 @@ Return ONLY the complete repaired ` ```lean ... ``` ` code block for `{out_modul
     ]
 
 
+
+
+# ---------------- Per-Theorem Staged Bridge Repair ----------------
+
+
+@dataclasses.dataclass
+class DeclSpan:
+    kind: str  # "theorem", "lemma", "def", "abbrev", etc.
+    name: str
+    start_line: int  # 1-indexed inclusive (includes attached docstring)
+    end_line: int    # 1-indexed inclusive
+    text: str
+
+
+_BLOCK_BOUNDARY_RE = re.compile(
+    r"^(?:namespace\s+\S+|section(?:\s+\S+)?|end(?:\s+\S+)?|@\[expose\]\s+public\s+section|public\s+section)\b"
+)
+
+
+def parse_top_level_decls(code: str) -> list[DeclSpan]:
+    """Parse 0-indent top-level declarations into exact 1-indexed line spans."""
+    cleaned = strip_lean_comments_and_strings(code)
+    raw_lines = code.splitlines()
+    clean_lines = cleaned.splitlines()
+    n = len(raw_lines)
+
+    # Collect every 0-indent declaration or block boundary line (1-indexed)
+    events: list[tuple[int, str, str]] = []
+    for idx in range(1, n + 1):
+        cl = clean_lines[idx - 1] if idx - 1 < len(clean_lines) else ""
+        if not cl or cl[0].isspace():
+            continue
+        m_decl = ANY_TOP_DECL_RE.match(cl)
+        if m_decl:
+            events.append((idx, m_decl.group(1), m_decl.group(2)))
+        elif _BLOCK_BOUNDARY_RE.match(cl):
+            events.append((idx, "__boundary__", ""))
+
+    spans: list[DeclSpan] = []
+    for i, (line_no, kind, name) in enumerate(events):
+        if kind == "__boundary__":
+            continue
+        # Walk start_line back over immediately attached `@[...]` attributes, `/-- ... -/` docstrings,
+        # and `--` comments (in any Lean 4 ordering, e.g. `/-- doc -/ @[simp] private theorem ...`).
+        start_ln = line_no
+        while start_ln > 1:
+            prev = raw_lines[start_ln - 2].strip()
+            if not prev:
+                break
+            if prev.startswith("--") or prev.startswith("@["):
+                start_ln -= 1
+                continue
+            if prev.endswith("-/"):
+                j = start_ln - 1
+                found_doc = False
+                while j >= 1:
+                    s = raw_lines[j - 1].strip()
+                    if s.startswith("/--"):
+                        found_doc = True
+                        break
+                    if s.startswith("/-"):
+                        break
+                    j -= 1
+                if found_doc:
+                    start_ln = j
+                    continue
+            break
+
+        next_event_ln = events[i + 1][0] if i + 1 < len(events) else n + 1
+        end_ln = next_event_ln - 1
+        # Trim trailing blank lines, attributes (`@[...]`), section comments (`/-!`), or docstrings
+        # belonging to the next declaration.
+        while end_ln > line_no:
+            s = raw_lines[end_ln - 1].strip()
+            if not s or s.startswith("@[") or s.startswith("/-!") or s.startswith("/--") or s.startswith("--"):
+                end_ln -= 1
+            elif s.endswith("-/"):
+                # Multi-line docstring right before the next declaration (possibly before `@[...]`)
+                k = end_ln
+                found_doc = False
+                while k > line_no:
+                    sk = raw_lines[k - 1].strip()
+                    if sk.startswith("/--") or sk.startswith("/-!"):
+                        found_doc = True
+                        break
+                    if sk.startswith("/-"):
+                        break
+                    k -= 1
+                if found_doc:
+                    end_ln = k - 1
+                else:
+                    break
+            else:
+                break
+
+        text = "\n".join(raw_lines[start_ln - 1 : end_ln])
+        spans.append(DeclSpan(kind=kind, name=name, start_line=start_ln, end_line=end_ln, text=text))
+    return spans
+
+
+def compute_open_end_closers(code: str, before_line: int) -> list[str]:
+    """Return closing `end ...` lines needed to close open `namespace`/`section` blocks
+    that were opened strictly before 1-indexed `before_line` (ignoring `public section`)."""
+    cleaned = strip_lean_comments_and_strings(code)
+    clean_lines = cleaned.splitlines()
+    stack: list[str] = []
+    limit = min(max(0, before_line - 1), len(clean_lines))
+    for i in range(limit):
+        s = clean_lines[i].strip()
+        if not s:
+            continue
+        if re.match(r"^(?:@\[expose\]\s+)?public\s+section\b", s):
+            continue
+        m_ns = re.match(r"^namespace\s+([A-Za-z0-9_.']+)", s)
+        if m_ns:
+            stack.append(f"end {m_ns.group(1)}")
+            continue
+        m_sec = re.match(r"^section(?:\s+([A-Za-z0-9_.']+))?\s*$", s)
+        if m_sec:
+            stack.append(f"end {m_sec.group(1)}" if m_sec.group(1) else "end")
+            continue
+        if re.match(r"^end(?:\s+[A-Za-z0-9_.']+)?\s*$", s):
+            if stack:
+                stack.pop()
+    return list(reversed(stack))
+
+
+def _extract_decl_signature(decl_text: str) -> str:
+    """Return a declaration's header/signature up to `:= by` / `:=`, stripping its proof body."""
+    cleaned = strip_lean_comments_and_strings(decl_text)
+    m = re.search(r":=\s*by\b", cleaned)
+    if m:
+        return decl_text[: m.end()].rstrip() + "\n  -- <write fresh proof here>"
+    m2 = re.search(r":=", cleaned)
+    if m2:
+        return decl_text[: m2.end()].rstrip() + " ..."
+    return decl_text.strip()
+
+
+def _format_numbered_block(text: str, start_line: int) -> str:
+    """Annotate every line of `text` with its 1-indexed file line number for crisp compiler feedback."""
+    lines = text.splitlines()
+    return "\n".join(f"{start_line + idx:4d} | {line}" for idx, line in enumerate(lines))
+
+
+def _format_filtered_diagnostics(diags: list[Any], file_text: str) -> str:
+    """Format a subset of `LeanDiagnostic` objects with exact offending source line + caret."""
+    src_lines = file_text.splitlines()
+    blocks: list[str] = []
+    for d in diags:
+        hdr = f"Line {d.line}:{d.col} [{d.severity}] {d.message}"
+        if 1 <= d.line <= len(src_lines):
+            code_ln = src_lines[d.line - 1]
+            caret = " " * max(0, d.col - 1) + "^"
+            blocks.append(f"{hdr}\n  {d.line:4d} | {code_ln}\n       | {caret}")
+        else:
+            blocks.append(hdr)
+    return "\n\n".join(blocks)
+
+
+def _strip_leading_doc_and_comments(decl_text: str) -> str:
+    """Drop leading `/-- ... -/` docstrings and `--` comment lines to compact signature lists."""
+    lines = decl_text.splitlines()
+    i = 0
+    in_block = False
+    while i < len(lines):
+        s = lines[i].strip()
+        if in_block:
+            if "-/" in s:
+                in_block = False
+            i += 1
+            continue
+        if not s or s.startswith("--"):
+            i += 1
+            continue
+        if s.startswith("/--") or s.startswith("/-"):
+            if "-/" not in s[2:]:
+                in_block = True
+            i += 1
+            continue
+        break
+    return "\n".join(lines[i:]).strip()
+
+
+def extract_compact_local_context(
+    local_modules: list[tuple[str, str, str]],
+    *,
+    max_chars: int = 12000,
+) -> str:
+    """Extract compact local public definitions (full body, prioritized first) + public theorem/lemma
+    signatures (proof & docstrings stripped, omitting private helpers) from all `Paper/*.lean` modules."""
+    if not local_modules:
+        return ""
+    sections: list[str] = []
+    remaining = max_chars
+    total_mods = len(local_modules)
+    for mod_idx, (mod, rel, mod_src) in enumerate(local_modules):
+        if remaining <= 300:
+            break
+        mods_left = total_mods - mod_idx
+        mod_budget = max(1600, remaining - 2200 * (mods_left - 1))
+        cleaned = strip_lean_comments_and_strings(mod_src)
+        ns_lines = [
+            ln.strip()
+            for ln in cleaned.splitlines()
+            if re.match(r"^namespace\s+\S+\s*$", ln.strip())
+        ]
+        spans = parse_top_level_decls(mod_src)
+        def_chunks: list[str] = []
+        thm_chunks: list[str] = []
+        for sp in spans:
+            is_priv = bool(re.search(r"^\s*private\s+", strip_lean_comments_and_strings(sp.text), re.MULTILINE))
+            if is_priv:
+                continue
+            compact_decl = _strip_leading_doc_and_comments(sp.text)
+            if sp.kind in {"def", "abbrev", "structure", "class", "inductive"}:
+                def_chunks.append(_truncate_text(compact_decl, 900))
+            else:
+                sig = _extract_decl_signature(compact_decl).replace("\n  -- <write fresh proof here>", " ...")
+                thm_chunks.append(sig)
+        hdr = "\n".join(ns_lines[:2])
+        parts = ([hdr] if hdr else []) + def_chunks + thm_chunks
+        # Keep defs first; truncate only trailing theorems if over budget
+        body_parts: list[str] = []
+        used = 0
+        limit = max(600, mod_budget - 100)
+        for part in parts:
+            if used + len(part) + 2 > limit:
+                if not body_parts:
+                    body_parts.append(_truncate_text(part, limit))
+                break
+            body_parts.append(part)
+            used += len(part) + 2
+        body = "\n\n".join(body_parts)
+        chunk = f"### Local Proved Module `{mod}` (`{rel}` — public defs & theorem signatures)\n```lean\n{body}\n```"
+        sections.append(chunk)
+        remaining -= len(chunk)
+    return "\n\n".join(sections)
+
+
+def compact_prefix_context(prefix_code: str, *, max_chars: int = 12000) -> str:
+    """Keep `prefix_code` verbatim when short; otherwise preserve header, all defs/abbrevs/structures,
+    earlier theorem signatures (proofs stripped), and the last 4 declarations verbatim."""
+    if len(prefix_code) <= max_chars:
+        return prefix_code
+    spans = parse_top_level_decls(prefix_code)
+    if not spans:
+        return _truncate_text(prefix_code, max_chars)
+    raw_lines = prefix_code.splitlines()
+    keep_verbatim = {sp.name for sp in spans[-4:]}
+    first_start = spans[0].start_line
+    chunks: list[str] = ["\n".join(raw_lines[: first_start - 1]).rstrip()]
+    for sp in spans:
+        if sp.kind in {"def", "abbrev", "structure", "class", "inductive"} or sp.name in keep_verbatim:
+            chunks.append(sp.text.strip())
+        else:
+            chunks.append(_extract_decl_signature(sp.text))
+    compacted = "\n\n".join(c for c in chunks if c)
+    return _truncate_text(compacted, max_chars)
+
+
+def build_bridge_theorem_repair_messages(
+    *,
+    prefix_code: str,
+    target_span: DeclSpan,
+    diagnostics_text: str,
+    mathlib_hints: str,
+    out_module: str,
+    attempt: int,
+    local_context: str = "",
+    fresh_reset: bool = False,
+) -> list[dict[str, str]]:
+    """Build focused per-theorem repair prompt for a single failing theorem in `BridgeCheck.lean`."""
+    hints_block = (
+        f"\n### Live Local Mathlib v4.36.0 Symbol & Migration Hints\n{mathlib_hints}\n"
+        if mathlib_hints.strip()
+        else ""
+    )
+    local_block = (
+        f"\n### Local Proved Module Definitions & Theorem Signatures (for bridging)\n{local_context}\n"
+        if local_context.strip()
+        else ""
+    )
+    if fresh_reset:
+        reset_banner = (
+            f"\n### FRESH STRATEGY RESET (attempt #{attempt})\n"
+            f"Previous incremental edits to `{target_span.name}` stalled on the errors below. "
+            "DISCARD the stuck tactic path and rewrite the proof of this theorem FROM SCRATCH using a simpler, "
+            "direct Lean 4 v4.36.0 proof strategy (e.g. `dsimp only`, `rw [dif_pos ...]`, `change ...`, "
+            "`rcases`, `convert`, `refine`, or a short 3-line `private theorem` helper immediately above it).\n"
+        )
+        decl_section = (
+            f"### Target Declaration Signature (`{target_span.name}`, write a clean proof from scratch)\n"
+            f"```lean\n{_extract_decl_signature(target_span.text)}\n```"
+        )
+    else:
+        reset_banner = ""
+        numbered = _format_numbered_block(target_span.text, target_span.start_line)
+        decl_section = (
+            f"### Current Failing Declaration (`{target_span.name}`, lines {target_span.start_line}..{target_span.end_line}) — line numbers match diagnostics\\n"
+            f"```text\\n{numbered}\\n```"
+        )
+
+    user_prompt = f"""Repair attempt #{attempt} for the SINGLE failing theorem `{target_span.name}` inside `{out_module}`.
+
+Fix ONLY `{target_span.name}` below (you may add small `private theorem`/`private lemma` helpers immediately above `{target_span.name}` if helpful, or leading `import Mathlib....` lines at the top of your snippet which will be hoisted automatically).
+{reset_banner}
+### Strict Rules
+1. Keep the EXACT declaration name and theorem statement signature of `{target_span.name}` (do NOT weaken, delete, or rename it!).
+2. ZERO `sorry`, ZERO `admit`, ZERO `native_decide`, ZERO `bv_decide`, ZERO `set_option`, ZERO `opaque`/`partial`.
+3. If a `simp`/`fin_cases` tactic hit `maxHeartbeats`, replace brute-force `fin_cases` + `simp` with a clean structured proof (e.g. a small helper lemma or `rcases`/`match` without giant `simp` expansion).
+4. Preserve attributes like `@[simp]` and visibility (`private`) if present; place any `/-- ... -/` docstring *before* `@[...]` (public declarations must have `/-- ... -/`; private helpers do not need one). Ensure ZERO unused variables, unused simp args, or unused tactics (`warningAsError = true`).
+5. Output ONLY a single ` ```lean ... ``` ` code block containing ONLY `{target_span.name}` (and any private helper immediately above it) — do NOT repeat earlier declarations or `module`/`namespace`/`end`.
+
+### Diagnostics for `{target_span.name}`
+```text
+{_truncate_text(diagnostics_text, 4500)}
+```
+{hints_block}
+{decl_section}
+{local_block}
+### Context Above `{target_span.name}` in `{out_module}` (for reference only — DO NOT repeat)
+```lean
+{compact_prefix_context(prefix_code, max_chars=12000)}
+```"""
+    return [
+        {"role": "system", "content": LEAN4_V436_SYSTEM_RULES},
+        {"role": "user", "content": user_prompt},
+    ]
+
+
+@dataclasses.dataclass
+class StagedBridgeOutcome:
+    """Structured result from `_repair_bridge_per_theorem`."""
+
+    compiled_ok: bool
+    code: str
+    llm_calls: int
+    last_diag: str
+    fixed_names: list[str]
+    stalled_names: list[str]
+    has_non_theorem_error: bool
+
+
+def _repair_bridge_per_theorem(
+    *,
+    project_dir: Path,
+    rel_file: str,
+    out_path: Path,
+    out_module: str,
+    current_code: str,
+    client: Any,
+    temperature: float,
+    reasoning_effort: str | None,
+    local_context: str = "",
+    max_theorem_iters: int = 5,
+    max_theorems_to_fix: int = 30,
+    target_only_names: set[str] | None = None,
+    force_fresh_reset: bool = False,
+) -> StagedBridgeOutcome:
+    """Stage-B-style theorem-by-theorem repair loop for `BridgeCheck.lean`.
+
+    Isolates each failing top-level `theorem`/`lemma` in topological order, supplies compact local
+    `Paper/*.lean` definitions/signatures + compacted prefix context, applies Fresh Strategy Reset
+    when stalled, skips any single stubborn theorem so remaining independent theorems still get
+    fixed in the same pass, and checkpoints every fixed theorem atomically to `out_path`.
+    """
+    prefix_rel = str(Path(rel_file).with_name("_BridgeCheckPrefix.lean"))
+    prefix_path = project_dir / prefix_rel
+    llm_calls = 0
+    last_diag = ""
+    attempted_names: set[str] = set()
+    fixed_names: list[str] = []
+    stalled_names: list[str] = []
+    has_non_theorem_error = False
+
+    try:
+        for _ in range(max_theorems_to_fix):
+            out_path.write_text(current_code, encoding="utf-8")
+            chk_full = run_lean_check_file(project_dir, rel_file, allow_sorry=False)
+            if chk_full.ok:
+                return StagedBridgeOutcome(
+                    compiled_ok=True,
+                    code=current_code,
+                    llm_calls=llm_calls,
+                    last_diag="",
+                    fixed_names=fixed_names,
+                    stalled_names=stalled_names,
+                    has_non_theorem_error=False,
+                )
+
+            last_diag = format_diagnostics_for_llm(chk_full, current_code)
+            err_diags = [d for d in chk_full.diagnostics if d.severity == "error"] or list(chk_full.diagnostics)
+            if not err_diags:
+                return StagedBridgeOutcome(
+                    compiled_ok=False,
+                    code=current_code,
+                    llm_calls=llm_calls,
+                    last_diag=last_diag,
+                    fixed_names=fixed_names,
+                    stalled_names=stalled_names,
+                    has_non_theorem_error=True,
+                )
+
+            spans = parse_top_level_decls(current_code)
+
+            # Map every diagnostic to its exact enclosing (or nearest adjacent) declaration span
+            by_span_name: dict[str, list[Any]] = {}
+            unowned_non_theorem_lines: list[int] = []
+            for d in chk_full.diagnostics:
+                owner: DeclSpan | None = None
+                for sp in spans:
+                    if sp.start_line <= d.line <= sp.end_line:
+                        owner = sp
+                        break
+                if owner is None:
+                    for sp in spans:
+                        if abs(sp.start_line - d.line) <= 2 or abs(sp.end_line - d.line) <= 1:
+                            owner = sp
+                            break
+                if owner is not None and owner.kind in {"theorem", "lemma"}:
+                    by_span_name.setdefault(owner.name, []).append(d)
+                elif d in err_diags:
+                    unowned_non_theorem_lines.append(d.line)
+
+            failing_spans: list[tuple[DeclSpan, list[Any]]] = [
+                (sp, by_span_name[sp.name])
+                for sp in spans
+                if sp.kind in {"theorem", "lemma"} and sp.name in by_span_name
+            ]
+
+            # Pick the first failing theorem not yet attempted (respecting target_only_names)
+            target_span: DeclSpan | None = None
+            span_diags: list[Any] = []
+            for sp, ds in failing_spans:
+                if sp.name in attempted_names:
+                    continue
+                if target_only_names is not None and sp.name not in target_only_names:
+                    continue
+                target_span = sp
+                span_diags = ds
+                break
+
+            if target_span is None:
+                if unowned_non_theorem_lines:
+                    has_non_theorem_error = True
+                break
+
+            # If a non-theorem (import/def/namespace) error precedes this theorem, let caller handle it
+            if any(ln < target_span.start_line for ln in unowned_non_theorem_lines):
+                has_non_theorem_error = True
+                break
+
+            lines = current_code.splitlines()
+            prefix_lines = lines[: target_span.start_line - 1]
+            suffix_lines = lines[target_span.end_line :]
+            prefix_text = "\n".join(prefix_lines)
+            closers = compute_open_end_closers(current_code, target_span.start_line)
+            baseline_prefix_diags = len(
+                [d for d in chk_full.diagnostics if d.line < target_span.start_line]
+            )
+
+            span_diag_text = (
+                _format_filtered_diagnostics(span_diags, current_code)
+                if span_diags
+                else last_diag
+            )
+            span_mathlib_hints = ""
+            try:
+                dh, ms = resolve_compiler_unknowns(span_diag_text)
+                mig = collect_v436_migration_hints(span_diag_text)
+                span_mathlib_hints = format_grounding_context(dh, ms, migration_notes=mig)
+            except Exception:
+                pass
+
+            print(
+                f"      [Bridge Staged] Repairing theorem `{target_span.name}` "
+                f"(L{target_span.start_line}..{target_span.end_line}, {len(span_diags) or 1} diag(s)"
+                + (f", earlier_stalls={baseline_prefix_diags}" if baseline_prefix_diags else "")
+                + ") ...",
+                flush=True,
+            )
+
+            best_cand = target_span.text
+            best_diag_n = len(span_diags) or 1
+            best_diag_str = span_diag_text
+            best_hints = span_mathlib_hints
+            best_start_line = target_span.start_line
+            cur_start_line = target_span.start_line
+            cur_cand = target_span.text
+            cur_diag_str = span_diag_text
+            cur_hints = span_mathlib_hints
+            thm_fixed = False
+            strategy_resets = 0
+            last_strictly_improved = False
+
+            for att in range(1, max(1, max_theorem_iters) + 1):
+                do_fresh_reset = (force_fresh_reset and att == 1) or should_trigger_strategy_reset(
+                    att=att,
+                    reset_after=3,
+                    strategy_resets=strategy_resets,
+                    best_diag_count=best_diag_n,
+                    reset_min_diags=1,
+                    strictly_improved=last_strictly_improved,
+                )
+                if do_fresh_reset:
+                    strategy_resets += 1
+                    print(
+                        f"        [{target_span.name} Att {att}/{max_theorem_iters}] Triggering Fresh Strategy Reset ...",
+                        flush=True,
+                    )
+                step_eff = reasoning_effort or ("low" if (att <= 2 and not do_fresh_reset) else "medium")
+                cur_span_view = DeclSpan(
+                    kind=target_span.kind,
+                    name=target_span.name,
+                    start_line=cur_start_line,
+                    end_line=cur_start_line + max(0, len(cur_cand.splitlines()) - 1),
+                    text=cur_cand,
+                )
+                msgs = build_bridge_theorem_repair_messages(
+                    prefix_code=prefix_text,
+                    target_span=cur_span_view,
+                    diagnostics_text=cur_diag_str,
+                    mathlib_hints=cur_hints,
+                    out_module=out_module,
+                    attempt=att,
+                    local_context=local_context,
+                    fresh_reset=do_fresh_reset,
+                )
+                resp = client.chat(
+                    msgs,
+                    temperature=temperature,
+                    max_tokens=32768,
+                    reasoning_effort=step_eff,
+                    progress_label=f"bridge#thm#{target_span.name}#r{att}",
+                )
+                llm_calls += 1
+                raw_cand = extract_code_block(resp["content"], lang="lean").strip()
+                if not raw_cand:
+                    cur_diag_str = "Returned empty Lean code block."
+                    last_strictly_improved = False
+                    continue
+
+                pf_issues, _ = static_preflight_check(raw_cand, allow_sorry=False, require_module=False)
+                cc_issues = check_def_camel_case_naming(raw_cand)
+                cand_clean_names = {
+                    m.group(2)
+                    for m in ANY_TOP_DECL_RE.finditer(strip_lean_comments_and_strings(raw_cand))
+                }
+                if target_span.name not in cand_clean_names:
+                    pf_issues.append(
+                        f"Missing required declaration `{target_span.name}` in repaired snippet."
+                    )
+                if pf_issues or cc_issues:
+                    cur_diag_str = "Preflight / naming issues:\n" + "\n".join(
+                        f"- {x}" for x in (pf_issues + cc_issues)
+                    )
+                    cur_cand = best_cand
+                    last_strictly_improved = False
+                    continue
+
+                # Hoist any newly requested safe imports cleanly into prefix
+                hoisted_prefix, cand_body = hoist_imports(prefix_text, raw_cand)
+                pre_lines = hoisted_prefix.splitlines()
+                cand_lines = cand_body.splitlines()
+                test_file_text = "\n".join(pre_lines + cand_lines + closers) + "\n"
+                prefix_path.write_text(test_file_text, encoding="utf-8")
+
+                chk_pre = run_lean_check_file(project_dir, prefix_rel, allow_sorry=False)
+                if not chk_pre.ok:
+                    missing_imps = infer_missing_safe_imports(chk_pre, test_file_text)
+                    if missing_imps:
+                        hoisted_prefix2 = _inject_missing_imports(hoisted_prefix, missing_imps)
+                        if hoisted_prefix2 != hoisted_prefix:
+                            test_file_text2 = "\n".join(hoisted_prefix2.splitlines() + cand_lines + closers) + "\n"
+                            prefix_path.write_text(test_file_text2, encoding="utf-8")
+                            chk_pre2 = run_lean_check_file(project_dir, prefix_rel, allow_sorry=False)
+                            if chk_pre2.ok or len(chk_pre2.diagnostics) < len(chk_pre.diagnostics):
+                                hoisted_prefix = hoisted_prefix2
+                                pre_lines = hoisted_prefix.splitlines()
+                                test_file_text = test_file_text2
+                                chk_pre = chk_pre2
+
+                cand_start = len(pre_lines) + 1
+                pre_diags = [d for d in chk_pre.diagnostics if d.line < cand_start]
+                cand_diags = [d for d in chk_pre.diagnostics if d.line >= cand_start]
+
+                if baseline_prefix_diags == 0:
+                    cand_ok = chk_pre.ok
+                else:
+                    cand_ok = (
+                        len(cand_diags) == 0
+                        and len(pre_diags) <= baseline_prefix_diags
+                        and (chk_pre.ok or len(pre_diags) > 0)
+                    )
+
+                if cand_ok:
+                    current_code = "\n".join(pre_lines + cand_lines + suffix_lines) + "\n"
+                    out_path.write_text(current_code, encoding="utf-8")
+                    attempted_names.add(target_span.name)
+                    fixed_names.append(target_span.name)
+                    thm_fixed = True
+                    print(
+                        f"      [Bridge Staged] FIXED `{target_span.name}` "
+                        f"(Att {att}/{max_theorem_iters}, {chk_pre.duration_sec:.2f}s)!",
+                        flush=True,
+                    )
+                    break
+
+                if baseline_prefix_diags > 0 and cand_diags:
+                    n_d = len(cand_diags)
+                    d_str = _format_filtered_diagnostics(cand_diags, test_file_text)
+                    hint_src = d_str
+                else:
+                    n_d = len(chk_pre.diagnostics) or 1
+                    d_str = format_diagnostics_for_llm(chk_pre, test_file_text)
+                    hint_src = chk_pre.combined_output
+
+                h_str = ""
+                try:
+                    dh, ms = resolve_compiler_unknowns(hint_src)
+                    mig = collect_v436_migration_hints(hint_src)
+                    h_str = format_grounding_context(dh, ms, migration_notes=mig)
+                except Exception:
+                    pass
+
+                print(
+                    f"        [{target_span.name} Att {att}/{max_theorem_iters}] FAILED "
+                    f"({n_d} diags, best={best_diag_n}, {chk_pre.duration_sec:.2f}s)",
+                    flush=True,
+                )
+                last_strictly_improved = n_d < best_diag_n
+                if n_d <= best_diag_n:
+                    best_diag_n = n_d
+                    best_cand = cand_body
+                    best_start_line = cand_start
+                    best_diag_str = d_str
+                    best_hints = h_str
+                    cur_cand, cur_start_line, cur_diag_str, cur_hints = cand_body, cand_start, d_str, h_str
+                else:
+                    cur_cand, cur_start_line, cur_diag_str, cur_hints = best_cand, best_start_line, best_diag_str, best_hints
+
+            if not thm_fixed:
+                attempted_names.add(target_span.name)
+                stalled_names.append(target_span.name)
+                print(
+                    f"      [Bridge Staged] STALLED `{target_span.name}` "
+                    f"(best={best_diag_n} diags) — skipping to remaining theorems ...",
+                    flush=True,
+                )
+
+        # Final check after pass
+        out_path.write_text(current_code, encoding="utf-8")
+        chk_end = run_lean_check_file(project_dir, rel_file, allow_sorry=False)
+        return StagedBridgeOutcome(
+            compiled_ok=chk_end.ok,
+            code=current_code,
+            llm_calls=llm_calls,
+            last_diag=("" if chk_end.ok else format_diagnostics_for_llm(chk_end, current_code)),
+            fixed_names=fixed_names,
+            stalled_names=stalled_names,
+            has_non_theorem_error=has_non_theorem_error,
+        )
+    finally:
+        if prefix_path.exists():
+            try:
+                prefix_path.unlink()
+            except OSError:
+                pass
+
+
 # ---------------- Main Automated Bridge Prover ----------------
 
 
@@ -297,7 +975,9 @@ def run_bridge_prover(
     out_module: str = "Paper.BridgeCheck",
     extra_instructions: str = "",
     max_iters: int = 8,
+    max_theorem_iters: int = 5,
     max_lint_iters: int = 2,
+    staged: bool = True,
     model: str | None = None,
     temperature: float = 0.2,
     reasoning_effort: str | None = None,
@@ -371,11 +1051,14 @@ def run_bridge_prover(
         )
         current_code = extract_code_block(resp["content"], lang="lean").strip() + "\n"
 
+    local_context = extract_compact_local_context(local_modules)
     best_code = current_code
     best_diag_count = 10**9
     compiled_ok = False
     last_diag_text = ""
     attempts_used = 0
+    stalled_theorems: list[str] = []
+    fixed_theorems: list[str] = []
 
     for attempt in range(1, max(1, max_iters) + 1):
         attempts_used = attempt
@@ -404,7 +1087,7 @@ def run_bridge_prover(
             rep_resp = client.chat(
                 rep_msgs,
                 temperature=temperature,
-                max_tokens=24576,
+                max_tokens=32768,
                 reasoning_effort=eff,
                 progress_label=f"bridge#rep{attempt}",
             )
@@ -422,6 +1105,100 @@ def run_bridge_prover(
                 flush=True,
             )
             break
+
+        # Record baseline best_code BEFORE staged repair so regression guard never loses it
+        init_d = len(chk.diagnostics) or 1
+        if init_d < best_diag_count:
+            best_diag_count = init_d
+            best_code = current_code
+
+        # 2b. Per-Theorem Staged Repair with Skip-and-Continue + Fresh Strategy Reset Pass 2:
+        # fixes all independent failing theorems one by one without clobbering working code!
+        if staged:
+            st1 = _repair_bridge_per_theorem(
+                project_dir=project_dir,
+                rel_file=rel_file,
+                out_path=out_path,
+                out_module=out_module,
+                current_code=current_code,
+                client=client,
+                temperature=temperature,
+                reasoning_effort=reasoning_effort,
+                local_context=local_context,
+                max_theorem_iters=max_theorem_iters,
+            )
+            current_code = st1.code
+            fixed_theorems.extend(st1.fixed_names)
+            stalled_theorems = list(st1.stalled_names)
+            attempts_used += st1.llm_calls
+            if st1.compiled_ok:
+                compiled_ok = True
+                best_code = current_code
+                best_diag_count = 0
+                print(
+                    f"      [Bridge Staged] All bridge theorems compiled cleanly ({st1.llm_calls} targeted repair call(s))!",
+                    flush=True,
+                )
+                break
+
+            # Targeted Pass 2 ONLY on remaining stalled theorems with Fresh Strategy Reset + medium effort
+            if st1.stalled_names and not st1.has_non_theorem_error:
+                print(
+                    f"      [Bridge Staged Pass 2] Focused Fresh-Strategy pass on {len(st1.stalled_names)} "
+                    f"stalled theorem(s): {st1.stalled_names} ...",
+                    flush=True,
+                )
+                st2 = _repair_bridge_per_theorem(
+                    project_dir=project_dir,
+                    rel_file=rel_file,
+                    out_path=out_path,
+                    out_module=out_module,
+                    current_code=current_code,
+                    client=client,
+                    temperature=temperature,
+                    reasoning_effort=reasoning_effort or "medium",
+                    local_context=local_context,
+                    max_theorem_iters=max_theorem_iters,
+                    target_only_names=set(st1.stalled_names),
+                    force_fresh_reset=True,
+                )
+                current_code = st2.code
+                fixed_theorems.extend(st2.fixed_names)
+                stalled_theorems = list(st2.stalled_names)
+                attempts_used += st2.llm_calls
+                if st2.compiled_ok:
+                    compiled_ok = True
+                    best_code = current_code
+                    best_diag_count = 0
+                    print(
+                        f"      [Bridge Staged Pass 2] All bridge theorems compiled cleanly "
+                        f"({st1.llm_calls + st2.llm_calls} total targeted repair call(s))!",
+                        flush=True,
+                    )
+                    break
+
+            # Re-check updated file and preserve best_code safely (never clobber a better file!)
+            chk = run_lean_check_file(project_dir, rel_file, allow_sorry=False)
+            if chk.ok:
+                compiled_ok = True
+                best_code = current_code
+                best_diag_count = 0
+                break
+            post_d = len(chk.diagnostics) or 1
+            if post_d <= best_diag_count:
+                best_diag_count = post_d
+                best_code = current_code
+            last_diag_text = format_diagnostics_for_llm(chk, current_code)
+
+            # If ONLY individual theorems stalled (zero non-theorem errors), STOP cleanly instead of
+            # burning slow 20KB+ monolithic rewrites that break already-passing declarations!
+            if stalled_theorems and not st1.has_non_theorem_error:
+                print(
+                    f"      [Bridge Staged] Stopping cleanly after 2 focused passes: "
+                    f"fixed={len(fixed_theorems)}, stalled={stalled_theorems} ({post_d} diag(s) remain).",
+                    flush=True,
+                )
+                break
 
         diag_count = len(chk.diagnostics) or 1
         diag_text = format_diagnostics_for_llm(chk, current_code)
@@ -489,7 +1266,7 @@ def run_bridge_prover(
         rep_resp = client.chat(
             rep_msgs,
             temperature=temperature,
-            max_tokens=24576,
+            max_tokens=32768,
             reasoning_effort=eff,
             progress_label=f"bridge#rep{attempt}",
         )
@@ -506,6 +1283,8 @@ def run_bridge_prover(
             "duration_sec": round(time.monotonic() - t0, 2),
             "usage": client.usage_summary(),
             "error": f"Failed to compile {out_module} after {attempts_used} attempts.",
+            "fixed_theorems": fixed_theorems,
+            "stalled_theorems": stalled_theorems,
             "last_diagnostics": last_diag_text,
         }
 
@@ -557,7 +1336,7 @@ def run_bridge_prover(
             rep_resp = client.chat(
                 rep_msgs,
                 temperature=temperature,
-                max_tokens=24576,
+                max_tokens=32768,
                 reasoning_effort=eff,
                 progress_label=f"bridge#lint{lint_round + 1}",
             )
@@ -594,7 +1373,7 @@ def run_bridge_prover(
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
-        description="Post-hoc automated BridgeCheck prover (`python -m pipeline bridge`, v0.7.0)."
+        description="Post-hoc automated BridgeCheck prover (`python -m pipeline bridge`)."
     )
     parser.add_argument("--project", type=Path, required=True, help="Path to an already-proved Lean 4 paper project")
     parser.add_argument(
@@ -613,7 +1392,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--lib-name", default="Paper", help="Lean library root name (default: Paper)")
     parser.add_argument("--out-module", default="Paper.BridgeCheck", help="Output bridge module (default: Paper.BridgeCheck)")
     parser.add_argument("--instructions", default="", help="Optional extra mathematical bridge instructions")
-    parser.add_argument("--max-iters", type=int, default=8, help="Max compiler-guided repair attempts (default: 8)")
+    parser.add_argument("--max-iters", type=int, default=8, help="Max monolithic fallback repair attempts (default: 8)")
+    parser.add_argument("--max-theorem-iters", type=int, default=5, help="Max repair attempts per failing theorem in staged mode (default: 5)")
+    parser.add_argument("--monolithic", action="store_true", help="Disable per-theorem staged repair and rewrite full file each round")
     parser.add_argument("--max-lint-iters", type=int, default=2, help="Max official-linter polish rounds (default: 2)")
     parser.add_argument("--model", default=None, help="Override LLM model")
     parser.add_argument("--temperature", type=float, default=0.2, help="Sampling temperature")
@@ -631,6 +1412,8 @@ def main(argv: list[str] | None = None) -> int:
         out_module=args.out_module,
         extra_instructions=args.instructions,
         max_iters=args.max_iters,
+        max_theorem_iters=args.max_theorem_iters,
+        staged=not args.monolithic,
         max_lint_iters=args.max_lint_iters,
         model=args.model,
         temperature=args.temperature,

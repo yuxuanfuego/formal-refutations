@@ -92,16 +92,37 @@ def _expand_tex_inputs(main_file: Path, base_dir: Path, seen: set[Path] | None =
     seen.add(resolved)
     text = resolved.read_text(encoding="utf-8", errors="replace")
 
-    def repl(match: re.Match[str]) -> str:
-        ref = match.group(1).strip()
-        cand = base_dir / ref
-        if not cand.exists() and not ref.endswith(".tex"):
-            cand = base_dir / f"{ref}.tex"
-        if cand.exists() and cand.is_file():
-            return "\n" + _expand_tex_inputs(cand, base_dir, seen) + "\n"
-        return match.group(0)
+    # Match braced `\input{foo}`, `\include{foo}`, `\subfile{foo}` AND classic TeX braceless `\input foo.tex`
+    input_re = re.compile(
+        r"\\(?:input|include|subfile)\s*(?:\{([^}]+)\}|([A-Za-z0-9_./-]+\.tex|[A-Za-z0-9_./-]+)(?=\s|$))"
+    )
 
-    return re.sub(r"\\(?:input|include)\{([^}]+)\}", repl, text)
+    def _expand_line(line: str) -> str:
+        # Ignore commented-out `\input` directives (after an unescaped `%`)
+        comment_idx = -1
+        escaped = False
+        for idx, ch in enumerate(line):
+            if ch == "%" and not escaped:
+                comment_idx = idx
+                break
+            escaped = (ch == "\\") and not escaped
+        code_part = line if comment_idx == -1 else line[:comment_idx]
+        comment_part = "" if comment_idx == -1 else line[comment_idx:]
+
+        def repl(match: re.Match[str]) -> str:
+            ref = (match.group(1) or match.group(2) or "").strip()
+            if not ref:
+                return match.group(0)
+            cand = base_dir / ref
+            if not cand.exists() and not ref.endswith(".tex"):
+                cand = base_dir / f"{ref}.tex"
+            if cand.exists() and cand.is_file():
+                return "\n" + _expand_tex_inputs(cand, base_dir, seen) + "\n"
+            return match.group(0)
+
+        return input_re.sub(repl, code_part) + comment_part
+
+    return "\n".join(_expand_line(ln) for ln in text.splitlines())
 
 
 def _pick_main_tex(tex_files: list[Path]) -> Path:

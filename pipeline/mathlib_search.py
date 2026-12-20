@@ -125,6 +125,20 @@ MATHLIB_V436_MIGRATION_RULES: list[tuple[str, str]] = [
         r"StarOrderedRing|PosSemidef",
         "For `Matrix.PosSemidef` over `ℝ` in Mathlib v4.36.0, prefer `Matrix.posSemidef_iff_dotProduct_mulVec` to avoid `StarOrderedRing ℝ` pitfalls.",
     ),
+    (
+        r"not type-correct under the `?implicit`? transparency level|unfolding of semireducible definitions",
+        "Lean 4.36 `implicit` transparency pitfall: when bridging two definitionally-equal semireducible types (`A` vs `B`), "
+        "rewriting an INNER term first mixes types and makes outer `rw` fail. Rewrite OUTER terms BEFORE inner ones "
+        "(`rw [outer_eq, inner_eq]` instead of `rw [inner_eq]; rw [outer_eq]`), or prove the equality via `calc` / `congrArg` / "
+        "`have h := ...; rw [...] at h` (or `change ...` before `rw`).",
+    ),
+    (
+        r"of sort `Type`[\s\S]{0,120}?expected to have type[\s\S]{0,120}?(?:⊆|of sort `Prop`)",
+        "Over-`intro` pitfall: a variable has sort `Type` where a `Prop` / subset `S₁ ⊆ S₂` is expected — "
+        "check the exact arity of the unfolded definition (a conclusion `S₁ ⊆ S₂` means `∀ x ∈ S₁, x ∈ S₂`, so an extra `intro` "
+        "binds an element `x` of the carrier type instead of a subset proof; apply the hypothesis directly to get `S₁ ⊆ S₂`, "
+        "then rewrite at that hypothesis!).",
+    ),
 ]
 
 # Stop-words excluded from dynamic token indexing so queries stay sharp and fast.

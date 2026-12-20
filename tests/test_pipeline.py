@@ -104,6 +104,30 @@ If $n$ is even then $n^2$ is even.
             self.assertEqual(kinds, ["section", "definition", "mythm"])
             self.assertTrue((td_path / ".source" / "outline.md").exists())
 
+
+    def test_expand_braceless_and_commented_tex_inputs(self) -> None:
+        from pipeline.ingest import _expand_tex_inputs
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "main.tex").write_text(
+                "\\documentclass{amsart}\n"
+                "\\begin{document}\n"
+                "% \\input commented_out.tex\n"
+                "\\input section_a.tex\n"
+                "\\subfile{openprob}\n"
+                "\\end{document}\n",
+                encoding="utf-8",
+            )
+            (root / "commented_out.tex").write_text("SHOULD_NOT_APPEAR\n", encoding="utf-8")
+            (root / "section_a.tex").write_text("SECTION_A_BODY\n", encoding="utf-8")
+            (root / "openprob.tex").write_text("OPEN_PROBLEM_CONJECTURE\n", encoding="utf-8")
+
+            expanded = _expand_tex_inputs(root / "main.tex", root)
+            self.assertIn("SECTION_A_BODY", expanded)
+            self.assertIn("OPEN_PROBLEM_CONJECTURE", expanded)
+            self.assertNotIn("SHOULD_NOT_APPEAR", expanded)
+
     def test_pdf_ingest(self) -> None:
         if not shutil.which("pdftotext"):
             self.skipTest("pdftotext (poppler-utils) is not installed")
