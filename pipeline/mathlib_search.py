@@ -139,6 +139,13 @@ MATHLIB_V436_MIGRATION_RULES: list[tuple[str, str]] = [
         "binds an element `x` of the carrier type instead of a subset proof; apply the hypothesis directly to get `S₁ ⊆ S₂`, "
         "then rewrite at that hypothesis!).",
     ),
+    (
+        r"legendreSym|ZMod\s+[A-Za-z_]|¬\d+\s*=\s*0",
+        "Mathlib v4.36.0 `legendreSym` / `ZMod p` hint: for a prime `p` and nonzero integer `a` with `((a : ℤ) : ZMod p) ≠ 0`, "
+        "use `legendreSym.sq_one` (or `(legendreSym.eq_one_iff _).mpr ⟨_, ...⟩`). To prove `((n : ℤ) : ZMod p) ≠ 0` when `p` is an "
+        "abstract prime variable (where `norm_num` alone cannot close it), use `ZMod.intCast_zmod_eq_zero_iff_dvd` (or "
+        "`ZMod.natCast_eq_zero_iff`) together with `Nat.le_of_dvd` / `Nat.Prime.dvd_of_dvd_pow` / `omega`.",
+    ),
 ]
 
 # Stop-words excluded from dynamic token indexing so queries stay sharp and fast.

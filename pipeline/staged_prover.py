@@ -158,14 +158,13 @@ def should_trigger_strategy_reset(
 ) -> bool:
     """Trigger Fresh Strategy Reset once an item has stalled (`att >= reset_after`) and
     is NOT actively converging (`not strictly_improved`). Never throw away a converging
-    proof (e.g. `61 -> 9 -> 4` diagnostics) mid-descent."""
-    return (
-        reset_after > 0
-        and strategy_resets == 0
-        and att >= reset_after
-        and not strictly_improved
-        and best_diag_count >= reset_min_diags
-    )
+    proof (e.g. `61 -> 9 -> 4` diagnostics) mid-descent; if stuck at a low diagnostic count
+    (`< reset_min_diags`, e.g. 1 diag) beyond `reset_after + 1` attempts, still allow one reset."""
+    if reset_after <= 0 or strategy_resets != 0 or strictly_improved:
+        return False
+    if att >= reset_after and best_diag_count >= reset_min_diags:
+        return True
+    return att >= reset_after + 1 and best_diag_count >= 1
 
 
 def _try_sublemma_decomposition(

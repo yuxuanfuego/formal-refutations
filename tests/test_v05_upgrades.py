@@ -283,6 +283,27 @@ class TestV05SublemmaDecomposition(unittest.TestCase):
                 strictly_improved=False,
             )
         )
+        # Persistent 1-diag stall: do NOT reset prematurely at att=3 (< reset_after+1), DO reset at att=4!
+        self.assertFalse(
+            should_trigger_strategy_reset(
+                att=3,
+                reset_after=3,
+                strategy_resets=0,
+                best_diag_count=1,
+                reset_min_diags=2,
+                strictly_improved=False,
+            )
+        )
+        self.assertTrue(
+            should_trigger_strategy_reset(
+                att=4,
+                reset_after=3,
+                strategy_resets=0,
+                best_diag_count=1,
+                reset_min_diags=2,
+                strictly_improved=False,
+            )
+        )
         # Already reset once: do NOT reset a second time!
         self.assertFalse(
             should_trigger_strategy_reset(
