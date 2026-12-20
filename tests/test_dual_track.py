@@ -1192,5 +1192,33 @@ class TestDualTrackEndToEndLean(unittest.TestCase):
             self.assertEqual(len(report["audit"]["linter_audit"]["issues"]), 0)
 
 
+    def test_explicit_open_conjecture_outranks_ordinary_lemma_claim(self) -> None:
+        """An explicit paper Conjecture/Question (even medium testability) must be tested before
+        an ordinary lemma proof-gap claim (high testability) so early exit does not skip it."""
+        targets = [
+            {
+                "id": "lemma_err",
+                "kind": "unproved_claim",
+                "paper_polarity": "universal_claim",
+                "source_ref": "Lemma 2 (unitroot)",
+                "title": "Exact finite-h identity",
+                "statement": "For all h > 0, LHS = RHS.",
+                "downstream_dependents": ["Thm 1", "Thm 2"],
+                "testability": "high",
+            },
+            {
+                "id": "open_conj",
+                "kind": "unproved_conjecture",
+                "paper_polarity": "universal_claim",
+                "source_ref": "Conjecture 1, Section 6",
+                "title": "Non-Gaussian dependence of the fixed-point gain",
+                "statement": "Fixed-point gain depends only on autocovariance.",
+                "downstream_dependents": [],
+                "testability": "medium",
+            },
+        ]
+        ranked = [t["id"] for t in rank_premise_targets(targets)]
+        self.assertEqual(ranked, ["open_conj", "lemma_err"])
+
 if __name__ == "__main__":
     unittest.main()

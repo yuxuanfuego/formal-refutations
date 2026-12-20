@@ -331,7 +331,25 @@ def rank_premise_targets(targets: list[dict[str, Any]]) -> list[dict[str, Any]]:
         else:
             role_rank = 3
 
-        key = (testability_rank[t_level], bg_penalty, pol_rank, role_rank, -deps_count, idx)
+        # Prioritize explicit paper conjectures / open questions / hypotheses ahead of ordinary
+        # lemma proof-gap claims so early exit on a minor lemma erratum never skips the main conjecture.
+        explicit_conj_rank = (
+            0
+            if (
+                bg_penalty == 0
+                and kind in {"conditional_hypothesis", "unproved_conjecture"}
+                and bool(
+                    re.search(
+                        r"\b(?:conjecture|open\s+(?:question|problem)|question|problem)\b",
+                        f"{src_ref}\n{t.get('title', '')}",
+                        re.IGNORECASE,
+                    )
+                )
+            )
+            else 1
+        )
+
+        key = (bg_penalty, pol_rank, explicit_conj_rank, testability_rank[t_level], role_rank, -deps_count, idx)
         scored.append((key, t))
 
     scored.sort(key=lambda pair: pair[0])
