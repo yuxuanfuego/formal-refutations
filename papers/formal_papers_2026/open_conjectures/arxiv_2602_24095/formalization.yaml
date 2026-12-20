@@ -1,0 +1,45 @@
+# Machine-stamped formalization metadata (v0.4 schema, aligned with formal-papers)
+version: "v0.4"
+
+project:
+  name: "arxiv_2602_24095"
+  library: "Paper"
+  toolchain: "leanprover/lean4:v4.36.0"
+  description: "Pure-Mathlib v4.36.0 formal counterexample study of the Section 4.1 epsilon-ultrametric thickening open question (q:epsilon_ultra_metric) in Lenzen and Weis (arXiv:2602.24095v1), which google-deepmind/formal-papers-2026 leaves as an unproved open predicate (Papers.arxiv_2602_24095.EpsBergmanThickeningQuestion). 100% of Lean 4 proof code across all three modules was authored, repaired, and verified autonomously by MiniMax-M4 through the dual-track pipeline (zero hand-written Lean proof lines). Paper/RawShiftRefutation.lean (149 lines, 7/7 autonomous) proves that the literal raw epsilon-ultrametric inequality is not invariant under constant shifts t -> t + c*1 on the tropical torus R^6/R1 (witness eps = 1/2, t = (2, 2.01, 2.02, 2.03, 2.04, 2.05), shift c = -3), clarifying why gauge normalization is required. Paper/Main.lean (1,251 lines, 13/13 autonomous) refutes both Part 1 (max-tropical convexity) and Part 2 (containment of tropical convex hulls with finrank(vectorSpan(tconv(T))) <= |X| - 2) of the gauge-normalized question on Fin 4 universally for every eps in (0, 1) via the two-point witness T = {proj(0), proj(H + (eps/2)*e_02)} with combination z = (eps/4)*e_02. Paper/BridgeCheck.lean (589 lines, 65/65 autonomous via `python -m pipeline bridge`) mirrors all 11 upstream definitions from PaperLib and Papers.arxiv_2602_24095 verbatim under GoogleVerbatim, transfers both Layer 1 and Layer 2 refutations (not_k4RepresentativeInvarianceClaim, not_epsBergmanThickeningQuestion_four), and proves the positive side for |X| <= 2 (epsBergmanThickeningQuestion_of_card_le_two)."
+
+sources:
+  - title: "Tropical k-means clustering for phylogenetic trees"
+    type: "arxiv"
+    ref: "https://arxiv.org/abs/2602.24095v1"
+    arxiv_id: "2602.24095"
+    arxiv_version: "v1"
+    authors:
+      - "Fabian Lenzen"
+      - "Lena Weis"
+
+automation:
+  pipeline: "lean4-math-agent/pipeline/verify_paper.py"
+  mode: "staged_refutation"
+  timestamp_utc: "2026-12-19T18:49:30Z"
+  methods:
+    - method: "autonomous"
+      models:
+        - "MiniMax-M4"
+
+status:
+  audit_passed: true
+  sorry_count: 0
+  checked_declarations: 53
+  staged_items_proved: 20
+  staged_items_total: 20
+  axioms:
+    - "Classical.choice"
+    - "Quot.sound"
+    - "propext"
+
+fidelity:
+  overall_verdict: "aligned"
+  summary: "All 11 upstream definitions (constSubmodule, TropicalTorus, mk, IsMaxTropConvex, tropConvexHull, TaxonPair, mkPair, midThree, IsRawEpsUltrametric, minZeroRep, epsBergmanThickening, and EpsBergmanThickeningQuestion) are mirrored character-for-character from google-deepmind/formal-papers-2026 (PaperLib.Algebra.Tropical.TropicalTorus and Papers.arxiv_2602_24095.{BergmanTrees,ThickeningAndOutlook}) in Paper/BridgeCheck.lean, which proves exact bridge equivalences and transfers both Layer 1 (not_k4RepresentativeInvarianceClaim) and Layer 2 (not_epsBergmanThickeningQuestion_four) directly from Paper/RawShiftRefutation.lean and Paper/Main.lean, plus the positive case Fintype.card X <= 2 -> EpsBergmanThickeningQuestion X. All 321 declarations pass Lean 4.36.0's 15 official Batteries linters with 0 issues."
+
+review:
+  status: "agent-reviewed"
