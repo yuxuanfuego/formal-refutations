@@ -1,0 +1,44 @@
+# Machine-stamped formalization metadata (v0.4 schema, aligned with formal-papers)
+version: "v0.4"
+
+project:
+  name: "arxiv_2603_05809"
+  library: "Paper"
+  toolchain: "leanprover/lean4:v4.36.0"
+  description: "Pure-Mathlib v4.36.0 counterexample study of the omitted odd-index hypothesis in Section 2.1 and Proposition 2.1 of P. G. Walsh (arXiv:2603.05809v1, 'On an elementary method for solving Ax^4 - By^2 = 1'). 100% of Lean 4 proof code across both modules was authored, repaired, and verified autonomously by MiniMax-M4 through the dual-track pipeline (zero hand-written Lean proof lines). Paper/Main.lean (161 lines, 9/9 autonomous) proves P_4(2) = 49 = 7^2, proves every prime p in the 27-prime factor base satisfies p > 7 and Legendre symbol (P_4(2)/p) = 1 (never -1), and refutes both the literal factor-base nonsquare-witness cover claim (k = 4 mod 1680 outside {1,3,837,839,841,843,1677,1679}) and the literal unconditional Proposition 2.1 (4 not congruent to +-1, +-3 mod 840). Paper/BridgeCheck.lean (223 lines, 100% autonomous via `python -m pipeline bridge`) mirrors Google's exact `pellUnit`, `pellUnitZPow`, `seqP`, `seqQ`, and `factorBase` definitions verbatim under `GoogleVerbatim`, proves `factorBase_eq` by `rfl` and universal `seqP_two_nat_eq_P` for all k : Nat, and transfers both refutations directly to Google's definitions."
+
+sources:
+  - title: "On an elementary method for solving Ax^4 - By^2 = 1"
+    type: "arxiv"
+    ref: "https://arxiv.org/abs/2603.05809v1"
+    arxiv_id: "2603.05809"
+    arxiv_version: "v1"
+    authors:
+      - "P. G. Walsh"
+
+automation:
+  pipeline: "lean4-math-agent/pipeline/verify_paper.py"
+  mode: "staged_refutation"
+  timestamp_utc: "2026-12-20T20:30:25Z"
+  methods:
+    - method: "autonomous"
+      models:
+        - "MiniMax-M4"
+
+status:
+  audit_passed: true
+  sorry_count: 0
+  checked_declarations: 24
+  staged_items_proved: 9
+  staged_items_total: 9
+  axioms:
+    - "Classical.choice"
+    - "Quot.sound"
+    - "propext"
+
+fidelity:
+  overall_verdict: "aligned"
+  summary: "All 5 upstream definitions (pellUnit, pellUnitZPow, seqP, seqQ, and factorBase) from google-deepmind/formal-papers-2026 (Papers.arxiv_2603_05809.{Sequence,FactorBase}) are mirrored verbatim in Paper/BridgeCheck.lean, which proves factorBase_eq by rfl, universal seqP_two_nat_eq_P for all natural indices, and transfers both the factor-base Jacobi/Legendre cover refutation and the unconditional Proposition 2.1 refutation at n = 4 (P_4(2) = 49 = 7^2). Passes blind back-translation audit (aligned) and all 15 official Batteries linters across 101 declarations with 0 issues."
+
+review:
+  status: "agent-reviewed"
