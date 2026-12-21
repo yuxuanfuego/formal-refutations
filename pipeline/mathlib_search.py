@@ -146,6 +146,13 @@ MATHLIB_V436_MIGRATION_RULES: list[tuple[str, str]] = [
         "abstract prime variable (where `norm_num` alone cannot close it), use `ZMod.intCast_zmod_eq_zero_iff_dvd` (or "
         "`ZMod.natCast_eq_zero_iff`) together with `Nat.le_of_dvd` / `Nat.Prime.dvd_of_dvd_pow` / `omega`.",
     ),
+    (
+        r"term𝔼_|bigexpect|Fintype\.expect|Finset\.expect|local notation.*𝔼",
+        "Mathlib v4.36.0 `𝔼` (`Fintype.expect` / `Finset.expect`) hint: do NOT define a custom "
+        "`local notation \"𝔼\" ...`. Instead `public import Mathlib.Algebra.BigOperators.Expect` "
+        "(and `open scoped BigOperators`), which provides Mathlib's built-in `𝔼 x : α, f x` syntax "
+        "along with `Fintype.expect_const`, `Finset.expect_const`, and `Fintype.expect_eq_sum`.",
+    ),
 ]
 
 # Stop-words excluded from dynamic token indexing so queries stay sharp and fast.

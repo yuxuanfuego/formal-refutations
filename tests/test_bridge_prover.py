@@ -471,6 +471,13 @@ class TestBridgeProverUnit(unittest.TestCase):
         self.assertTrue(spans[2].text.startswith("/-- Public theorem"))
 
 
+    def test_bigexpect_notation_hint(self) -> None:
+        from pipeline.mathlib_search import collect_v436_migration_hints
+        hints = collect_v436_migration_hints(
+            "error: elaboration function for `_private.Paper.BridgeCheck.0.term𝔼_` has not been implemented"
+        )
+        self.assertTrue(any("Mathlib.Algebra.BigOperators.Expect" in h for h in hints))
+
     def test_implicit_transparency_and_over_intro_hints(self) -> None:
         from pipeline.mathlib_search import collect_v436_migration_hints
 
