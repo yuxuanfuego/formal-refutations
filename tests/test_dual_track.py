@@ -879,6 +879,45 @@ class TestDualTrackExplorerUnit(unittest.TestCase):
         self.assertIn("WH_{N-1}", msgs[-1]["content"])
         self.assertIn("claim:bnk_opt", msgs[-1]["content"])
 
+    def test_excerpt_extracts_preceding_construction_and_relative_unlabeled_conjecture(self) -> None:
+        """Relative source_ref ('unlabeled conjecture immediately following Theorem thm:...')
+        must advance to the actual conjecture block and pull matching preceding \begin{construction}
+        blocks via custom LaTeX macros (e.g. \Ms)."""
+        raw_paper = (
+            "\\section{Symmetric Lower Bounds}\n\n"
+            "\\begin{construction}\n"
+            "  \\label{cons:symmatm}\n"
+            "  Define the matrix \\(\\Ms(n, d)\\) of size \\((d+1) \\times (n+1)\\).\n"
+            "  For \\(0 \\leq j \\leq d, 0 \\leq i \\leq n\\), the entry is \\(\\Ms_{j, i} = \\binom{i}{j}\\).\n"
+            "\\end{construction}\n\n"
+            + ("Background lemma text about lattice bases and determinant bounds.\n\n" * 60)
+            + "\\begin{theorem}\n"
+            "  \\label{thm:symtradeoff}\n"
+            "  Any symmetric torus polynomial approximating majority has high degree.\n"
+            "\\end{theorem}\n\n"
+            + ("Proof details of Theorem thm:symtradeoff involving \\maj and \\dw.\n\n" * 45)
+            + "We conclude with the following conjecture.\n\n"
+            "\\begin{conjecture}\n"
+            "  For any \\(n \\in \\mathbb{N}, 0 \\leq d < n\\), there is a vector "
+            "\\(\\overline{\\psi} \\in \\nulls(\\Ms(n, d)) \\cap \\mathbb{Z}^{n+1}\\) "
+            "with smallest \\(\\ell^1\\)-norm and \\(\\overline{\\psi}_n = 1\\).\n"
+            "\\end{conjecture}\n"
+        )
+        target = {
+            "id": "premise_2",
+            "source_ref": "Paper conclusion, unlabeled conjecture immediately following Theorem thm:symtradeoff",
+            "title": "A shortest symmetric integer null-vector has final coordinate one",
+            "definitions": "The symmetric nullspace matrix M_hat(n,d) has binomial entries.",
+            "statement": "For every n and 0 <= d < n, some shortest integer null-vector has final coordinate 1.",
+        }
+        excerpt = extract_target_source_excerpt(raw_paper, target, max_chars=1200, def_max_chars=1500)
+        self.assertIn("[Preceding Definition Context]", excerpt)
+        self.assertIn("[Target Passage]", excerpt)
+        self.assertIn(r"\label{cons:symmatm}", excerpt)
+        self.assertIn(r"\binom{i}{j}", excerpt)
+        self.assertIn(r"\begin{conjecture}", excerpt)
+        self.assertIn(r"\overline{\psi}_n = 1", excerpt)
+
 
 class TestDualTrackEndToEndLean(unittest.TestCase):
     def test_trigger1_unproved_premise_flips_to_lean_refutation_and_passes_audit(self) -> None:

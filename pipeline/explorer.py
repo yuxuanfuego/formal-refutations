@@ -643,23 +643,47 @@ Fix the bug (or speed up the search if it timed out).
 
 
 
+_STD_LATEX_CMDS = {
+    "begin", "end", "label", "ref", "eqref", "cite", "text", "textbf", "textit",
+    "emph", "emph", "mathrm", "mathbf", "mathbb", "mathcal", "mathsf", "mathfrak",
+    "operatorname", "mathop", "left", "right", "big", "Big", "bigg", "Bigg",
+    "frac", "dfrac", "tfrac", "sqrt", "sum", "prod", "int", "lim", "sup", "inf",
+    "min", "max", "log", "ln", "exp", "sin", "cos", "tan", "det", "dim", "ker",
+    "binom", "choose", "overline", "underline", "widehat", "widetilde", "hat",
+    "tilde", "bar", "vec", "dot", "ddot", "leq", "geq", "neq", "equiv", "approx",
+    "sim", "simeq", "cong", "subset", "subseteq", "supset", "supseteq", "in",
+    "notin", "ni", "cap", "cup", "setminus", "times", "cdot", "cdots", "ldots",
+    "dots", "forall", "exists", "neg", "land", "lor", "implies", "iff", "to",
+    "mapsto", "rightarrow", "leftarrow", "Rightarrow", "Leftarrow", "ell", "eps",
+    "varepsilon", "epsilon", "alpha", "beta", "gamma", "delta", "lambda", "mu",
+    "nu", "xi", "pi", "rho", "sigma", "tau", "phi", "varphi", "psi", "omega",
+    "Gamma", "Delta", "Theta", "Lambda", "Xi", "Pi", "Sigma", "Phi", "Psi", "Omega",
+    "norm", "abs", "ip", "langle", "rangle", "lfloor", "rfloor", "lceil", "rceil",
+    "quad", "qquad", "hspace", "vspace", "item", "section", "subsection", "subsubsection",
+    "paragraph", "footnote", "proof", "qed", "infty", "partial", "nabla", "pm", "mp",
+    "mid", "colon", "bmod", "pmod", "mod", "gcd", "lcm", "deg", "rank", "span",
+}
+
+
 def _extract_preceding_definition_blocks(
     prefix_text: str,
     target: dict[str, Any],
     *,
+    target_snippet: str = "",
     max_chars: int = 2100,
 ) -> str:
-    """Extract up to 2 relevant preceding Definition/recursive-definition blocks from earlier sections.
+    """Extract up to 3 relevant preceding Definition/Construction/Notation blocks from earlier sections.
 
-    Prevents cross-section definition drift during Triage (e.g. a Section 4 conjecture relying on a
-    Section 2 recursive definition such as Paley Walsh-Hadamard `WH_N` vs standard Hadamard).
+    Prevents cross-section definition drift during Triage (e.g. a later conjecture relying on an
+    earlier Definition or Construction block, including custom LaTeX macros used verbatim in the
+    target passage).
     """
     if not prefix_text or not prefix_text.strip() or max_chars <= 0:
         return ""
     query_text = " ".join(
         str(target.get(k) or "") for k in ("title", "statement", "definitions")
     )
-    if not query_text.strip():
+    if not query_text.strip() and not target_snippet.strip():
         return ""
 
     # 1. High-weight symbol stems (e.g. WH_N, WH, DTWH, W_N, B_{N-1,K}, ConjDQDilworth)
@@ -673,6 +697,15 @@ def _extract_preceding_definition_blocks(
     for m in re.finditer(r"\b([A-Z]{2,8}|[A-Z][a-z]+[A-Z][A-Za-z0-9]*)\b", query_text):
         sym_stems.append(m.group(1))
     sym_stems = list(dict.fromkeys(sym_stems))[:18]
+
+    # 1b. Custom LaTeX macro commands appearing verbatim in the target passage (e.g. \Ms, \Bs, \cG)
+    latex_macros: list[str] = []
+    if target_snippet:
+        for m in re.finditer(r"\\([A-Za-z]{2,16})\b", target_snippet):
+            cmd = m.group(1)
+            if cmd not in _STD_LATEX_CMDS and cmd.lower() not in _STD_LATEX_CMDS:
+                latex_macros.append(f"\\{cmd}")
+        latex_macros = list(dict.fromkeys(latex_macros))[:12]
 
     # 2. Domain words (lowercase, len >= 5, excluding generic prose/math scaffolding)
     stop = {
@@ -693,30 +726,30 @@ def _extract_preceding_definition_blocks(
         )
     )[:24]
 
-    if not sym_stems and not domain_words:
+    if not sym_stems and not latex_macros and not domain_words:
         return ""
 
-    # 3. Collect candidate definition spans strictly inside prefix_text
-    candidates: list[tuple[int, int, str]] = []
+    # 3. Collect candidate definition/construction spans strictly inside prefix_text
+    candidates: list[tuple[int, int, str, bool]] = []
     used_spans: list[tuple[int, int]] = []
 
     def _overlaps(a: int, b: int) -> bool:
         return any(not (b <= ua or a >= ub) for ua, ub in used_spans)
 
     env_pat = re.compile(
-        r"\\begin\{(definition|defn|notation|convention|terminology)\*?\}.*?\\end\{\1\*?\}",
+        r"\\begin\{(definition|defn|construction|notation|convention|terminology|assumption|setup|setting|hypothesis)\*?\}.*?\\end\{\1\*?\}",
         re.DOTALL | re.IGNORECASE,
     )
     for m in env_pat.finditer(prefix_text):
         s, e = m.start(), m.end()
         blk = m.group(0).strip()
         if len(blk) >= 40:
-            candidates.append((s, e, blk))
+            candidates.append((s, e, blk, True))
             used_spans.append((s, e))
 
     def_trigger = re.compile(
-        r"(?:^|\n)\s*(?:\\textbf\{)?(?:Definition|Notation|Convention)\b"
-        r"|\b(?:we\s+define|is\s+defined\s+(?:as|recursively|by)|define\s+[^\n]{1,40}\s+(?:recursively|as\s+follows|to\s+be|by)|recursively\s+as\s+follows)\b",
+        r"(?:^|\n)\s*(?:\\textbf\{)?(?:Definition|Construction|Notation|Convention|Setup|Setting)\b"
+        r"|\b(?:we\s+define|is\s+defined\s+(?:as|recursively|by)|define\s+(?:the\s+)?[^\n]{1,40}\s+(?:recursively|as\s+follows|to\s+be|by|of\s+size)|recursively\s+as\s+follows)\b",
         re.IGNORECASE,
     )
     para_pat = re.compile(r"(?:^|\n\s*\n)(.*?)(?=\n\s*\n|\Z)", re.DOTALL)
@@ -726,29 +759,34 @@ def _extract_preceding_definition_blocks(
             continue
         blk = m.group(1).strip()
         if 60 <= len(blk) <= 2600 and def_trigger.search(blk):
-            candidates.append((s, e, blk))
+            candidates.append((s, e, blk, False))
             used_spans.append((s, e))
 
     if not candidates:
         return ""
 
     scored: list[tuple[int, int, int, str]] = []
-    for s, e, blk in candidates:
+    for s, e, blk, is_env in candidates:
         sym_hits = 0
         for stem in sym_stems:
             pat = r"(?<![A-Za-z0-9])" + re.escape(stem) + r"(?![A-Za-z])"
             if re.search(pat, blk):
                 sym_hits += 1
+        for mac in latex_macros:
+            pat = re.escape(mac) + r"(?![A-Za-z])"
+            if re.search(pat, blk):
+                sym_hits += 1
         blk_low = blk.lower()
         word_hits = sum(1 for w in domain_words if w in blk_low)
-        score = 3 * sym_hits + word_hits
-        if score >= 3:
+        base_score = 3 * sym_hits + word_hits
+        if base_score >= 3:
+            score = base_score + (2 if is_env else 0)
             scored.append((score, s, e, blk))
 
     if not scored:
         return ""
 
-    # Pick top 2 highest-scoring blocks, then restore original document order
+    # Pick top 3 highest-scoring blocks, then restore original document order
     scored.sort(key=lambda item: (-item[0], item[1]))
     chosen = sorted(scored[:3], key=lambda item: item[1])
 
@@ -771,7 +809,7 @@ def extract_target_source_excerpt(
     max_chars: int = 1600,
     def_max_chars: int = 2100,
 ) -> str:
-    """Extract a verbatim ~1.5k-char passage around the target plus up to 2 matching preceding Definition blocks."""
+    """Extract a verbatim ~1.5k-char passage around the target plus matching preceding Definition/Construction blocks."""
     if not paper_text or not paper_text.strip():
         return ""
     text = paper_text
@@ -785,8 +823,17 @@ def extract_target_source_excerpt(
             anchors.append(m.group(1).strip())
         for m in re.finditer(r"\\label\{([^}]{2,60})\}", raw):
             anchors.append(m.group(1).strip())
+    # Bare LaTeX label tokens in source_ref (e.g. `thm:symtradeoff`, `conj:asymlb`, `lem:unitroot`)
     for m in re.finditer(
-        r"\b(?:Conjecture|Theorem|Proposition|Lemma|Corollary|Remark|Example|Assumption|Hypothesis|Appendix|Section)\s+[A-Za-z0-9]+(?:\.[A-Za-z0-9]+)*",
+        r"\b(?:thm|lem|lemma|prop|cor|corr|conj|def|defn|cons|clm|claim|rem|ex|eq|sec|app|assump|hyp|prob|ques):[A-Za-z0-9_.-]+\b",
+        source_ref,
+        re.IGNORECASE,
+    ):
+        lbl = m.group(0).strip()
+        anchors.append(f"\\label{{{lbl}}}")
+        anchors.append(lbl)
+    for m in re.finditer(
+        r"\b(?:Conjecture|Theorem|Proposition|Lemma|Corollary|Remark|Example|Assumption|Hypothesis|Appendix|Section)\s+[A-Za-z0-9]+(?:\.[A-Za-z0-9]+)*(?!:)",
         source_ref,
         re.IGNORECASE,
     ):
@@ -808,6 +855,34 @@ def extract_target_source_excerpt(
         if pos != -1:
             best_idx = pos
             break
+
+    # If source_ref points to an unlabeled/relative environment following or preceding a landmark
+    # (e.g. "unlabeled conjecture immediately following Theorem thm:symtradeoff"), advance/retreat
+    # from the landmark to the actual target environment so the excerpt covers the target itself.
+    if best_idx != -1:
+        rel_after = re.search(
+            r"\b(conjecture|question|problem|claim|lemma|proposition|corollary|theorem|remark|hypothesis|assumption)\b.{0,45}\b(?:immediately\s+)?(?:following|after)\b",
+            source_ref,
+            re.IGNORECASE,
+        )
+        rel_before = re.search(
+            r"\b(conjecture|question|problem|claim|lemma|proposition|corollary|theorem|remark|hypothesis|assumption)\b.{0,45}\b(?:immediately\s+)?(?:before|preceding)\b",
+            source_ref,
+            re.IGNORECASE,
+        )
+        if rel_after:
+            env_name = rel_after.group(1).lower()
+            win = text[best_idx : min(len(text), best_idx + 20000)]
+            m_env = re.search(rf"\\begin\{{{env_name}\*?\}}", win, re.IGNORECASE)
+            if m_env:
+                best_idx = best_idx + m_env.start()
+        elif rel_before:
+            env_name = rel_before.group(1).lower()
+            lo = max(0, best_idx - 15000)
+            win = text[lo:best_idx]
+            matches = list(re.finditer(rf"\\begin\{{{env_name}\*?\}}", win, re.IGNORECASE))
+            if matches:
+                best_idx = lo + matches[-1].start()
 
     if best_idx == -1:
         stop = {
@@ -845,8 +920,11 @@ def extract_target_source_excerpt(
     if end < len(text):
         snippet = snippet + "..."
     if def_max_chars > 0 and start > 0:
+        # Focus macro extraction on the immediate target environment/window around best_idx
+        # so custom macros from unrelated neighboring proofs do not drown out the target's symbols.
+        core_window = text[max(0, best_idx - 80) : min(len(text), best_idx + 520)]
         def_ctx = _extract_preceding_definition_blocks(
-            text[:start], target, max_chars=def_max_chars
+            text[:start], target, target_snippet=core_window, max_chars=def_max_chars
         )
         if def_ctx:
             return f"[Preceding Definition Context]\n{def_ctx}\n\n[Target Passage]\n{snippet}"
