@@ -27,10 +27,10 @@
 
 ## 🔥 核心成果：基于 `formal-papers-2026` 的前置假设与开放猜想溯源检验
 
-基于 `google-deepmind/formal-papers-2026` 公开的形式化基准，目前仓库已收录 **5 篇围绕未证开放猜想与字面形式化前提的机器验证反例研究**（全部纯 Mathlib、`0 sorry`、`0 native_decide`、仅标准三公理、15 项官方 Linter 0 问题，并附带编译器级逐字 `BridgeCheck.lean` 对齐证明），且**仍在持续扩充中**：
+基于 `google-deepmind/formal-papers-2026` 公开的形式化基准，目前仓库已收录 **6 篇围绕未证开放猜想与字面形式化前提的机器验证反例研究**（全部纯 Mathlib、`0 sorry`、`0 native_decide`、仅标准三公理、15 项官方 Linter 0 问题，并附带编译器级逐字 `BridgeCheck.lean` 对齐证明），且**仍在持续扩充中**：
 
 - 💥 **3 篇作为条件假设保留的开放猜想反例** → 详见 [`papers/formal_papers_2026/open_conjectures/`](papers/formal_papers_2026/open_conjectures/)（`arXiv:2601.19775v1`、`arXiv:2602.24095v1`、`arXiv:2610.08599v1`，持续更新）
-- 🔍 **2 篇字面前提与记号约定边界上的见证** → 详见 [`papers/formal_papers_2026/premise_and_errata/`](papers/formal_papers_2026/premise_and_errata/)（`arXiv:2606.16571v2`、`arXiv:2603.05809v1`，持续更新）
+- 🔍 **3 篇字面前提与记号约定边界上的见证** → 详见 [`papers/formal_papers_2026/premise_and_errata/`](papers/formal_papers_2026/premise_and_errata/)（`arXiv:2606.16571v2`、`arXiv:2603.05809v1`、`arXiv:2609.06531v1`，持续更新）
 
 > [!IMPORTANT]
 > 💡 **定位说明与人机协同**：机器验证反例检验的是**字面形式化陈述及其尚未证实的上游前置假设**，并非对原论文整体工作的否定。有限反例往往指向某个尚未证明的开放猜想、隐含附加条件或沿用记号约定的边界差异——这些源头环节**更值得数学家人工复核与界定**，而不是仅交由计算机或 Lean 自动下结论。
@@ -146,7 +146,7 @@ python -m pipeline tlmc solve --conjecture-id 00000009493 --github-id <your_gith
 | [`arXiv:2602.24095v1`](papers/formal_papers_2026/open_conjectures/arxiv_2602_24095/) | 热带几何 / 系统发育树 | 3 模块 · 1,994 行 · 53 声明 | **MiniMax-M4 全流程 100% 自主完成（含 `BridgeCheck`）**：字面 $\varepsilon$-超度量平移非不变性 + 对任意 $\varepsilon \in (0, 1)$ 同步反驳 `EpsBergmanThickeningQuestion (Fin 4)` Part 1 & 2 的通用双点见证 + $|X| \le 2$ 正向定理 |
 | [`arXiv:2610.08599v1`](papers/formal_papers_2026/open_conjectures/arxiv_2610_08599/) | 谱图论 | 3 模块 · 2,592 行 · 62 声明 | **8 顶点见证 `C(1,...,1)`**（Conjecture 5.5 `ConjDQDilworth`）+ `BridgeCheck` + 纯内核证明 **$n \le 7$ 极小性（63 图）与 $n \le 8$ 唯一性（127 图）** |
 
-#### 🔍 字面前提与记号约定边界的见证（`papers/formal_papers_2026/premise_and_errata/` — 2 篇）
+#### 🔍 字面前提与记号约定边界的见证（`papers/formal_papers_2026/premise_and_errata/` — 3 篇）
 
 通过无先验探索定位字面前提或记号约定边界、并收紧至最小阶的有限见证案例（供人工复核参考）：
 
@@ -154,6 +154,7 @@ python -m pipeline tlmc solve --conjecture-id 00000009493 --github-id <your_gith
 |---|---|---|---|
 | [`arXiv:2606.16571v2`](papers/formal_papers_2026/premise_and_errata/arxiv_2606_16571/) | 有向图论 | 2 模块 · 662 行 · 22 声明 | **最小阶 5 顶点见证**（Conjecture 1.1 的字面 `sink-free` 表述）+ `BridgeCheck` + 严格 $n=5$ 最小阶证明（较既有 7 顶点见证进一步收紧） |
 | [`arXiv:2603.05809v1`](papers/formal_papers_2026/premise_and_errata/arxiv_2603_05809/) | 数论 | 2 模块 · 388 行 · 24 声明 | **MiniMax-M4 全流程 100% 自主完成（含 `BridgeCheck`）**：显式 $n=4$（$P_4(2)=49=7^2$）见证定位 Section 2.1 与 Prop 2.1 省略奇偶前提边界 + 通用 `seqP_two_nat_eq_P` 桥接 |
+| [`arXiv:2609.06531v1`](papers/formal_papers_2026/premise_and_errata/arxiv_2609_06531/) | 加性组合 | 2 模块 · 806 行 · 30 声明 | **MiniMax-M4 全流程 100% 自主完成（含 `BridgeCheck`）**：严格极小 2 点支撑见证（$|E|=2<3$，较 3 点全支撑证人进一步收紧）在任意阶 $k$ 定位 Conjecture 4.1 字面等号条款边界 + 11 条上游定义逐字 `BridgeCheck` |
 
 #### ✅ 同题正向纯 Mathlib 形式化（`papers/formal_papers_2026/verified/` — 4 篇）
 
@@ -203,7 +204,7 @@ formal-refutations/
 │   └── standalone/              # Google 未收录的独立自选纯 Mathlib 正向论文
 ├── solutions/       # 通过 8 门禁验证的 TLMC 参考提交包
 ├── templates/       # 共享 Lean 4.36 + Mathlib 与 TLMC 模板
-└── tests/           # 54 项单元测试与真实 Lean 4 集成测试
+└── tests/           # 64 项单元测试与真实 Lean 4 集成测试
 ```
 
 ---

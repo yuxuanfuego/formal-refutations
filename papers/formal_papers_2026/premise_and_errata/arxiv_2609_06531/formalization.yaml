@@ -1,0 +1,44 @@
+# Machine-stamped formalization metadata (v0.4 schema, aligned with formal-papers)
+version: "v0.4"
+
+project:
+  name: "arxiv_2609_06531"
+  library: "Paper"
+  toolchain: "leanprover/lean4:v4.36.0"
+  description: "Pure-Mathlib v4.36.0 counterexample study of the literal signal-level equality clause in Conjecture 4.1 (conj:restricted) of Iana Vranesko (arXiv:2609.06531v1, 'A counterexample to the Gowers U^k uncertainty conjecture for k >= 6'). 100% of Lean 4 proof code across both modules was authored, repaired, and verified autonomously by MiniMax-M4 through the dual-track pipeline (zero hand-written Lean proof lines). Paper/Main.lean (505 lines, 10/10 autonomous) exhibits the strictly minimal 2-point witness f = -delta_0 - delta_1 on (Z/3Z)^1 (|E| = 2 < 3, sharpening the full-support 3-point witness), proves its Fourier support is all of Z/3Z (the additive coset 0 + top), proves ||1_{Z/3Z}||_{U^2} = 1 and |E| * ||1_Sigma||_{U^2}^{4/3} = 2 != 1, and refutes gowersUncertaintyEqualityClaim. Paper/BridgeCheck.lean (297 lines, 100% autonomous via `python -m pipeline bridge`) mirrors all 11 upstream definitions (cubeWeight, parityConj, cubeShift, gowersBoxInner, gowersBoxDiag, gowersNorm, supportFinset, prodDFT, IsAddCoset, LiteralRestrictedSignalConjectureAt, LiteralRestrictedSignalConjecture) verbatim under GoogleVerbatim without PaperLib, proves definition-level equivalences, and transfers the 2-point witness to refute LiteralRestrictedSignalConjectureAt k for every k : Nat as well as LiteralRestrictedSignalConjecture."
+
+sources:
+  - title: "A counterexample to the Gowers $U^k$ uncertainty conjecture for $k \\ge 6$"
+    type: "arxiv"
+    ref: "https://arxiv.org/abs/2609.06531v1"
+    arxiv_id: "2609.06531"
+    arxiv_version: "v1"
+    authors:
+      - "Iana Vranesko"
+
+automation:
+  pipeline: "formal-refutations/pipeline/verify_paper.py"
+  mode: "staged_refutation"
+  timestamp_utc: "2026-12-21T13:16:06Z"
+  methods:
+    - method: "autonomous"
+      models:
+        - "MiniMax-M4"
+
+status:
+  audit_passed: true
+  sorry_count: 0
+  checked_declarations: 30
+  staged_items_proved: 10
+  staged_items_total: 10
+  axioms:
+    - "Classical.choice"
+    - "Quot.sound"
+    - "propext"
+
+fidelity:
+  overall_verdict: "aligned"
+  summary: "All 11 upstream definitions from google-deepmind/formal-papers-2026 (Papers.arxiv_2609_06531.SurvivingCases and PaperLib GowersBoxNorm/SelfDuality/CubeCount) are mirrored verbatim in Paper/BridgeCheck.lean, which proves definition-level bridges (cubeWeight, parityConj, cubeShift, gowersBoxDiag, supportFinset, IsAddCoset, prodDFT on witnessFin, and gowersNorm_indicator_univ for all orders d) and refutes LiteralRestrictedSignalConjectureAt k for all k and LiteralRestrictedSignalConjecture using our strictly minimal 2-point witness (|E| = 2 < 3). Passes 5-layer audit_lean.py (30 kernel-checked theorems, standard 3 axioms, 15 official Batteries linters across 108 declarations with 0 issues)."
+
+review:
+  status: "agent-reviewed"
