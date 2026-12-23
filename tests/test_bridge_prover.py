@@ -504,5 +504,12 @@ class TestBridgeProverUnit(unittest.TestCase):
         self.assertIn("implicit` transparency level", parsed[0].message)
         self.assertIn("Application type mismatch", parsed[0].message)
 
+    def test_metric_space_of_dist_hint(self) -> None:
+        from pipeline.mathlib_search import collect_v436_migration_hints
+        notes = collect_v436_migration_hints("Unknown constant `MetricSpace.ofDist`")
+        self.assertTrue(any("@[instance_reducible]" in n and "MetricSpace α where" in n for n in notes))
+        notes2 = collect_v436_migration_hints("Definition `xorMetricSpace` of class type is semireducible")
+        self.assertTrue(any("@[instance_reducible]" in n for n in notes2))
+
 if __name__ == "__main__":
     unittest.main()

@@ -153,6 +153,16 @@ MATHLIB_V436_MIGRATION_RULES: list[tuple[str, str]] = [
         "(and `open scoped BigOperators`), which provides Mathlib's built-in `𝔼 x : α, f x` syntax "
         "along with `Fintype.expect_const`, `Finset.expect_const`, and `Fintype.expect_eq_sum`.",
     ),
+    (
+        r"MetricSpace\.ofDist|PseudoMetricSpace\.ofDist|warn\.classDefReducibility|of class type is semireducible",
+        "Mathlib v4.36.0 `MetricSpace` constructor & `warn.classDefReducibility` hint: "
+        "`MetricSpace.ofDist` and `PseudoMetricSpace.ofDist` do NOT exist in Mathlib v4.36.0. "
+        "Construct `MetricSpace α` directly using structure syntax marked with `@[instance_reducible]` "
+        "(required in Lean 4.36 for `def`s returning a typeclass): "
+        "`@[instance_reducible] def myMetric : MetricSpace α where dist := d; dist_self := ...; "
+        "dist_comm := ...; dist_triangle := ...; eq_of_dist_eq_zero := ...` "
+        "(all `edist` / `UniformSpace` / `TopologicalSpace` fields have built-in defaults).",
+    ),
 ]
 
 # Stop-words excluded from dynamic token indexing so queries stay sharp and fast.
