@@ -511,5 +511,10 @@ class TestBridgeProverUnit(unittest.TestCase):
         notes2 = collect_v436_migration_hints("Definition `xorMetricSpace` of class type is semireducible")
         self.assertTrue(any("@[instance_reducible]" in n for n in notes2))
 
+    def test_max_rec_depth_finset_hint(self) -> None:
+        from pipeline.mathlib_search import collect_v436_migration_hints
+        notes = collect_v436_migration_hints("error: maximum recursion depth has been reached")
+        self.assertTrue(any("Finset.biUnion" in n and "maxRecDepth" in n for n in notes))
+
 if __name__ == "__main__":
     unittest.main()

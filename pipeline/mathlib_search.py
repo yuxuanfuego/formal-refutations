@@ -163,6 +163,18 @@ MATHLIB_V436_MIGRATION_RULES: list[tuple[str, str]] = [
         "dist_comm := ...; dist_triangle := ...; eq_of_dist_eq_zero := ...` "
         "(all `edist` / `UniformSpace` / `TopologicalSpace` fields have built-in defaults).",
     ),
+    (
+        r"maximum recursion depth has been reached",
+        "Lean 4.36 `maximum recursion depth has been reached` pitfall on concrete `Fin N` `Finset` definitions: "
+        "do NOT bump `maxRecDepth`. This occurs when Lean's `isDefEq` eagerly reduces a concrete `Fin N` "
+        "`Finset.univ` / `Finset.biUnion` / `Finset.filter` definition (e.g. during `change`, `Finset.mem_coe`, "
+        "or projecting `(thm ...).2` when two `Classical` / `DecidableEq` instances differ). "
+        "FIX: (1) Immediately rewrite the raw `Finset` definition to its already-proved simpler characterization "
+        "lemma (e.g. `rw [Paper.xxx_eq]` or `rw [Paper.xxx_eq.1]`) at the VERY START of the proof BEFORE `ext` / "
+        "`change` / `Finset.mem_coe` / `rcases`! (2) Avoid projecting `.2` from an un-unfolded `Paper.*` theorem "
+        "whose type contains the raw `Finset.biUnion`/`filter` — instead prove membership directly against the "
+        "simpler rewritten `Finset.image` form using `Finset.mem_image` and existing row/value lemmas.",
+    ),
 ]
 
 # Stop-words excluded from dynamic token indexing so queries stay sharp and fast.
