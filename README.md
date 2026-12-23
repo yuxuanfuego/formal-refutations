@@ -27,9 +27,9 @@
 
 ## 🔥 Key Results: Premise & Open-Conjecture Audits (`formal-papers-2026`)
 
-Building on the open formalizations in `google-deepmind/formal-papers-2026`, we currently host **6 machine-checked counterexample studies** examining unverified upstream conjectures and literal formal premises (all pure Mathlib, `0 sorry`, `0 native_decide`, standard 3 axioms, 15 official linters with `0` issues, and compiler-checked `BridgeCheck.lean` alignment) — and **we will keep adding more**:
+Building on the open formalizations in `google-deepmind/formal-papers-2026`, we currently host **7 machine-checked counterexample studies** examining unverified upstream conjectures and literal formal premises (all pure Mathlib, `0 sorry`, `0 native_decide`, standard 3 axioms, 15 official linters with `0` issues, and compiler-checked `BridgeCheck.lean` alignment) — and **we will keep adding more**:
 
-- 💥 **3 open conjectures stated as conditional hypotheses** → [`papers/formal_papers_2026/open_conjectures/`](papers/formal_papers_2026/open_conjectures/) (`arXiv:2601.19775v1`, `arXiv:2602.24095v1`, `arXiv:2610.08599v1`, ...)
+- 💥 **4 unproved open conjectures** → [`papers/formal_papers_2026/open_conjectures/`](papers/formal_papers_2026/open_conjectures/) (`arXiv:2601.19775v1`, `arXiv:2602.24095v1`, `arXiv:2610.08599v1`, `arXiv:2610.11596v1`, ...)
 - 🔍 **3 witnesses for literal hypothesis/convention boundaries** → [`papers/formal_papers_2026/premise_and_errata/`](papers/formal_papers_2026/premise_and_errata/) (`arXiv:2606.16571v2`, `arXiv:2603.05809v1`, `arXiv:2609.06531v1`, ...)
 
 > [!IMPORTANT]
@@ -134,9 +134,9 @@ python -m pipeline tlmc solve --conjecture-id 00000009493 --github-id <your_gith
 
 🔄 *This catalog is continuously updated as new papers are audited.* Every project below passes `scripts/audit_lean.py` (`KernelCheck=OK`, `0 sorry`, standard 3 axioms, 15 official linters `0` issues) and `scripts/validate_formalization_yaml.py --all`. Full provenance is logged in each project's `formalization.yaml`.
 
-### 🧭 1. Benchmarks Against Google `formal-papers-2026` (`papers/formal_papers_2026/` — 9 Papers)
+### 🧭 1. Benchmarks Against Google `formal-papers-2026` (`papers/formal_papers_2026/` — 11 Papers)
 
-#### 💥 Open Conjectures Stated as Conditional Hypotheses (`papers/formal_papers_2026/open_conjectures/` — 3 Papers)
+#### 💥 Unproved Open Conjectures (`papers/formal_papers_2026/open_conjectures/` — 4 Papers)
 
 Open conjectures recorded as explicit conditional hypotheses in `google-deepmind/formal-papers-2026`, where our dual-track search produced concrete finite witnesses with verbatim compiler-checked `BridgeCheck` alignment for human review:
 
@@ -145,6 +145,7 @@ Open conjectures recorded as explicit conditional hypotheses in `google-deepmind
 | [`arXiv:2601.19775v1`](papers/formal_papers_2026/open_conjectures/arxiv_2601_19775/) | Combinatorics | 4 modules · 2,129 lines · 59 decls | **24-vertex witness `G24`** for Section 4 conjecture & $\beta$-threshold + 12 `rfl` `BridgeCheck` alignments |
 | [`arXiv:2602.24095v1`](papers/formal_papers_2026/open_conjectures/arxiv_2602_24095/) | Tropical Geometry / Phylogenetics | 3 modules · 1,994 lines · 53 decls | **100% MiniMax-M4 autonomous end-to-end (incl. `BridgeCheck`)**: shift non-invariance of raw $\varepsilon$-ultrametrics + universal 2-point `Fin 4` witness refuting both Parts 1 & 2 of `EpsBergmanThickeningQuestion` for all $\varepsilon \in (0, 1)$ + positive $|X| \le 2$ theorem |
 | [`arXiv:2610.08599v1`](papers/formal_papers_2026/open_conjectures/arxiv_2610_08599/) | Spectral Graph Theory | 3 modules · 2,592 lines · 62 decls | **8-vertex witness `C(1,...,1)`** for Conjecture 5.5 (`ConjDQDilworth`) + `BridgeCheck` + kernel-proved **strict $n \le 7$ minimality (63 graphs) & $n \le 8$ uniqueness (127 graphs)** |
+| [`arXiv:2610.11596v1`](papers/formal_papers_2026/open_conjectures/arxiv_2610_11596/) | Metric Geometry / Graph Theory | 2 modules · 585 lines · 33 decls | **100% MiniMax-M4 autonomous end-to-end (incl. `BridgeCheck`)**: order-64 XOR metric witness $D(i, j) = 100 + (i \oplus j)$ refuting Conjecture 4.1 (`CompleteSelfCentralConjecture`) + verbatim 6-definition `BridgeCheck` constructing a Mathlib `MetricSpace (Fin 64)` |
 
 #### 🔍 Literal Premise & Convention Boundary Witnesses (`papers/formal_papers_2026/premise_and_errata/` — 3 Papers)
 
