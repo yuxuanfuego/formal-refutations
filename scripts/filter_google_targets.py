@@ -250,6 +250,19 @@ _README_NO_REFUTE_GUARD_RE = re.compile(
     r"\b(?:no\s+counterexample|without\s+counterexample|not\s+(?:known\s+to\s+be\s+)?(?:disprov|refut)|would\s+(?:disprov|refut))",
     re.IGNORECASE,
 )
+_ASYMPTOTIC_ESCAPE_RE = re.compile(
+    r"(?:Filter\.atTop|\batTop\b|\bEventually\b|\bIsBigO\b|\bIsLittleO\b|\bTendsto\b"
+    r"|∃\s*(?:C|c|N|n₀|N₀|n0|M|k₀)\b|sufficiently\s+large|\basymptotic\w*\b)",
+    re.IGNORECASE,
+)
+
+
+def is_exact_non_asymptotic_conjecture(name: str, snippet: str) -> bool:
+    """Return True iff a conjecture has an explicit universal quantifier without asymptotic escape hatches."""
+    has_univ = bool(re.search(r"(?:∀|\bforall\b)", snippet))
+    if not has_univ:
+        return False
+    return not bool(_ASYMPTOTIC_ESCAPE_RE.search(f"{name}\n{snippet}"))
 _BLOCK_COMMENT_RE = re.compile(r"/-[\s\S]*?-/")
 _LINE_COMMENT_RE = re.compile(r"--[^\n]*")
 _DEFINITIONAL_THM_SUFFIX_RE = re.compile(
@@ -1132,6 +1145,7 @@ def build_google_target_queues(
                     if cinfo["origin"] == "PaperLib":
                         plib_pool_c_ref_papers[short].add(pkey)
                     has_univ = bool(re.search(r"(?:∀|\bforall\b)", cinfo["snippet"]))
+                    is_exact = is_exact_non_asymptotic_conjecture(cinfo["name"], cinfo["snippet"])
                     open_conjs.append(
                         {
                             "name": cinfo["name"],
@@ -1140,6 +1154,7 @@ def build_google_target_queues(
                             "resolution_status": res_status,
                             "partial_theorem_refs": res_refs,
                             "has_universal_quantifier": has_univ,
+                            "is_exact_non_asymptotic": is_exact,
                             "doc_comment": cinfo["doc_comment"][:300],
                             "snippet": cinfo["snippet"][:400],
                         }
@@ -1151,9 +1166,13 @@ def build_google_target_queues(
                     )
                     cscore, pos_tags, neg_tags = score_computability(c_score_text, is_conjecture=True)
                     has_univ_any = any(c["has_universal_quantifier"] for c in open_conjs)
+                    has_exact_any = any(c["is_exact_non_asymptotic"] for c in open_conjs)
                     if has_univ_any:
                         cscore = round(cscore + 2.0, 2)
                         pos_tags.append("UniversalClaim")
+                    if has_exact_any:
+                        cscore = round(cscore + 3.0, 2)
+                        pos_tags.append("ExactNonAsymptotic")
                     has_standalone = any(c["resolution_status"] == "open_standalone" for c in open_conjs)
                     if has_standalone:
                         cscore = round(cscore + 1.0, 2)
@@ -1163,7 +1182,7 @@ def build_google_target_queues(
                     res_bucket = "open_standalone" if has_standalone else "open_partial"
                     rec_cmd = (
                         f"python3 -m pipeline paper --paper-id screen_{pkey.replace('.', '_')} "
-                        f"--arxiv {arxiv_id} --triage-only --max-explore-rounds 3 --explore-timeout 45 --max-total-tokens 250000"
+                        f"--arxiv {arxiv_id} --triage-only --conjectures-only --max-explore-rounds 3 --explore-timeout 45 --max-total-tokens 250000"
                         if arxiv_id
                         else ""
                     )
@@ -1176,6 +1195,7 @@ def build_google_target_queues(
                             "already_in_repo": in_repo,
                             "resolution_bucket": res_bucket,
                             "has_universal_claim": has_univ_any,
+                            "is_exact_non_asymptotic": has_exact_any,
                             "computable_score": cscore,
                             "positive_signals": pos_tags,
                             "penalty_signals": neg_tags,
@@ -1314,10 +1334,11 @@ def build_google_target_queues(
         elif novelty == "older_literature":
             item["penalty_signals"].append("OlderLiteratureConjecture")
 
-    # Sort Pool C: highest computable score first, then 2026-original, universal, standalone, not-in-repo, LOC
+    # Sort Pool C: highest computable score first, then exact non-asymptotic, 2026-original, universal, standalone, not-in-repo, LOC
     pool_c.sort(
         key=lambda x: (
             -float(x["computable_score"]),
+            0 if x.get("is_exact_non_asymptotic") else 1,
             0 if x.get("conjecture_novelty") == "original_2026" else 1,
             0 if x.get("has_universal_claim") else 1,
             0 if x.get("resolution_bucket") == "open_standalone" else 1,
@@ -1354,6 +1375,7 @@ def build_google_target_queues(
     pool_c_orig_count = sum(1 for x in pool_c if x.get("conjecture_novelty") == "original_2026")
     pool_c_older_count = sum(1 for x in pool_c if x.get("conjecture_novelty") == "older_literature")
     pool_c_univ_count = sum(1 for x in pool_c if x.get("has_universal_claim"))
+    pool_c_exact_count = sum(1 for x in pool_c if x.get("is_exact_non_asymptotic"))
 
     elapsed = round(time.monotonic() - t0, 2)
     return {
@@ -1386,6 +1408,7 @@ def build_google_target_queues(
             "pool_c_original_2026_count": pool_c_orig_count,
             "pool_c_older_literature_count": pool_c_older_count,
             "pool_c_universal_count": pool_c_univ_count,
+            "pool_c_exact_non_asymptotic_count": pool_c_exact_count,
             "pool_c_excluded_famous_count": len(pool_c_excluded_famous),
             "pool_c_resolved_skipped_decls": pool_c_resolved_skipped,
             "overlap_a_and_b_count": len(overlap_keys),
@@ -1474,7 +1497,7 @@ def _print_summary(data: dict[str, Any], top_a: int, top_b: int, top_c: int = 25
                 if item.get("conjecture_novelty") == "original_2026"
                 else ("[OLD ]" if item.get("conjecture_novelty") == "older_literature" else "[----]")
             )
-            univ_tag = "[∀]" if item.get("has_universal_claim") else "[ ]"
+            univ_tag = "[EX]" if item.get("is_exact_non_asymptotic") else ("[∀ ]" if item.get("has_universal_claim") else "[  ]")
             done_tag = " [IN-REPO]" if item["already_in_repo"] else ""
             print(
                 f"  C{idx:02d}. {item['paper_key']:12s} {bucket_tag}{nov_tag}{univ_tag} | "

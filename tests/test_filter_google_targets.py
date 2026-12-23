@@ -437,6 +437,8 @@ class TestBuildGoogleTargetQueuesSynthetic(unittest.TestCase):
             self.assertEqual(by_key["2605.00001"]["conjecture_novelty"], "original_2026")
             self.assertEqual(by_key["2605.00001"]["resolution_bucket"], "open_standalone")
             self.assertTrue(by_key["2605.00001"]["has_universal_claim"])
+            self.assertTrue(by_key["2605.00001"]["is_exact_non_asymptotic"])
+            self.assertEqual(s["pool_c_exact_non_asymptotic_count"], 2)
             self.assertEqual(by_key["2605.00002"]["conjecture_novelty"], "older_literature")
             self.assertEqual(by_key["2605.00007"]["resolution_bucket"], "open_partial")
 
@@ -447,6 +449,32 @@ class TestBuildGoogleTargetQueuesSynthetic(unittest.TestCase):
             self.assertEqual(data["pool_c_excluded_famous"][0]["paper_key"], "2605.00005")
             self.assertEqual(s["pool_c_resolved_skipped_decls"]["proved"], 1)
             self.assertEqual(s["pool_c_resolved_skipped_decls"]["disproved"], 1)
+
+    def test_is_exact_non_asymptotic_distinguishes_escape_hatches(self) -> None:
+        self.assertTrue(
+            fgt.is_exact_non_asymptotic_conjecture(
+                "WeaklyChordalCoverDepthConjecture",
+                "def WeaklyChordalCoverDepthConjecture : Prop := ∀ (n : ℕ) (G : SimpleGraph (Fin n)), True",
+            )
+        )
+        self.assertFalse(
+            fgt.is_exact_non_asymptotic_conjecture(
+                "AsymptoticColoringConjecture",
+                "def AsymptoticColoringConjecture : Prop := ∃ C : ℝ, ∀ (n : ℕ), True",
+            )
+        )
+        self.assertFalse(
+            fgt.is_exact_non_asymptotic_conjecture(
+                "EventualTightnessConjecture",
+                "def EventualTightnessConjecture : Prop := ∀ᶠ n in Filter.atTop, True",
+            )
+        )
+        self.assertFalse(
+            fgt.is_exact_non_asymptotic_conjecture(
+                "PureExistentialQuestion",
+                "def PureExistentialQuestion : Prop := ∃ n : ℕ, n > 5",
+            )
+        )
 
 if __name__ == "__main__":
     unittest.main()
