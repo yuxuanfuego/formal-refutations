@@ -1,4 +1,4 @@
-"""Unit tests for `scripts/filter_google_targets.py` (Pool A & Pool B static filters)."""
+"""Unit tests for `scripts/filter_google_targets.py` (Pool A, Pool B & Pool C static filters)."""
 
 from __future__ import annotations
 
@@ -331,6 +331,122 @@ class TestBuildGoogleTargetQueuesSynthetic(unittest.TestCase):
             self.assertNotIn("standalone", done)
             self.assertNotIn("9999.99999", done)
 
+
+    def test_pool_c_standalone_open_conjectures(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            plib = root / "PaperLib"
+            gfp = root / "gfp2026"
+            repo_papers = root / "papers"
+            plib.mkdir()
+            repo_papers.mkdir()
+
+            # C1: Pure standalone 2026-original universal discrete open conjecture (`public def`) -> INCLUDED
+            p1 = gfp / "arxiv" / "2605.00001"
+            (p1 / "Papers").mkdir(parents=True)
+            (p1 / "README.md").write_text("# Graph Coloring Bounds\n", encoding="utf-8")
+            (p1 / "Papers" / "Main.lean").write_text(
+                "/-- Conjecture 5.1 of this paper on finite graphs. -/\n"
+                "@[expose] public def GraphColoringConjecture : Prop :=\n"
+                "  ∀ (n : ℕ) (G : SimpleGraph (Fin n)), True\n"
+                "theorem graphColoringConjecture_def : GraphColoringConjecture ↔ True := by simp [GraphColoringConjecture]\n",
+                encoding="utf-8",
+            )
+
+            # C2: Standalone older-literature question (pre-2026 doc-comment) -> INCLUDED as older_literature
+            p2 = gfp / "arxiv" / "2605.00002"
+            (p2 / "Papers").mkdir(parents=True)
+            (p2 / "README.md").write_text("# Classical Number Theory Notes\n", encoding="utf-8")
+            (p2 / "Papers" / "Main.lean").write_text(
+                "/-- Open question raised by Smith (2019). -/\n"
+                "def SmithDivisorQuestion : Prop := ∀ n : ℕ, n ≥ 0\n",
+                encoding="utf-8",
+            )
+
+            # C3: Unconditionally PROVED in the paper -> EXCLUDED from Pool C
+            p3 = gfp / "arxiv" / "2605.00003"
+            (p3 / "Papers").mkdir(parents=True)
+            (p3 / "README.md").write_text("# Proof of Main Conjecture\n", encoding="utf-8")
+            (p3 / "Papers" / "Main.lean").write_text(
+                "public def ProvedConjecture (n : ℕ) : Prop := n = n\n"
+                "public theorem main_result : ∀ n : ℕ, ProvedConjecture n := fun _ => rfl\n",
+                encoding="utf-8",
+            )
+
+            # C4: Existentially DISPROVED in the paper -> EXCLUDED from Pool C
+            p4 = gfp / "arxiv" / "2605.00004"
+            (p4 / "Papers").mkdir(parents=True)
+            (p4 / "README.md").write_text("# Disproof Note\n", encoding="utf-8")
+            (p4 / "Papers" / "Main.lean").write_text(
+                "def BadMatrixConjecture (n : ℕ) : Prop := n = 0\n"
+                "theorem counterexample_bad : ∃ n : ℕ, ¬ BadMatrixConjecture n := ⟨1, by decide⟩\n",
+                encoding="utf-8",
+            )
+
+            # C5: Famous open problem -> EXCLUDED into pool_c_excluded_famous
+            p5 = gfp / "arxiv" / "2605.00005"
+            (p5 / "Papers").mkdir(parents=True)
+            (p5 / "README.md").write_text("# Notes on Collatz\n", encoding="utf-8")
+            (p5 / "Papers" / "Main.lean").write_text(
+                "def CollatzConjecture : Prop := ∀ n : ℕ, True\n",
+                encoding="utf-8",
+            )
+
+            # C6: Erratum/Literal helper def -> EXCLUDED by helper name filter
+            p6 = gfp / "arxiv" / "2605.00006"
+            (p6 / "Papers").mkdir(parents=True)
+            (p6 / "README.md").write_text("# Erratum Note\n", encoding="utf-8")
+            (p6 / "Papers" / "Main.lean").write_text(
+                "def LiteralConjecture : Prop := False\n"
+                "def HasUnansweredPQuestion : Prop := True\n",
+                encoding="utf-8",
+            )
+
+            # C7: Partial special-case theorem proved for trees -> INCLUDED as open_partial
+            p7 = gfp / "arxiv" / "2605.00007"
+            (p7 / "Papers").mkdir(parents=True)
+            (p7 / "README.md").write_text("# Partial Progress on Tree Conjecture\n", encoding="utf-8")
+            (p7 / "Papers" / "Main.lean").write_text(
+                "def GeneralGraphConjecture (n : ℕ) (G : SimpleGraph (Fin n)) : Prop := True\n"
+                "theorem generalGraphConjecture_for_trees (n : ℕ) (G : SimpleGraph (Fin n)) : GeneralGraphConjecture n G := trivial\n",
+                encoding="utf-8",
+            )
+
+            # C8: Already in Pool A (assumed in downstream theorem) -> strictly EXCLUDED from Pool C
+            p8 = gfp / "arxiv" / "2605.00008"
+            (p8 / "Papers").mkdir(parents=True)
+            (p8 / "README.md").write_text("# Conditional Paper\n", encoding="utf-8")
+            (p8 / "Papers" / "Main.lean").write_text(
+                "def AssumedConjecture : Prop := ∀ n : ℕ, True\n"
+                "def ExtraOpenQuestion : Prop := ∀ n : ℕ, True\n"
+                "theorem main_cond (h : AssumedConjecture) : True := trivial\n",
+                encoding="utf-8",
+            )
+
+            data = fgt.build_google_target_queues(
+                gfp2026_dir=gfp, paperlib_dir=plib, repo_papers_dir=repo_papers
+            )
+            s = data["summary"]
+            self.assertEqual([x["paper_key"] for x in data["pool_a"]], ["2605.00008"])
+
+            pc_keys = [x["paper_key"] for x in data["pool_c"]]
+            self.assertEqual(set(pc_keys), {"2605.00001", "2605.00002", "2605.00007"})
+            # C1 (2026 discrete universal standalone) must rank #1 ahead of C2 (older_literature)
+            self.assertEqual(pc_keys[0], "2605.00001")
+            by_key = {x["paper_key"]: x for x in data["pool_c"]}
+            self.assertEqual(by_key["2605.00001"]["conjecture_novelty"], "original_2026")
+            self.assertEqual(by_key["2605.00001"]["resolution_bucket"], "open_standalone")
+            self.assertTrue(by_key["2605.00001"]["has_universal_claim"])
+            self.assertEqual(by_key["2605.00002"]["conjecture_novelty"], "older_literature")
+            self.assertEqual(by_key["2605.00007"]["resolution_bucket"], "open_partial")
+
+            self.assertEqual(s["pool_c_total_count"], 3)
+            self.assertEqual(s["pool_c_standalone_count"], 2)
+            self.assertEqual(s["pool_c_partial_count"], 1)
+            self.assertEqual(s["pool_c_excluded_famous_count"], 1)
+            self.assertEqual(data["pool_c_excluded_famous"][0]["paper_key"], "2605.00005")
+            self.assertEqual(s["pool_c_resolved_skipped_decls"]["proved"], 1)
+            self.assertEqual(s["pool_c_resolved_skipped_decls"]["disproved"], 1)
 
 if __name__ == "__main__":
     unittest.main()

@@ -2,7 +2,7 @@
 """Deterministic static filter for Google DeepMind `formal-papers-2026` & `PaperLib`.
 
 Scans local clones of `formal-papers-2026` (~4,844 papers) and `PaperLib` using pure
-static code/text rules (0 LLM calls) to produce two high-value prioritized task queues:
+static code/text rules (0 LLM calls) to produce three high-value prioritized task queues:
 
   Pool A — Papers with unproved Conditional Hypotheses (excluding famous open problems):
     1. README rule (`tier="readme_conditional"`, Core ~50-60 papers):
@@ -26,6 +26,12 @@ static code/text rules (0 LLM calls) to produce two high-value prioritized task 
        `import PaperLib.xxx` across all papers in `formal-papers-2026`.
     3. Ranks non-GRH `sharp=False` high-risk papers first, and surfaces compact short/medium
        papers (sorted by LOC / file count) ideal for premise auditing or zero-axiom re-proving.
+
+  Pool C — Standalone unproved & unrefuted open conjectures/questions outside Pool A:
+    1. Matches top-level `def`/`abbrev` `*Conjecture|*Question|*OpenProblem : Prop` declarations
+       (excluding erratum/counterexample helper defs, famous open problems, and Pool A papers).
+    2. Excludes any conjecture already proved or disproved in the paper's Lean theorems or README.
+    3. Prioritizes 2026-original universal discrete/combinatorial open conjectures in compact papers.
 
 Emits a structured JSON queue directly consumable by `pipeline/verify_paper.py`.
 """
@@ -57,12 +63,22 @@ _TRIVIAL_NONE_RE = re.compile(
 
 # Top-level Prop hypothesis/conjecture/question/assumption declaration in Lean 4
 _HYP_DECL_RE = re.compile(
-    r"(?m)^(?:@\[[^\]]*\]\s*)*(?:(?:private|protected|noncomputable|unsafe)\s+)*"
+    r"(?m)^(?:@\[[^\]]*\]\s*)*(?:(?:public|private|protected|noncomputable|unsafe)\s+)*"
     r"(def|abbrev|structure|class)\s+"
     r"([A-Za-z_][A-Za-z0-9_'.]*(?:Hypothesis|Conjecture|Question|Assumption|Postulate)[A-Za-z0-9_'.]*)\b"
 )
+# Pool C standalone open conjecture/question/problem declaration (`def`/`abbrev` `: Prop` only)
+_POOL_C_DECL_RE = re.compile(
+    r"(?m)^(?:@\[[^\]]*\]\s*)*(?:(?:public|private|protected|noncomputable|unsafe)\s+)*"
+    r"(def|abbrev)\s+"
+    r"([A-Za-z_][A-Za-z0-9_'.]*(?:Conjecture|Question|OpenProblem)[A-Za-z0-9_'.]*)\b"
+)
+_POOL_C_EXCLUDE_NAME_RE = re.compile(
+    r"(?:^(?:Has|Is)[A-Z]|Literal|Erratum|Counterexample|Disprov|Refut|Toy|Dummy|Aux|Spec|Data|Params|Config)",
+    re.IGNORECASE,
+)
 _THEOREM_HEADER_RE = re.compile(
-    r"(?m)^(?:@\[[^\]]*\]\s*)*(?:(?:private|protected|noncomputable)\s+)*"
+    r"(?m)^(?:@\[[^\]]*\]\s*)*(?:(?:public|private|protected|noncomputable)\s+)*"
     r"(?:theorem|lemma)\s+([A-Za-z_][A-Za-z0-9_'.]*)\b([\s\S]{0,1800}?)(?::=|\bwhere\b)"
 )
 _VARIABLE_LINE_RE = re.compile(r"(?m)^variable\s+([^\n]+)$")
@@ -106,6 +122,9 @@ FAMOUS_OPEN_PROBLEM_RE = re.compile(
     r"|TutteFiveFlow|TutteCubicFiveFlow|LenstraPomeranceWagstaff"
     r"|3SUM|AllPairsShortestPath|\bAPSP\b|PlantedClique"
     r"|ClassicalCollatz|CollatzConjecture"
+    r"|HadwigerConjecture|ReconstructionConjecture|FranklUnionClosed|UnionClosedSetsConjecture"
+    r"|SierpinskiConjecture|AntimagicConjecture|SloanePersistenceConjecture"
+    r"|GrahamConjecture|KalaiConjecture"
     r")",
     re.IGNORECASE,
 )
@@ -213,7 +232,23 @@ def classify_conjecture_novelty(
     return "unknown", 0.0
 
 _FAST_HYP_HINT_RE = re.compile(
-    r"(?:Hypothesis|Conjecture|Question|Assumption|Postulate)"
+    r"(?:Hypothesis|Conjecture|Question|Assumption|Postulate|OpenProblem)"
+)
+_REFUTE_THM_NAME_RE = re.compile(
+    r"(?:counterexample|disprov|refut|not_|_not\b|false_|_false\b|erratum|fails|violation)",
+    re.IGNORECASE,
+)
+_PARTIAL_PROOF_NAME_RE = re.compile(
+    r"(?:partial|special|case|small|tree|planar|bipartite|regular|bounded|when|under|of_|for_|prime|even|odd|zero|one|two|three|four|low|rank|dim)",
+    re.IGNORECASE,
+)
+_README_REFUTE_NEAR_RE = re.compile(
+    r"\b(?:disprov\w*|refut\w*|counterexample\w*|is\s+false|turns\s+out\s+to\s+be\s+false)\b",
+    re.IGNORECASE,
+)
+_README_NO_REFUTE_GUARD_RE = re.compile(
+    r"\b(?:no\s+counterexample|without\s+counterexample|not\s+(?:known\s+to\s+be\s+)?(?:disprov|refut)|would\s+(?:disprov|refut))",
+    re.IGNORECASE,
 )
 _BLOCK_COMMENT_RE = re.compile(r"/-[\s\S]*?-/")
 _LINE_COMMENT_RE = re.compile(r"--[^\n]*")
@@ -446,6 +481,125 @@ def _is_prop_decl_snippet(kind: str, snippet: str) -> bool:
     return False
 
 
+def _extract_preceding_doc_comment(raw_code: str, decl_name: str, max_len: int = 600) -> str:
+    """Extract the `/-- ... -/` doc-comment immediately preceding a `def`/`abbrev` in raw Lean source."""
+    m = re.search(
+        rf"(?m)^(?:@\[[^\]]*\]\s*)*(?:(?:public|private|protected|noncomputable|unsafe)\s+)*(?:def|abbrev)\s+{re.escape(decl_name)}\b",
+        raw_code,
+    )
+    if not m:
+        return ""
+    prefix = raw_code[max(0, m.start() - 1500) : m.start()].rstrip()
+    if not prefix.endswith("-/"):
+        return ""
+    open_idx = prefix.rfind("/--")
+    if open_idx == -1:
+        return ""
+    doc = prefix[open_idx:]
+    if doc.count("-/") != 1:
+        return ""
+    return doc.strip()[:max_len]
+
+
+def _readme_mentions_refutation(short_name: str, readme_text: str) -> bool:
+    """Return True if README explicitly states `short_name` was disproved/counterexampled."""
+    if not readme_text or short_name not in readme_text:
+        return False
+    for m in re.finditer(rf"\b{re.escape(short_name)}\b", readme_text):
+        lo = max(0, m.start() - 180)
+        hi = min(len(readme_text), m.end() + 220)
+        window = readme_text[lo:hi]
+        if _README_REFUTE_NEAR_RE.search(window) and not _README_NO_REFUTE_GUARD_RE.search(window):
+            return True
+    return False
+
+
+def classify_conjecture_resolution(
+    short_name: str,
+    theorem_headers: list[tuple[str, str]],
+    readme_text: str = "",
+) -> tuple[str, list[str]]:
+    """Classify whether a standalone conjecture `short_name` is already resolved in the paper.
+
+    Returns `(status, refs)` where `status` is one of:
+      - `disproved`: explicitly refuted in a theorem (`¬ H`, `∃ x, ¬ H x`, `H → False`, or counterexample thm) or README
+      - `proved`: unconditionally proved in a theorem (`: H`, `: ∀ ..., H ...`)
+      - `assumed`: passed as a hypothesis/antecedent to downstream theorems (belongs in Pool A)
+      - `open_partial`: only special/partial cases proved; general conjecture remains open
+      - `open_standalone`: stated in Lean without proof or disproof
+    """
+    pat = re.compile(rf"\b{re.escape(short_name)}\b")
+    neg_in_concl_re = re.compile(
+        rf"(?:(?:¬|Not\s+)\s*\(?[A-Za-z0-9_'.]*\b{re.escape(short_name)}\b"
+        rf"|¬\s*\(?∀[\s\S]{{0,240}}\b{re.escape(short_name)}\b)"
+    )
+
+    disproof_refs: list[str] = []
+    full_proof_refs: list[str] = []
+    partial_proof_refs: list[str] = []
+    assumed_refs: list[str] = []
+
+    for tn, th in theorem_headers:
+        if not pat.search(th):
+            continue
+        if is_hyp_disproved_in_theorem(short_name, tn, th):
+            disproof_refs.append(tn)
+            continue
+
+        binders, typ = split_theorem_binders_and_type(th)
+        if not typ:
+            continue
+        is_iff = len(_split_top_level(typ, "↔")) > 1
+        arrow_segs = _split_top_level(typ, "→")
+        concl = arrow_segs[-1].strip() if arrow_segs else typ.strip()
+
+        # Check parametrized/existential disproofs (e.g. `∃ n, ¬ FooConjecture n` or counterexample thm name)
+        other_hyp_assumed = bool(
+            (_FAST_HYP_HINT_RE.search(binders) and not pat.search(binders))
+            or any(_FAST_HYP_HINT_RE.search(s) and not pat.search(s) for s in arrow_segs[:-1])
+        )
+        if not is_iff and not other_hyp_assumed:
+            if neg_in_concl_re.search(concl):
+                disproof_refs.append(tn)
+                continue
+            if _REFUTE_THM_NAME_RE.search(tn) and not _DEFINITIONAL_THM_SUFFIX_RE.search(tn):
+                disproof_refs.append(tn)
+                continue
+
+        if is_hyp_proved_unconditionally(short_name, th):
+            if _PARTIAL_PROOF_NAME_RE.search(tn):
+                partial_proof_refs.append(tn)
+            else:
+                full_proof_refs.append(tn)
+            continue
+
+        if _DEFINITIONAL_THM_SUFFIX_RE.search(tn) or is_iff:
+            continue
+
+        if is_hyp_assumed_in_theorem(short_name, tn, th):
+            assumed_refs.append(tn)
+            continue
+
+        if pat.search(concl) and not other_hyp_assumed:
+            if _PARTIAL_PROOF_NAME_RE.search(tn):
+                partial_proof_refs.append(tn)
+            else:
+                full_proof_refs.append(tn)
+
+    if _readme_mentions_refutation(short_name, readme_text):
+        disproof_refs.append("(README)")
+
+    if disproof_refs:
+        return "disproved", disproof_refs[:8]
+    if full_proof_refs:
+        return "proved", full_proof_refs[:8]
+    if assumed_refs:
+        return "assumed", assumed_refs[:8]
+    if partial_proof_refs:
+        return "open_partial", partial_proof_refs[:8]
+    return "open_standalone", []
+
+
 def score_computability(text: str, *, is_conjecture: bool = False) -> tuple[float, list[str], list[str]]:
     """Compute a deterministic discrete/computable testability score from Lean/README text."""
     score = 0.0
@@ -539,6 +693,7 @@ def scan_paperlib(paperlib_dir: Path) -> dict[str, Any]:
                         "module": mod_name,
                         "file": str(rel),
                         "snippet": snippet,
+                        "doc_comment": _extract_preceding_doc_comment(raw, hname),
                     }
 
     # Transitive closure: for every PaperLib module M, which axiom modules does M reach?
@@ -718,8 +873,12 @@ def build_google_target_queues(
     pool_a: list[dict[str, Any]] = []
     pool_a_excluded_famous: list[dict[str, Any]] = []
     pool_b: list[dict[str, Any]] = []
+    pool_c: list[dict[str, Any]] = []
+    pool_c_excluded_famous: list[dict[str, Any]] = []
+    pool_c_resolved_skipped: dict[str, int] = {"proved": 0, "disproved": 0, "assumed": 0}
     axiom_mod_papers: dict[str, list[str]] = defaultdict(list)
     plib_hyp_ref_papers: dict[str, set[str]] = defaultdict(set)
+    plib_pool_c_ref_papers: dict[str, set[str]] = defaultdict(set)
 
     for bucket, pkey, pdir in paper_dirs:
         readme_path = pdir / "README.md"
@@ -734,9 +893,11 @@ def build_google_target_queues(
         total_lines = 0
 
         local_hyp_defs: dict[str, dict[str, Any]] = {}
+        local_pool_c_defs: dict[str, dict[str, Any]] = {}
         imported_plib_mods: set[str] = set()
         theorem_headers: list[tuple[str, str]] = []
         variable_lines: list[str] = []
+        stripped_lean_chunks: list[str] = []
 
         for lf in lean_files:
             raw = lf.read_text(encoding="utf-8", errors="replace")
@@ -752,6 +913,7 @@ def build_google_target_queues(
                     imported_plib_mods.add(im.group(1))
 
             if has_hyp_kw:
+                stripped_lean_chunks.append(stripped)
                 for hm in _HYP_DECL_RE.finditer(stripped):
                     kind, hname = hm.group(1), hm.group(2)
                     snippet = _extract_snippet_prop_body(stripped, hm.start(), max_len=1000)
@@ -762,6 +924,21 @@ def build_google_target_queues(
                             "short_name": short,
                             "file": str(lf.relative_to(pdir)),
                             "snippet": snippet,
+                            "origin": "paper",
+                        }
+                for cm in _POOL_C_DECL_RE.finditer(stripped):
+                    kind, cname = cm.group(1), cm.group(2)
+                    short = cname.split(".")[-1]
+                    if _POOL_C_EXCLUDE_NAME_RE.search(short):
+                        continue
+                    snippet = _extract_snippet_prop_body(stripped, cm.start(), max_len=1000)
+                    if _is_prop_decl_snippet(kind, snippet):
+                        local_pool_c_defs[short] = {
+                            "name": cname,
+                            "short_name": short,
+                            "file": str(lf.relative_to(pdir)),
+                            "snippet": snippet,
+                            "doc_comment": _extract_preceding_doc_comment(raw, cname),
                             "origin": "paper",
                         }
                 for vm in _VARIABLE_LINE_RE.finditer(stripped):
@@ -907,6 +1084,118 @@ def build_google_target_queues(
                     }
                 )
 
+        # ---- Pool C Evaluation (Standalone unproved & unrefuted open conjectures outside Pool A) ----
+        in_pool_a = has_readme_cond or has_lean_cond
+        if not in_pool_a:
+            pool_c_candidates: dict[str, dict[str, Any]] = dict(local_pool_c_defs)
+            # Also include imported PaperLib open conjectures ONLY if explicitly referenced by name in this paper
+            if imported_plib_mods and (stripped_lean_chunks or readme_text):
+                paper_ref_blob = "\n".join(stripped_lean_chunks) + "\n" + readme_text
+                for short, hinfo in plib_prop_hyps.items():
+                    if (
+                        hinfo["module"] in imported_plib_mods
+                        and short not in pool_c_candidates
+                        and re.search(r"(?:Conjecture|Question|OpenProblem)", short)
+                        and not _POOL_C_EXCLUDE_NAME_RE.search(short)
+                        and re.search(rf"\b{re.escape(short)}\b", paper_ref_blob)
+                    ):
+                        pool_c_candidates[short] = {
+                            "name": hinfo["name"],
+                            "short_name": short,
+                            "file": hinfo["module"],
+                            "snippet": hinfo["snippet"],
+                            "doc_comment": hinfo.get("doc_comment", ""),
+                            "origin": "PaperLib",
+                        }
+
+            if pool_c_candidates:
+                open_conjs: list[dict[str, Any]] = []
+                famous_c_matches: set[str] = set()
+                famous_c_names: list[str] = []
+                var_blob_c = "\n".join(variable_lines)
+                for short, cinfo in pool_c_candidates.items():
+                    if var_blob_c and re.search(rf"\b{re.escape(short)}\b", var_blob_c):
+                        pool_c_resolved_skipped["assumed"] += 1
+                        continue
+                    res_status, res_refs = classify_conjecture_resolution(
+                        short, theorem_headers, readme_text
+                    )
+                    if res_status in ("proved", "disproved", "assumed"):
+                        pool_c_resolved_skipped[res_status] += 1
+                        continue
+                    ctext = f"{cinfo['name']} {cinfo['doc_comment']} {cinfo['snippet']}"
+                    fm = [m.group(0) for m in FAMOUS_OPEN_PROBLEM_RE.finditer(ctext)]
+                    if fm:
+                        famous_c_matches.update(fm)
+                        famous_c_names.append(cinfo["name"])
+                        continue
+                    if cinfo["origin"] == "PaperLib":
+                        plib_pool_c_ref_papers[short].add(pkey)
+                    has_univ = bool(re.search(r"(?:∀|\bforall\b)", cinfo["snippet"]))
+                    open_conjs.append(
+                        {
+                            "name": cinfo["name"],
+                            "origin": cinfo["origin"],
+                            "location": cinfo["file"],
+                            "resolution_status": res_status,
+                            "partial_theorem_refs": res_refs,
+                            "has_universal_quantifier": has_univ,
+                            "doc_comment": cinfo["doc_comment"][:300],
+                            "snippet": cinfo["snippet"][:400],
+                        }
+                    )
+
+                if open_conjs:
+                    c_score_text = "\n".join(
+                        f"{c['name']} {c['doc_comment']} {c['snippet']}" for c in open_conjs
+                    )
+                    cscore, pos_tags, neg_tags = score_computability(c_score_text, is_conjecture=True)
+                    has_univ_any = any(c["has_universal_quantifier"] for c in open_conjs)
+                    if has_univ_any:
+                        cscore = round(cscore + 2.0, 2)
+                        pos_tags.append("UniversalClaim")
+                    has_standalone = any(c["resolution_status"] == "open_standalone" for c in open_conjs)
+                    if has_standalone:
+                        cscore = round(cscore + 1.0, 2)
+                        pos_tags.append("StandaloneOpen")
+                    if total_lines <= 5000:
+                        cscore = round(cscore + 1.0, 2)
+                    res_bucket = "open_standalone" if has_standalone else "open_partial"
+                    rec_cmd = (
+                        f"python3 -m pipeline paper --paper-id screen_{pkey.replace('.', '_')} "
+                        f"--arxiv {arxiv_id} --triage-only --max-explore-rounds 3 --explore-timeout 45 --max-total-tokens 250000"
+                        if arxiv_id
+                        else ""
+                    )
+                    pool_c.append(
+                        {
+                            "paper_key": pkey,
+                            "source_bucket": bucket,
+                            "arxiv_id": arxiv_id,
+                            "title": title,
+                            "already_in_repo": in_repo,
+                            "resolution_bucket": res_bucket,
+                            "has_universal_claim": has_univ_any,
+                            "computable_score": cscore,
+                            "positive_signals": pos_tags,
+                            "penalty_signals": neg_tags,
+                            "lean_file_count": lean_file_count,
+                            "lean_lines": total_lines,
+                            "open_conjectures": open_conjs,
+                            "recommended_command": rec_cmd,
+                        }
+                    )
+                elif famous_c_matches:
+                    pool_c_excluded_famous.append(
+                        {
+                            "paper_key": pkey,
+                            "arxiv_id": arxiv_id,
+                            "title": title,
+                            "famous_matches": sorted(famous_c_matches),
+                            "conjectures": famous_c_names,
+                        }
+                    )
+
         # ---- Pool B Evaluation (Transitive PaperLib megatheorem dependency) ----
         direct_ax_mods = sorted(m for m in imported_plib_mods if m in megas_by_mod)
         trans_ax_mods_set: set[str] = set()
@@ -1008,6 +1297,36 @@ def build_google_target_queues(
         )
     )
 
+    # Second pass on Pool C: apply 2026 original-conjecture novelty weighting (+5.0 vs -3.0)
+    plib_pool_c_counts = {short: len(pkeys) for short, pkeys in plib_pool_c_ref_papers.items()}
+    for item in pool_c:
+        doc_context = "\n".join(c.get("doc_comment", "") for c in item["open_conjectures"])
+        novelty, delta = classify_conjecture_novelty(
+            hypotheses=item["open_conjectures"],
+            cond_section=doc_context,
+            plib_hyp_paper_counts=plib_pool_c_counts,
+        )
+        item["conjecture_novelty"] = novelty
+        item["novelty_score_delta"] = delta
+        item["computable_score"] = round(float(item["computable_score"]) + delta, 2)
+        if novelty == "original_2026":
+            item["positive_signals"].append("Original2026Conjecture")
+        elif novelty == "older_literature":
+            item["penalty_signals"].append("OlderLiteratureConjecture")
+
+    # Sort Pool C: highest computable score first, then 2026-original, universal, standalone, not-in-repo, LOC
+    pool_c.sort(
+        key=lambda x: (
+            -float(x["computable_score"]),
+            0 if x.get("conjecture_novelty") == "original_2026" else 1,
+            0 if x.get("has_universal_claim") else 1,
+            0 if x.get("resolution_bucket") == "open_standalone" else 1,
+            1 if x["already_in_repo"] else 0,
+            int(x["lean_lines"]),
+            x["paper_key"],
+        )
+    )
+
     axiom_modules_summary = sorted(
         [
             {
@@ -1029,6 +1348,12 @@ def build_google_target_queues(
     pool_a_keys = {x["paper_key"] for x in pool_a}
     pool_b_keys = {x["paper_key"] for x in pool_b}
     overlap_keys = sorted(pool_a_keys & pool_b_keys)
+
+    pool_c_standalone_count = sum(1 for x in pool_c if x["resolution_bucket"] == "open_standalone")
+    pool_c_partial_count = sum(1 for x in pool_c if x["resolution_bucket"] == "open_partial")
+    pool_c_orig_count = sum(1 for x in pool_c if x.get("conjecture_novelty") == "original_2026")
+    pool_c_older_count = sum(1 for x in pool_c if x.get("conjecture_novelty") == "older_literature")
+    pool_c_univ_count = sum(1 for x in pool_c if x.get("has_universal_claim"))
 
     elapsed = round(time.monotonic() - t0, 2)
     return {
@@ -1055,6 +1380,14 @@ def build_google_target_queues(
             "pool_b_non_famous_unsharp_count": sum(1 for x in pool_b if x["has_non_famous_unsharp_axiom"]),
             "pool_b_compact_count": sum(1 for x in pool_b if x["category"] == "compact_zero_axiom_candidate"),
             "pool_b_axiom_modules_used": len(axiom_mod_papers),
+            "pool_c_total_count": len(pool_c),
+            "pool_c_standalone_count": pool_c_standalone_count,
+            "pool_c_partial_count": pool_c_partial_count,
+            "pool_c_original_2026_count": pool_c_orig_count,
+            "pool_c_older_literature_count": pool_c_older_count,
+            "pool_c_universal_count": pool_c_univ_count,
+            "pool_c_excluded_famous_count": len(pool_c_excluded_famous),
+            "pool_c_resolved_skipped_decls": pool_c_resolved_skipped,
             "overlap_a_and_b_count": len(overlap_keys),
             "overlap_keys": overlap_keys,
         },
@@ -1062,11 +1395,13 @@ def build_google_target_queues(
         "pool_b_axiom_modules_summary": axiom_modules_summary,
         "pool_a": pool_a,
         "pool_b": pool_b,
+        "pool_c": pool_c,
         "pool_a_excluded_famous": pool_a_excluded_famous,
+        "pool_c_excluded_famous": pool_c_excluded_famous,
     }
 
 
-def _print_summary(data: dict[str, Any], top_a: int, top_b: int) -> None:
+def _print_summary(data: dict[str, Any], top_a: int, top_b: int, top_c: int = 25) -> None:
     s = data["summary"]
     print(f"=== Google formal-papers-2026 Target Filter ({data['duration_sec']}s) ===")
     print(f"Scanned papers          : {s['total_papers_scanned']}")
@@ -1086,6 +1421,14 @@ def _print_summary(data: dict[str, Any], top_a: int, top_b: int) -> None:
         f"({s['pool_b_non_famous_unsharp_count']} non-GRH sharp=False, "
         f"{s['pool_b_unsharp_paper_count']} total sharp=False, "
         f"{s['pool_b_compact_count']} compact <=3k LOC)"
+    )
+    skipped_c = s.get("pool_c_resolved_skipped_decls", {})
+    print(
+        f"Pool C (Standalone Open): {s['pool_c_total_count']} papers outside Pool A "
+        f"({s['pool_c_standalone_count']} purely-standalone + {s['pool_c_partial_count']} partial-case; "
+        f"{s['pool_c_original_2026_count']} original-2026 vs {s['pool_c_older_literature_count']} older-lit; "
+        f"{s['pool_c_universal_count']} universal; excluded {s['pool_c_excluded_famous_count']} famous; "
+        f"skipped resolved decls: {skipped_c})"
     )
     print(f"Overlap (A ∩ B)         : {s['overlap_a_and_b_count']} {s['overlap_keys']}")
 
@@ -1120,6 +1463,25 @@ def _print_summary(data: dict[str, Any], top_a: int, top_b: int) -> None:
         )
         print(f"       title: {item['title'][:96]}")
 
+    pool_c = data.get("pool_c", [])
+    if top_c > 0 and pool_c:
+        print(f"\n--- Pool C Top {min(top_c, len(pool_c))} (Standalone Unproved & Unrefuted Open Conjectures Outside Pool A) ---")
+        for idx, item in enumerate(pool_c[:top_c], start=1):
+            conjs = ", ".join(c["name"] for c in item["open_conjectures"][:2])
+            bucket_tag = "[OPEN]" if item["resolution_bucket"] == "open_standalone" else "[PART]"
+            nov_tag = (
+                "[2026]"
+                if item.get("conjecture_novelty") == "original_2026"
+                else ("[OLD ]" if item.get("conjecture_novelty") == "older_literature" else "[----]")
+            )
+            univ_tag = "[∀]" if item.get("has_universal_claim") else "[ ]"
+            done_tag = " [IN-REPO]" if item["already_in_repo"] else ""
+            print(
+                f"  C{idx:02d}. {item['paper_key']:12s} {bucket_tag}{nov_tag}{univ_tag} | "
+                f"score={item['computable_score']:5.1f} | LOC={item['lean_lines']:5d} ({item['lean_file_count']:2d}f){done_tag} | {conjs}"
+            )
+            print(f"       title: {item['title'][:96]}")
+
 
 def main(argv: list[str] | None = None) -> int:
     cache_root = Path(os.environ.get("XDG_CACHE_HOME") or (Path.home() / ".cache"))
@@ -1149,6 +1511,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("--top-a", type=int, default=30, help="Number of Pool A entries to print")
     parser.add_argument("--top-b", type=int, default=25, help="Number of Pool B entries to print")
+    parser.add_argument("--top-c", type=int, default=25, help="Number of Pool C entries to print")
     args = parser.parse_args(argv)
 
     data = build_google_target_queues(
@@ -1157,7 +1520,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
-    _print_summary(data, top_a=args.top_a, top_b=args.top_b)
+    _print_summary(data, top_a=args.top_a, top_b=args.top_b, top_c=args.top_c)
     print(f"\nWrote complete JSON queue -> {args.out}")
     return 0
 
