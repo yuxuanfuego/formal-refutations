@@ -275,7 +275,40 @@ def is_negative_remark_target(target: dict[str, Any]) -> bool:
     return bool(_NEGATIVE_REMARK_RE.search(text))
 
 
-def rank_premise_targets(targets: list[dict[str, Any]]) -> list[dict[str, Any]]:
+_EXPLICIT_CONJ_MARKER_RE = re.compile(
+    r"\b(?:conjecture|open\s+(?:question|problem)|question|problem|hypothesis|hypotheses)\b",
+    re.IGNORECASE,
+)
+_PROOF_STEP_ONLY_RE = re.compile(
+    r"\b(?:proof\s+of|proof-internal|inside\s+proof|typo|typographical\s+slip|gap\s+in\s+proof|missing\s+boundary)\b",
+    re.IGNORECASE,
+)
+
+
+def is_explicit_conjecture_target(target: dict[str, Any]) -> bool:
+    """Return True iff `target` is an explicit open conjecture, open question/problem, or conditional hypothesis.
+
+    Excludes negative remarks and proof-internal lemma gaps/typos so `--conjectures-only`
+    focuses 100% of exploration budget on genuine unresolved conjectures/questions.
+    """
+    if is_negative_remark_target(target):
+        return False
+    kind = str(target.get("kind") or "").strip().lower()
+    if kind not in {"unproved_conjecture", "conditional_hypothesis", "open_question", "open_problem"}:
+        return False
+    src_ref = str(target.get("source_ref") or "")
+    title = str(target.get("title") or "")
+    combined = f"{src_ref}\n{title}"
+    if _PROOF_STEP_ONLY_RE.search(combined) and not _EXPLICIT_CONJ_MARKER_RE.search(combined):
+        return False
+    return True
+
+
+def rank_premise_targets(
+    targets: list[dict[str, Any]],
+    *,
+    conjectures_only: bool = False,
+) -> list[dict[str, Any]]:
     """Filter out negative remarks & low-testability items, then rank testable targets so
     falsifiable universal claims with downstream dependents come BEFORE non-falsifiable
     existential preconditions and unreferenced Introduction background.
@@ -296,6 +329,8 @@ def rank_premise_targets(targets: list[dict[str, Any]]) -> list[dict[str, Any]]:
     scored: list[tuple[tuple[int, int, int, int, int, int], dict[str, Any]]] = []
     for idx, t in enumerate(targets):
         if is_negative_remark_target(t):
+            continue
+        if conjectures_only and not is_explicit_conjecture_target(t):
             continue
         t_level = str(t.get("testability") or "low").strip().lower()
         if t_level not in testability_rank:
@@ -356,9 +391,23 @@ def rank_premise_targets(targets: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return [t for _, t in scored]
 
 
-def build_premise_scan_messages(paper: IngestedPaper) -> list[dict[str, str]]:
+def build_premise_scan_messages(
+    paper: IngestedPaper,
+    *,
+    conjectures_only: bool = False,
+) -> list[dict[str, str]]:
     """Ask the LLM to identify unproved premises, open conjectures, or conditional hypotheses in a paper."""
     context = build_paper_scan_context(paper, max_chars=48000)
+    conjectures_only_directive = (
+        """
+### CONJECTURES-ONLY MODE (STRICT FOCUS)
+- Extract **ONLY explicit Open Conjectures, Open Questions, Open Problems, and Unproved Conditional Hypotheses** that the paper itself leaves unresolved (`kind` MUST be `"unproved_conjecture"` or `"conditional_hypothesis"`).
+- **STRICTLY IGNORE** internal proof gaps, unproved steps inside proofs of theorems/lemmas, typographical slips, or missing boundary edge-cases (e.g., $k=0$, $t=0$, or characteristic $2$) inside already-proved lemmas/theorems.
+- **RESPECT STANDING CONVENTIONS**: If the paper adopts standing domain assumptions (e.g., odd characteristic, finite simple graphs, $n \ge 2$, positive integers) anywhere in the Preliminaries/Setup, explicitly copy those standing assumptions into `definitions` and `statement` so computational exploration tests the genuine mathematical conjecture rather than a trivial convention omission.
+"""
+        if conjectures_only
+        else ""
+    )
     user_prompt = f"""Audit the following mathematical paper from first principles to detect any **unproved premises, open conjectures, unverified assumptions, or conditional theorems/corollaries** whose hypotheses are NOT proved in the paper itself.
 
 Paper ID: {paper.paper_id}
@@ -371,7 +420,7 @@ Source Type: {paper.source_type}
 ### Paper Source Text
 {context}
 
-### Task
+### Task{conjectures_only_directive}
 Identify EVERY unproved conjecture, open question, unproved hypothesis, or conditional theorem/corollary in the paper that could potentially be **tested or refuted** computationally from scratch.
 - Do NOT list standard background theorems that are already proved in the literature or famous classical background conjectures merely mentioned in passing in the Introduction (unless a theorem in THIS paper explicitly assumes them as a conditional hypothesis!).
 - DO list every conjecture/hypothesis stated as open by this paper, assumed without proof, used as a conditional premise for downstream results (populate `downstream_dependents` with every theorem/corollary/remark that uses or references it!), OR any concrete unproved claim/example assertion inside proofs (e.g., an unproved identity or concrete nonexistence claim like *"for parameters (n,k,r)=(10,4,3), no such object exists"*).
@@ -1271,13 +1320,14 @@ def scan_paper_unproved_premises(
     client: MiniMaxClient,
     *,
     temperature: float | None = 0.1,
+    conjectures_only: bool = False,
 ) -> dict[str, Any]:
     """Scan an ingested paper for unproved premises, open conjectures, and conditional hypotheses.
 
     Automatically retries once with concise low-effort reasoning if the first scan truncates
     at `finish_reason == "length"` or fails JSON extraction.
     """
-    msgs = build_premise_scan_messages(paper)
+    msgs = build_premise_scan_messages(paper, conjectures_only=conjectures_only)
     last_exc: Exception | None = None
     last_content = ""
     attempts = [
@@ -1301,8 +1351,10 @@ def scan_paper_unproved_premises(
             if not isinstance(targets, list):
                 targets = []
             cleaned_targets = [t for t in targets if isinstance(t, dict)]
+            if conjectures_only:
+                cleaned_targets = [t for t in cleaned_targets if is_explicit_conjecture_target(t)]
             if len(cleaned_targets) > 8:
-                cleaned_targets = rank_premise_targets(cleaned_targets)[:8]
+                cleaned_targets = rank_premise_targets(cleaned_targets, conjectures_only=conjectures_only)[:8]
             parsed["targets"] = cleaned_targets
             parsed["has_unproved_premises"] = bool(parsed.get("has_unproved_premises")) and bool(parsed["targets"])
             return parsed

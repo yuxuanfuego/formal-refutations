@@ -18,7 +18,9 @@ from pipeline.explorer import (
     scan_paper_unproved_premises,
     decide_explore_round_mode,
     detect_exploration_signal,
+    build_premise_scan_messages,
     extract_defective_near_miss_signature,
+    is_explicit_conjecture_target,
     is_fast_python_crash,
     is_negative_remark_target,
     rank_premise_targets,
@@ -1258,6 +1260,94 @@ class TestDualTrackEndToEndLean(unittest.TestCase):
         ]
         ranked = [t["id"] for t in rank_premise_targets(targets)]
         self.assertEqual(ranked, ["open_conj", "lemma_err"])
+
+    def test_conjectures_only_filters_proof_gaps_and_updates_prompt(self) -> None:
+        paper = IngestedPaper(
+            paper_id="demo_conjs_only",
+            title="Demo Paper",
+            authors=["A. Author"],
+            source_type="latex",
+            source_ref="/tmp/demo.tex",
+            arxiv_id=None,
+            arxiv_version=None,
+            source_dir="/tmp",
+            source_files=["demo.tex"],
+            raw_text="\section{Open Problems}\n\begin{conjecture} Every graph has property P. \end{conjecture}",
+            outline_items=[],
+            outline_markdown="- Open Problems",
+        )
+        msgs_default = build_premise_scan_messages(paper, conjectures_only=False)
+        msgs_only = build_premise_scan_messages(paper, conjectures_only=True)
+        self.assertNotIn("CONJECTURES-ONLY MODE", msgs_default[1]["content"])
+        self.assertIn("CONJECTURES-ONLY MODE", msgs_only[1]["content"])
+        self.assertIn("RESPECT STANDING CONVENTIONS", msgs_only[1]["content"])
+
+        targets = [
+            {
+                "id": "premise_gap",
+                "kind": "unproved_claim",
+                "paper_polarity": "universal_claim",
+                "source_ref": "Section 3, proof of Lemma 3.1",
+                "title": "Boundary case k=0 fails",
+                "statement": "For all k >= 0, bound holds",
+                "downstream_dependents": ["Theorem 3.2"],
+                "testability": "high",
+            },
+            {
+                "id": "premise_proof_internal_mistagged",
+                "kind": "unproved_conjecture",
+                "paper_polarity": "universal_claim",
+                "source_ref": "Section 2, proof of Theorem 2.1",
+                "title": "Typographical slip in freeze assertion",
+                "statement": "Weights freeze after phase i+1",
+                "downstream_dependents": [],
+                "testability": "high",
+            },
+            {
+                "id": "premise_open_conj",
+                "kind": "unproved_conjecture",
+                "paper_polarity": "existential_claim",
+                "source_ref": "Conclusion, Conjecture 5.1",
+                "title": "Main open conjecture",
+                "statement": "There exists c > 0 such that ...",
+                "downstream_dependents": [],
+                "testability": "medium",
+            },
+            {
+                "id": "premise_unlabeled_conj",
+                "kind": "unproved_conjecture",
+                "paper_polarity": "universal_claim",
+                "source_ref": "Section 4, unlabeled conjecture immediately following Theorem 4.2",
+                "title": "Symmetric nullspace bound",
+                "statement": "For all n >= 2, ...",
+                "downstream_dependents": [],
+                "testability": "high",
+            },
+        ]
+        self.assertFalse(is_explicit_conjecture_target(targets[0]))
+        self.assertFalse(is_explicit_conjecture_target(targets[1]))
+        self.assertTrue(is_explicit_conjecture_target(targets[2]))
+        self.assertTrue(is_explicit_conjecture_target(targets[3]))
+
+        # Default mode keeps all 4 (proof gap ranked ahead of existential conjecture)
+        ranked_default = rank_premise_targets(targets, conjectures_only=False)
+        self.assertEqual(len(ranked_default), 4)
+
+        # Conjectures-only mode keeps ONLY the 2 genuine open conjectures
+        ranked_only = rank_premise_targets(targets, conjectures_only=True)
+        self.assertEqual([t["id"] for t in ranked_only], ["premise_unlabeled_conj", "premise_open_conj"])
+
+        # scan_paper_unproved_premises(conjectures_only=True) defensively strips leaked proof gaps
+        mock_payload = json.dumps(
+            {"has_unproved_premises": True, "scan_summary": "Mixed", "targets": targets}
+        )
+        fake_client = _ScriptedMockClient([f"```json\n{mock_payload}\n```"])
+        scanned = scan_paper_unproved_premises(paper, fake_client, conjectures_only=True)
+        self.assertTrue(scanned["has_unproved_premises"])
+        self.assertEqual(
+            [t["id"] for t in scanned["targets"]],
+            ["premise_open_conj", "premise_unlabeled_conj"],
+        )
 
 if __name__ == "__main__":
     unittest.main()

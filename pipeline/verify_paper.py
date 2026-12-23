@@ -624,6 +624,7 @@ def verify_paper(
     dual_track: bool = True,
     triage_only: bool = False,
     refute_only: bool = False,
+    conjectures_only: bool = False,
     max_total_tokens: int | None = None,
     max_explore_rounds: int | None = None,
     explore_timeout: int = 45,
@@ -699,6 +700,7 @@ def verify_paper(
             dual_track=dual_track,
             triage_only=triage_only,
             refute_only=refute_only,
+            conjectures_only=conjectures_only,
             max_explore_rounds=effective_explore_rounds,
             explore_timeout=explore_timeout,
             max_triage_targets=max_triage_targets,
@@ -765,6 +767,7 @@ def _verify_paper_core(
     dual_track: bool,
     triage_only: bool,
     refute_only: bool,
+    conjectures_only: bool,
     max_explore_rounds: int,
     explore_timeout: int,
     max_triage_targets: int,
@@ -799,7 +802,9 @@ def _verify_paper_core(
                 "open conjectures / conditional hypotheses ...",
                 flush=True,
             )
-            premise_scan = scan_paper_unproved_premises(paper, client, temperature=0.1)
+            premise_scan = scan_paper_unproved_premises(
+                paper, client, temperature=0.1, conjectures_only=conjectures_only
+            )
             print(
                 f"      Premise scan done: has_unproved_premises={premise_scan.get('has_unproved_premises')}, "
                 f"targets={len(premise_scan.get('targets') or [])}.",
@@ -851,7 +856,7 @@ def _verify_paper_core(
                         f"({t.get('title', '')}) — paper already states this property fails.",
                         flush=True,
                     )
-            testable = rank_premise_targets(raw_targets)
+            testable = rank_premise_targets(raw_targets, conjectures_only=conjectures_only)
             for target in testable[: max(1, max_triage_targets)]:
                 tid_key = str(target.get("id") or "premise")
                 if tid_key in prior_by_id:
@@ -1389,6 +1394,7 @@ def main() -> int:
     parser.add_argument("--no-dual-track", action="store_true", help="Disable Dual-Track unproved-premise & forward-stall counterexample triage")
     parser.add_argument("--triage-only", action="store_true", help="Run only Dual-Track premise scan + multi-round Python exploration + triage (skip Lean proving)")
     parser.add_argument("--refute-only", action="store_true", help="Run Dual-Track scan + triage, and launch Lean 4 proving ONLY if a counterexample flips to refutation (never fall back to full-paper forward proving)")
+    parser.add_argument("--conjectures-only", action="store_true", help="Restrict Dual-Track scan and exploration strictly to explicit open conjectures, open questions/problems, and conditional hypotheses (skip internal lemma proof gaps)")
     parser.add_argument("--max-total-tokens", type=int, default=0, help="Hard cumulative token budget circuit-breaker (0 = unlimited)")
     parser.add_argument("--max-explore-rounds", type=int, default=None, help="Max iterative Python exploration rounds per target (default: 3 in --triage-only, 4 otherwise)")
     parser.add_argument("--explore-timeout", type=int, default=45, help="Timeout in seconds per Python exploration script (default: 45)")
@@ -1419,6 +1425,7 @@ def main() -> int:
         dual_track=not args.no_dual_track,
         triage_only=args.triage_only,
         refute_only=args.refute_only,
+        conjectures_only=args.conjectures_only,
         max_total_tokens=args.max_total_tokens or None,
         max_explore_rounds=args.max_explore_rounds,
         explore_timeout=args.explore_timeout,
