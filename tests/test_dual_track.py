@@ -1349,5 +1349,59 @@ class TestDualTrackEndToEndLean(unittest.TestCase):
             ["premise_open_conj", "premise_unlabeled_conj"],
         )
 
+    def test_explorer_and_triage_prompts_require_positive_and_negative_verifier_baselines(self):
+        from pipeline.explorer import ExplorationResult, build_paper_triage_messages
+        msgs_r1 = build_paper_explore_round_messages(
+            target_title="Test Conj",
+            target_statement="For all n >= 7, f(n) = n.",
+            definitions="f(n) is the minimum size of a saturated family.",
+            round_idx=1,
+            max_rounds=3,
+        )
+        self.assertIn("known positive baseline", msgs_r1[1]["content"])
+        self.assertIn("known negative baseline", msgs_r1[1]["content"])
+
+        prior = [
+            ExplorationRound(
+                round_idx=1,
+                script_path="/tmp/r1.py",
+                code="print(1)",
+                ok=True,
+                output="STATUS: NO_COUNTEREXAMPLE_YET",
+                signal="continue",
+                repairs_used=0,
+                duration_sec=1.0,
+            )
+        ]
+        msgs_r2 = build_paper_explore_round_messages(
+            target_title="Test Conj",
+            target_statement="For all n >= 7, f(n) = n.",
+            definitions="f(n) is the minimum size of a saturated family.",
+            round_idx=2,
+            max_rounds=3,
+            prior_rounds=prior,
+        )
+        self.assertIn("known positive baseline", msgs_r2[1]["content"])
+        self.assertIn("known negative baseline", msgs_r2[1]["content"])
+
+        triage_msgs = build_paper_triage_messages(
+            target_id="premise_1",
+            target_title="Test Conj",
+            target_statement="For all n >= 7, f(n) = n.",
+            definitions="f(n) is the minimum size.",
+            downstream_statement="",
+            exploration=ExplorationResult(
+                target_id="premise_1",
+                rounds=prior,
+                final_code="print(1)",
+                final_output="STATUS: NO_COUNTEREXAMPLE_YET",
+                combined_output="STATUS: NO_COUNTEREXAMPLE_YET",
+                counterexample_signaled=False,
+                total_duration_sec=1.0,
+            ),
+        )
+        self.assertIn("boolean branch", triage_msgs[1]["content"])
+        self.assertIn("positive and negative baselines", triage_msgs[1]["content"])
+
 if __name__ == "__main__":
     unittest.main()
