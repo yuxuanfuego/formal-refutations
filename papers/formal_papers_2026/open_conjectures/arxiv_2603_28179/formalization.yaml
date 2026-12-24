@@ -1,0 +1,46 @@
+# Machine-stamped formalization metadata (inspired by formal-papers formalization.yaml v0.4)
+version: "v0.4"
+
+project:
+  name: "arxiv_2603_28179"
+  library: "Paper"
+  toolchain: "leanprover/lean4:v4.36.0"
+  description: "Dual-track formal refutation of the even-k symmetric-branch global transition claim in Section 5.2 and Appendix A.2 of arXiv:2603.28179v2. At k = 6 (m = 3) and q = 29/25 = 1.16, the symmetric two-interior-point branch is minimized at the balanced endpoint configuration (evenBranchDiff 3 (29/25) = 0, certified via a 107-box pure-kernel Nat interval certificate plus near-origin derivative positivity), whereas the explicit asymmetric one-interior-point witness X = (0, 0, 0, 3/4, 1, 1) achieves strictly lower energy than 6 + 9/e, proving ¬ IsMinOn (pointEnergy 6 (29/25)) (orderedUnitConfigs 6) (evenEndpointConfig 3) and (29/25) ∉ endpointOptimalExponents 6."
+
+sources:
+  - title: "Critical phase transitions in minimum-energy configurations for the exponential kernel family $e^{-|x-y|^q}$ on the unit interval"
+    type: "arxiv"
+    ref: "https://arxiv.org/abs/2603.28179v2"
+    arxiv_id: "2603.28179"
+    arxiv_version: "v2"
+    authors:
+      - "Michael T. M. Emmerich"
+
+automation:
+  pipeline: "formal-refutations/pipeline/verify_paper.py"
+  mode: "staged_refutation"
+  timestamp_utc: "2026-12-24T17:50:07Z"
+  methods:
+    - method: "autonomous"
+      models:
+        - "MiniMax-M4"
+    - method: "agent-assisted"
+      notes: "Blind counterexample discovery, 10/11 staged items in Paper/Main.lean, and 100% of Paper/BridgeCheck.lean (mirroring 10 Google upstream definitions verbatim) were completed autonomously by MiniMax-M4; lem_5 (107-box pure-kernel Nat interval certificate) was completed with agent assistance."
+
+status:
+  audit_passed: true
+  sorry_count: 0
+  checked_declarations: 32
+  staged_items_proved: 11
+  staged_items_total: 11
+  axioms:
+    - "Classical.choice"
+    - "Quot.sound"
+    - "propext"
+
+fidelity:
+  overall_verdict: "aligned"
+  summary: "Blind back-translation independently confirmed that the Lean definitions faithfully represent the paper's exponential energy, ordered unit-interval configurations, and even symmetric branch, and that the explicit k = 6, q = 29/25 asymmetric witness (0, 0, 0, 3/4, 1, 1) strictly refutes the claimed even-k symmetric-branch global transition. Paper/BridgeCheck.lean mirrors all 10 upstream definitions from google-deepmind/formal-papers-2026 (Defs.lean + CriticalExponents.lean) character-for-character verbatim and proves GoogleVerbatim.google_even_branch_not_global."
+
+review:
+  status: "agent-reviewed"
