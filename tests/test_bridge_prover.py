@@ -516,5 +516,21 @@ class TestBridgeProverUnit(unittest.TestCase):
         notes = collect_v436_migration_hints("error: maximum recursion depth has been reached")
         self.assertTrue(any("Finset.biUnion" in n and "maxRecDepth" in n for n in notes))
 
+    def test_decimal_dot_and_interval_bisection_hints(self) -> None:
+        from pipeline.mathlib_search import collect_v436_migration_hints
+        from pipeline.prompts import LEAN4_V436_SYSTEM_RULES
+
+        notes_dot = collect_v436_migration_hints(
+            "error: unexpected identifier after decimal point; consider parenthesizing the number"
+        )
+        self.assertTrue(any("Nat.factorial 8" in n for n in notes_dot))
+
+        notes_nlin = collect_v436_migration_hints(
+            "error: nlinarith failed to find a contradiction"
+        )
+        self.assertTrue(any("recursive bisection checker" in n and "integer-scaled" in n for n in notes_nlin))
+        self.assertIn("recursive bisection checker", LEAN4_V436_SYSTEM_RULES)
+        self.assertIn("Nat.factorial 8", LEAN4_V436_SYSTEM_RULES)
+
 if __name__ == "__main__":
     unittest.main()

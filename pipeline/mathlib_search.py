@@ -175,6 +175,26 @@ MATHLIB_V436_MIGRATION_RULES: list[tuple[str, str]] = [
         "whose type contains the raw `Finset.biUnion`/`filter` — instead prove membership directly against the "
         "simpler rewritten `Finset.image` form using `Finset.mem_image` and existing row/value lemmas.",
     ),
+    (
+        r"unexpected identifier after decimal point",
+        "Lean 4 numeric literal dot-notation syntax rule: NEVER write `8.factorial` or `10.succ` "
+        "directly on a bare numeral (the parser reads `<digits>.<ident>` as a malformed decimal literal). "
+        "Write `Nat.factorial 8` or `(8 : ℕ).factorial` instead.",
+    ),
+    (
+        r"(?:nlinarith|linarith)\s+failed",
+        "Real-interval transcendental / power inequality tip: NEVER try to prove a degree >= 3 "
+        "univariate polynomial or Taylor expansion over a closed interval `[L, U]` with `nlinarith`! "
+        "Instead, for `∀ a : ℝ, L ≤ a → a ≤ U → C ≤ F a` where each term of `F` is monotone "
+        "(e.g. `Real.exp (-(t ^ q))` is antitone in `t ≥ 0`), eliminate the variable `a` on each "
+        "sub-box `[l, u]` by evaluating monotone endpoint constants using a small computable "
+        "**integer-scaled fixed-point** (`ℕ`/`ℤ` with fixed denominator `S`, avoiding `ℚ` `gcd` blowup!) "
+        "recursive bisection checker `private def checkBox (fuel : ℕ) (l u : ℕ) : Bool` + a short "
+        "soundness lemma by `induction fuel` + `by decide` (pure kernel reduction, ZERO `native_decide`). "
+        "For rational powers `x ^ (p / r) ≤ b`, compare integer powers `x ^ p ≤ b ^ r` via "
+        "`pow_le_pow_left₀` and `Real.rpow_mul` / `Real.rpow_natCast`; for `Real.exp (-x)`, use "
+        "`Real.exp_bound'` on `[0, 1]` with `Real.exp_neg`.",
+    ),
 ]
 
 # Stop-words excluded from dynamic token indexing so queries stay sharp and fast.
