@@ -1403,5 +1403,64 @@ class TestDualTrackEndToEndLean(unittest.TestCase):
         self.assertIn("boolean branch", triage_msgs[1]["content"])
         self.assertIn("positive and negative baselines", triage_msgs[1]["content"])
 
+    def test_triage_and_skeleton_prompts_guard_downstream_biconditional_and_unverified_witnesses(self):
+        from pipeline.explorer import (
+            ExplorationResult,
+            build_paper_triage_messages,
+            build_refutation_skeleton_messages,
+        )
+        from pipeline.prompts import build_skeleton_repair_messages
+
+        prior = [
+            ExplorationRound(
+                round_idx=1,
+                script_path="/tmp/r1.py",
+                code="print(1)",
+                ok=True,
+                output="STATUS: COUNTEREXAMPLE_FOUND",
+                signal="counterexample_found",
+                repairs_used=0,
+                duration_sec=1.0,
+            )
+        ]
+        triage_msgs = build_paper_triage_messages(
+            target_id="premise_1",
+            target_title="Test Conj",
+            target_statement="N(a,b) = N*(a,b)",
+            definitions="Standard definitions.",
+            downstream_statement="For n=4, P(a,b) <-> Q(a,b).",
+            exploration=ExplorationResult(
+                target_id="premise_1",
+                rounds=prior,
+                final_code="print(1)",
+                final_output="STATUS: COUNTEREXAMPLE_FOUND",
+                combined_output="STATUS: COUNTEREXAMPLE_FOUND",
+                counterexample_signaled=True,
+                total_duration_sec=1.0,
+            ),
+        )
+        self.assertIn("CRITICAL BICONDITIONAL RULE", triage_msgs[1]["content"])
+        self.assertIn("False ↔ False = True", triage_msgs[1]["content"])
+
+        paper = IngestedPaper(
+            paper_id="test_paper",
+            title="Test",
+            authors=[],
+            source_type="tex",
+            source_ref="a.tex",
+            arxiv_id=None,
+            arxiv_version=None,
+            source_dir=Path("/tmp"),
+            source_files=["a.tex"],
+            raw_text="Test",
+            outline_items=[],
+            outline_markdown="",
+        )
+        skel_msgs = build_refutation_skeleton_messages(paper, {"items": []}, "")
+        self.assertIn("NEVER invent, guess, or substitute new unverified", skel_msgs[1]["content"])
+
+        rep_msgs = build_skeleton_repair_messages(paper, {"items": []}, "-- skel", "diag", "", 1)
+        self.assertIn("NEVER invent or guess new unverified", rep_msgs[1]["content"])
+
 if __name__ == "__main__":
     unittest.main()

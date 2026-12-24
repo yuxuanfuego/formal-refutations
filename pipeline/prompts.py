@@ -199,7 +199,7 @@ def build_skeleton_repair_messages(
     )
     user_prompt = f"""Skeleton repair iteration #{iteration} for `{lib_name}/Main.lean` (`{paper.paper_id}`: {paper.title}).
 
-Fix EVERY type error, bad import, or warning in the skeleton WITHOUT weakening any planned theorem statement and WITHOUT removing `-- <<ITEM:...>>` markers. Keep `sorry` ONLY inside the marked theorem/lemma stubs (zero `sorry` in definitions!).
+Fix EVERY type error, bad import, or warning in the skeleton WITHOUT weakening any planned theorem statement and WITHOUT removing `-- <<ITEM:...>>` markers. Keep `sorry` ONLY inside the marked theorem/lemma stubs (zero `sorry` in definitions!). **NEVER invent or guess new unverified numerical/combinatorial counterexample parameters or secondary witnesses during skeleton repair** — use ONLY witnesses already verified in the plan!
 
 ### Diagnostics
 {diagnostics_text}
