@@ -257,8 +257,8 @@
     <!-- Highlight Telemetry Badge -->
     <rect x="864" y="199" width="212" height="54" rx="3" fill="#141414"/>
     <text x="874" y="216" class="mono" style="font-size:8.5px; font-weight:700; letter-spacing:0.1em; fill:#FF4D00;">PREMISE AUDITS · ONGOING</text>
-    <text x="874" y="232" class="mono" style="font-size:9px; fill:#F2F2EE;">6 Counterexamples + Bridge</text>
-    <text x="874" y="245" class="mono" style="font-size:7px; fill:#9A9A92;">4 Open Conjectures · 3 Premise Audits</text>
+    <text x="874" y="232" class="mono" style="font-size:9px; fill:#F2F2EE;">8 Counterexamples + Bridge</text>
+    <text x="874" y="245" class="mono" style="font-size:7px; fill:#9A9A92;">5 Open Conjectures · 3 Premise Audits</text>
   </g>
 
   <!-- Output B: TLMC Packages -->

@@ -1,0 +1,44 @@
+# Machine-stamped formalization metadata (inspired by formal-papers formalization.yaml v0.4)
+version: "v0.4"
+
+project:
+  name: "arxiv_2610_33653"
+  library: "Paper"
+  toolchain: "leanprover/lean4:v4.36.0"
+  description: "Dual-track formal refutation (unproved_premise): disproved `Introduction, Conjecture 1.3 (label conj:main); discussed in Section 8`. The printed witness uses a=17/8, b=1/8, and strictly positive integer sixteenth powers, so it avoids both floating-point error and any 0^0 convention. The script's integer encoding is faithful: x_i=r_i^16 gives x_i^a=r_i^34, x_i^b=r_i^2, and x_i^c=r_i^26 because c=13/8; the reported exact integers satisfy LHS>RHS. Independently, the threshold quotient is 25/34, which is at most sin²(π/3)=3/4 but greater than sin²(π/4)=1/2, while sin²(π/n)≤1/2 for n≥4, hence N*=3. This invalid n=3 tuple refutes the paper's conjectured equality, but it does not test or refute the separate n=4 biconditional, especially since its printed triangle value is false."
+
+sources:
+  - title: "A new arrangement inequality (revised and extended version)"
+    type: "arxiv"
+    ref: "https://arxiv.org/abs/2610.33653v1"
+    arxiv_id: "2610.33653"
+    arxiv_version: "v1"
+    authors:
+      - "Mohammad Javaheri"
+
+automation:
+  pipeline: "formal-refutations/pipeline/verify_paper.py"
+  mode: "staged_refutation"
+  timestamp_utc: "2026-12-24T04:42:25Z"
+  methods:
+    - method: "autonomous"
+      models:
+        - "MiniMax-M4"
+
+status:
+  audit_passed: true
+  sorry_count: 0
+  checked_declarations: 22
+  staged_items_proved: 10
+  staged_items_total: 10
+  axioms:
+    - "Classical.choice"
+    - "Quot.sound"
+    - "propext"
+
+fidelity:
+  overall_verdict: "minor_notes"
+  summary: "The Lean statements faithfully encode the positive n=3 counterexample, the exact power reduction, the threshold computation N*(17/8,1/8)=3, and the negation of the paper's universal equality claim. There are minor encoding caveats: N and N* are defined as suprema rather than maxima, with equivalence relying on closure facts not separately present among the listed declarations, and Lean fixes a total convention for boundary real powers although the paper gives none; neither issue affects this positive-witness refutation."
+
+review:
+  status: "agent-reviewed"
