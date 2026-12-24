@@ -54,6 +54,8 @@ SAFE_TACTIC_IMPORTS: dict[str, str] = {
 # Curated high-confidence symbol -> lightweight private Mathlib v4.36.0 module map
 # (covers `@[to_additive]` lemmas not spelled verbatim in source and high-frequency BigOperators/casts).
 SAFE_SYMBOL_IMPORTS: dict[str, str] = {
+    "continuous_finsetSum": "Mathlib.Topology.Algebra.Monoid",
+    "continuousOn_finsetSum": "Mathlib.Topology.Algebra.Monoid",
     "Nat.cast_sum": "Mathlib.Algebra.BigOperators.Ring.Finset",
     "Int.cast_sum": "Mathlib.Algebra.BigOperators.Ring.Finset",
     "Finset.mul_sum": "Mathlib.Algebra.BigOperators.Ring.Finset",
@@ -194,6 +196,20 @@ MATHLIB_V436_MIGRATION_RULES: list[tuple[str, str]] = [
         "For rational powers `x ^ (p / r) ≤ b`, compare integer powers `x ^ p ≤ b ^ r` via "
         "`pow_le_pow_left₀` and `Real.rpow_mul` / `Real.rpow_natCast`; for `Real.exp (-x)`, use "
         "`Real.exp_bound'` on `[0, 1]` with `Real.exp_neg`.",
+    ),
+    (
+        r"continuous_finset_sum|continuousOn_finset_sum|continuous_finset_prod|continuousOn_finset_prod",
+        "Mathlib v4.36.0 rename: `continuous_finset_sum` / `continuousOn_finset_sum` / `continuous_finset_prod` "
+        "were renamed to camelCase `continuous_finsetSum` / `continuousOn_finsetSum` / `continuous_finsetProd` "
+        "(defined via `@[to_additive]` in `Mathlib.Topology.Algebra.Monoid`). Import `Mathlib.Topology.Algebra.Monoid` "
+        "and use `continuous_finsetSum _ fun i _ => ...`.",
+    ),
+    (
+        r"isCompact_univ_pi|isCompact_univ",
+        "Mathlib v4.36.0 `isCompact_univ_pi` signature: `theorem isCompact_univ_pi {s : ∀ i, Set (X i)} "
+        "(h : ∀ i, IsCompact (s i)) : IsCompact (Set.univ.pi s)` — the family `s` is IMPLICIT, so call "
+        "`isCompact_univ_pi (fun _ => isCompact_Icc)` directly (do NOT pass `s` as an explicit argument, and remember "
+        "`(Set.univ : Set ℝ)` is NOT compact — bound inside `Set.univ.pi fun _ => Set.Icc (0 : ℝ) 1`!).",
     ),
 ]
 

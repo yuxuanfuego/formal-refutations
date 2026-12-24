@@ -532,5 +532,14 @@ class TestBridgeProverUnit(unittest.TestCase):
         self.assertIn("recursive bisection checker", LEAN4_V436_SYSTEM_RULES)
         self.assertIn("Nat.factorial 8", LEAN4_V436_SYSTEM_RULES)
 
+    def test_continuous_finset_sum_and_iscompact_univ_pi_hints(self) -> None:
+        from pipeline.mathlib_search import collect_v436_migration_hints
+
+        notes1 = collect_v436_migration_hints("Unknown identifier `continuous_finset_sum`")
+        self.assertTrue(any("continuous_finsetSum" in n and "Mathlib.Topology.Algebra.Monoid" in n for n in notes1))
+
+        notes2 = collect_v436_migration_hints("Type mismatch ... isCompact_univ_pi ... isCompact_univ")
+        self.assertTrue(any("isCompact_univ_pi (fun _ => isCompact_Icc)" in n for n in notes2))
+
 if __name__ == "__main__":
     unittest.main()
