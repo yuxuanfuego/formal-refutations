@@ -1532,5 +1532,46 @@ class TestDualTrackEndToEndLean(unittest.TestCase):
         )
         self.assertEqual(decide_explore_round_mode([r1, r2_crashed]), "repair")
 
+    def test_triage_rejected_false_counterexample_resumes_remaining_rounds(self) -> None:
+        import tempfile
+        from pathlib import Path
+        from pipeline.explorer import explore_and_triage_paper_target
+
+        class _MockResumeClient:
+            def __init__(self) -> None:
+                self.reasoning_effort = None
+                self.calls = 0
+
+            def chat(self, messages, **kwargs):
+                self.calls += 1
+                lbl = kwargs.get("progress_label", "")
+                if lbl.endswith("#r1"):
+                    return {
+                        "content": "```python\nprint('BOGUS: gamma=8')\nprint('STATUS: COUNTEREXAMPLE_FOUND')\n```"
+                    }
+                if lbl.startswith("dual_triage#"):
+                    return {
+                        "content": '```json\n{"verdict": "Inconclusive", "confidence": "high", "triage_rationale": "Buggy gamma=8 witness rejected.", "witness_verified_in_output": false, "witness_summary": "", "downstream_refuted": false, "items": []}\n```'
+                    }
+                if lbl.endswith("#r2"):
+                    joined = "\n".join(m["content"] for m in messages)
+                    assert "Buggy gamma=8 witness rejected" in joined
+                    return {
+                        "content": "```python\nprint('VERIFIED_WITNESS: n=24')\nprint('STATUS: COUNTEREXAMPLE_FOUND')\n```"
+                    }
+                return {
+                    "content": '```json\n{"verdict": "Disproved", "confidence": "high", "triage_rationale": "Verified n=24 witness.", "witness_verified_in_output": true, "witness_summary": "n=24", "downstream_refuted": false, "items": []}\n```'
+                }
+
+        with tempfile.TemporaryDirectory() as td:
+            res = explore_and_triage_paper_target(
+                target={"id": "p1", "title": "Claim", "statement": "For all G, P(G)", "definitions": "def P"},
+                work_dir=Path(td),
+                client=_MockResumeClient(),
+                max_rounds=2,
+            )
+            self.assertEqual(res["triage"]["verdict"], "Disproved")
+            self.assertEqual(len(res["exploration"]["rounds"]), 2)
+
 if __name__ == "__main__":
     unittest.main()

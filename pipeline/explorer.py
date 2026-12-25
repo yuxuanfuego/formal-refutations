@@ -637,6 +637,7 @@ def build_paper_explore_round_messages(
    - Combine **heterogeneous / hub-plus-core / finite-geometry structured seeds** (NOT only uniform regular random graphs!) with **guided local search / hill-climbing / simulated annealing / backtracking** directly optimizing `(defect_count, conclusion_margin)`.
    - **Avoid boundary-saturation traps in your search objective**: whenever the claim quantifies over sequential/marginal steps `1 <= i <= K` and the final step `i = K` is forced by a residual/boundary invariant (so `K <= 2` is mathematically obstructed!), **heavily penalize saturated `K <= 2` instances** (e.g., `max_step_2 == total_size`) in your objective function so optimization actively searches the non-saturated `K >= 3` intermediate regime!
    - Whenever you find a new **non-degenerate** lowest-defect instance that strictly violates the conclusion (`defects >= 1`, ignoring trivial disconnected/isolated/size-1 defects), ALWAYS print a `DEFECTIVE_NEAR_MISS:` block with its **complete copy-pasteable Python literal representation** AND the **exact list of remaining defect(s)** so the next round can repair it directly!
+   - **Fast bitmask + early-exit evaluation & structured surrogate reduction**: make inner candidate evaluation 100x faster using integer bitmasks and early-exit pruning (stop checking larger subsets/higher steps as soon as a violation or boundary saturation is detected; run the full brute-force direct verifier ONLY on a candidate that beats the best margin or triggers `COUNTEREXAMPLE_FOUND`). When unconstrained search over general objects stalls or slows down at medium sizes, reduce to a compact structured/parametric family (e.g., bipartite incidence systems, set-family/hypergraph cores with a hub + auxiliary guard blocks, or block-quotient constructions) where exact checking runs in milliseconds so you can optimize thousands of larger structured instances (`n = 18..40`) within the time budget.
    - Keep the implementation **simple, direct, and concise (`< 160` lines)** using fast exact primitives (e.g., integer bitmasks or clean direct checks) — avoid complex stateful incremental trackers that are error-prone. Keep runtime under `{max(12, timeout_sec - 8)}s`.
 4. **Independent Verification**:
    - Before printing `STATUS: COUNTEREXAMPLE_FOUND`, **independently re-verify EVERY SINGLE hypothesis and the conclusion** using a clean direct checker (separate from any fast search heuristic), `assert` that direct checker on BOTH a known positive baseline (`True`) AND a known negative baseline (`False`, e.g., empty/trivial instance) to catch inverted-boolean or dropped-mask bugs, and print the complete explicit witness!
@@ -1167,6 +1168,7 @@ def run_iterative_exploration(
     iterative_reasoning_effort: str = "medium",
     fast_triage: bool = False,
     save_canonical_files: bool = True,
+    initial_rounds: list[ExplorationRound] | None = None,
 ) -> ExplorationResult:
     """Run 1..`max_rounds` of LLM-generated Python exploration with error repair & iterative feedback.
 
@@ -1177,14 +1179,15 @@ def run_iterative_exploration(
     """
     t0 = time.monotonic()
     work_dir.mkdir(parents=True, exist_ok=True)
-    rounds: list[ExplorationRound] = []
+    rounds: list[ExplorationRound] = list(initial_rounds or [])
     ce_signaled = False
     budget_exceeded = False
     budget_exceeded_error = ""
     explore_max_tokens = 24576 if fast_triage else 32768
     effective_iter_effort = "low" if fast_triage else iterative_reasoning_effort
+    start_round = len(rounds) + 1
 
-    for r_idx in range(1, max(1, max_rounds) + 1):
+    for r_idx in range(start_round, max(1, max_rounds) + 1):
         rt0 = time.monotonic()
         eff = client.reasoning_effort or (
             initial_reasoning_effort if r_idx == 1 else effective_iter_effort
@@ -1536,6 +1539,104 @@ def triage_paper_target(
             "witness_summary": "",
             "items": [],
         }
+
+    # If an explore round prematurely triggered `COUNTEREXAMPLE_FOUND` with a verifier bug and
+    # Triage rejected it (`Inconclusive`) while explore rounds still remain, feed Triage's exact
+    # critique back and resume the remaining rounds (up to 1 continuation pass).
+    if (
+        exploration.counterexample_signaled
+        and len(exploration.rounds) < max_rounds
+        and not exploration.budget_exceeded
+        and not fast_triage
+        and str(triage.get("verdict") or "").strip().lower() not in {"disproved", "downstream_disproved", "proven", "confirmed"}
+    ):
+        critique = str(
+            triage.get("triage_rationale")
+            or triage.get("evidence_summary")
+            or "Triage rejected the claimed counterexample as invalid."
+        ).strip()
+        print(
+            f"      [Triage->Explore] Claimed counterexample rejected by Triage; resuming remaining "
+            f"exploration rounds ({len(exploration.rounds) + 1}..{max_rounds}) with critique ...",
+            flush=True,
+        )
+        prior_with_critique = list(exploration.rounds)
+        if prior_with_critique:
+            prior_with_critique[-1] = dataclasses.replace(
+                prior_with_critique[-1],
+                ok=False,
+                signal="failed",
+                output=(
+                    prior_with_critique[-1].output
+                    + f"\n[Triage Rejection Critique]: {critique[:1200]}\n"
+                    "Fix this verifier bug completely before reporting STATUS: COUNTEREXAMPLE_FOUND!"
+                ),
+            )
+        exploration = run_iterative_exploration(
+            target_id=tid,
+            work_dir=work_dir,
+            client=client,
+            round_prompt_builder=lambda r_idx, prior: build_paper_explore_round_messages(
+                target_title=title,
+                target_statement=statement,
+                definitions=definitions,
+                downstream_statement=downstream,
+                paper_examples=examples,
+                round_idx=r_idx,
+                max_rounds=max_rounds,
+                prior_rounds=prior,
+                timeout_sec=timeout_sec,
+                fast_triage=fast_triage,
+            ),
+            repair_prompt_builder=lambda _r_idx, code, err: build_paper_explore_repair_messages(
+                target_title=title,
+                target_statement=statement,
+                last_script=code,
+                error_output=err,
+                timeout_sec=timeout_sec,
+            ),
+            max_rounds=max_rounds,
+            max_repairs_per_round=max_repairs_per_round,
+            max_fast_crash_repairs=max_fast_crash_repairs,
+            timeout_sec=timeout_sec,
+            temperature=temperature,
+            progress_prefix="dual_exp",
+            fast_triage=fast_triage,
+            initial_rounds=prior_with_critique,
+        )
+        triage_msgs = build_paper_triage_messages(
+            target_id=tid,
+            target_title=title,
+            target_statement=statement,
+            definitions=definitions,
+            downstream_statement=downstream,
+            exploration=exploration,
+            source_excerpt=source_excerpt,
+        )
+        tri_resp = client.chat(
+            triage_msgs,
+            temperature=0.1,
+            max_tokens=32768,
+            reasoning_effort=triage_effort,
+            progress_label=f"dual_triage_retry#{tid}",
+            bypass_budget=bool(exploration.budget_exceeded),
+        )
+        try:
+            triage = extract_json_block(tri_resp["content"])
+            if not isinstance(triage, dict):
+                raise ValueError("Follow-up triage response was not a JSON object")
+        except Exception as exc:
+            triage = {
+                "target_id": tid,
+                "verdict": "Inconclusive",
+                "confidence": "low",
+                "witness_verified_in_output": False,
+                "downstream_refuted": False,
+                "short_title": title,
+                "triage_rationale": f"Follow-up triage JSON parse error: {exc}",
+                "witness_summary": "",
+                "items": [],
+            }
 
     # Anti-hallucination & Polarity Lock guardrails:
     # Never accept Disproved without executed Python evidence AND matching paper polarity!
