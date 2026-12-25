@@ -714,5 +714,39 @@ class TestV05OfficialLinterAndBlindBackTranslation(unittest.TestCase):
         self.assertEqual(len(res["discrepancies"]), 1)
 
 
+
+    def test_stage_c_targeted_lint_context_and_patch_application(self) -> None:
+        from pipeline.staged_prover import _apply_targeted_lint_edits, _extract_lint_context_snippets
+
+        code = (
+            "def IsFort {V : Type*} [DecidableEq V] (F : Finset V) : Prop := F.Nonempty\n"
+            "private lemma helper {V : Type*} [DecidableEq V] (x : V) : x = x := rfl\n"
+            + ("-- filler\n" * 40)
+        )
+        issues = [
+            {"linter": "unusedArguments", "declaration": "Paper.IsFort", "message": "unused [DecidableEq V]"},
+            {"linter": "unusedArguments", "declaration": "_private.Paper.Main.0.Paper.helper", "message": "unused [DecidableEq V]"},
+        ]
+        ctx = _extract_lint_context_snippets(code, issues)
+        self.assertIn("def IsFort", ctx)
+        self.assertIn("private lemma helper", ctx)
+        updated, errs = _apply_targeted_lint_edits(
+            code,
+            [
+                {
+                    "target": "def IsFort {V : Type*} [DecidableEq V] (F : Finset V) : Prop := F.Nonempty",
+                    "replacement": "def IsFort {V : Type*} (F : Finset V) : Prop := F.Nonempty",
+                },
+                {
+                    "target": "private lemma helper {V : Type*} [DecidableEq V] (x : V) : x = x := rfl",
+                    "replacement": "private lemma helper {V : Type*} (x : V) : x = x := rfl",
+                },
+            ],
+        )
+        self.assertEqual(errs, [])
+        assert updated is not None
+        self.assertNotIn("[DecidableEq V]", updated)
+
+
 if __name__ == "__main__":
     unittest.main()

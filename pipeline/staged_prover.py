@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import inspect
 import json
+import re
 import time
 from pathlib import Path
 from typing import Any, Callable
@@ -647,6 +648,74 @@ def _default_alignment_builder(
     is_skeleton: bool,
 ) -> list[dict[str, str]]:
     return build_alignment_messages(paper, code, axiom_results, is_skeleton=is_skeleton)
+
+
+
+def _extract_lint_context_snippets(code: str, lint_issues: list[dict[str, Any]]) -> str:
+    """Extract compact verbatim line-window snippets around declarations flagged by runLinter."""
+    lines = code.splitlines()
+    n = len(lines)
+    short_names: list[str] = []
+    for li in lint_issues[:30]:
+        decl = str(li.get("declaration") or "").strip()
+        short = decl.rsplit(".", 1)[-1] if decl else ""
+        if short and short not in short_names:
+            short_names.append(short)
+    ranges: list[tuple[int, int]] = []
+    for name in short_names:
+        pat = re.compile(rf"^\s*(?:@\[[^\]]+\]\s*)*(?:(?:private|protected|public|noncomputable|unsafe|partial)\s+)*(?:def|abbrev|theorem|lemma|structure|class|inductive|instance)\s+{re.escape(name)}\b")
+        matched = False
+        for idx, ln in enumerate(lines):
+            if pat.search(ln):
+                ranges.append((max(0, idx - 6), min(n, idx + 22)))
+                matched = True
+        if not matched:
+            for idx, ln in enumerate(lines):
+                if re.search(rf"\b{re.escape(name)}\b", ln):
+                    ranges.append((max(0, idx - 4), min(n, idx + 12)))
+                    break
+    if not ranges:
+        return code[:12000]
+    ranges.sort()
+    merged: list[tuple[int, int]] = []
+    for lo, hi in ranges:
+        if merged and lo <= merged[-1][1] + 2:
+            merged[-1] = (merged[-1][0], max(merged[-1][1], hi))
+        else:
+            merged.append((lo, hi))
+    parts: list[str] = []
+    for lo, hi in merged:
+        snippet = "\n".join(lines[lo:hi])
+        parts.append(f"-- Lines {lo + 1}..{hi}\n```lean\n{snippet}\n```")
+    return "\n\n".join(parts)
+
+
+def _apply_targeted_lint_edits(code: str, edits: list[dict[str, Any]]) -> tuple[str | None, list[str]]:
+    """Apply exact verbatim `{target, replacement}` edits returned by Stage C targeted lint polish."""
+    updated = code
+    errors: list[str] = []
+    applied = 0
+    for idx, ed in enumerate(edits):
+        if not isinstance(ed, dict):
+            errors.append(f"Edit #{idx + 1} is not an object.")
+            continue
+        tgt = str(ed.get("target") or "")
+        rep = str(ed.get("replacement") if ed.get("replacement") is not None else "")
+        if not tgt:
+            errors.append(f"Edit #{idx + 1} has empty target.")
+            continue
+        cnt = updated.count(tgt)
+        if cnt == 0:
+            errors.append(f"Edit #{idx + 1} target not found verbatim.")
+            continue
+        if cnt > 1:
+            errors.append(f"Edit #{idx + 1} target matched {cnt} times (must be unique).")
+            continue
+        updated = updated.replace(tgt, rep, 1)
+        applied += 1
+    if errors or applied == 0:
+        return None, errors or ["No edits applied."]
+    return updated, []
 
 
 def run_staged_prover(
@@ -1474,6 +1543,7 @@ def run_staged_prover(
 
         # Stage C Official Linter Auto-Polish (if build & KernelCheck passed, only Batteries runLinter failed)
         lint_att = 0
+        last_lint_build_err = ""
         while (
             build_res.ok
             and (audit.get("axiom_audit") or {}).get("ok")
@@ -1484,9 +1554,11 @@ def run_staged_prover(
             lint_issues = (audit.get("linter_audit") or {}).get("issues") or []
             if not lint_issues:
                 break
+            use_targeted_patch = len(final_code) > 16000
+            mode_tag = "targeted-patch" if use_targeted_patch else "full-file"
             print(
                 f"      Stage C: Official Linter flagged {len(lint_issues)} issue(s); "
-                f"running Signature-Locked Linter Auto-Polish ({lint_att}/{max_polish_iters}) ...",
+                f"running Signature-Locked Linter Auto-Polish ({lint_att}/{max_polish_iters}, {mode_tag}) ...",
                 flush=True,
             )
             lint_diag = (
@@ -1498,26 +1570,74 @@ def run_staged_prover(
                 + "\n\nRules:\n"
                 "- For `docBlame`: add a concise `/-- ... -/` docstring directly above the flagged `def`/structure field.\n"
                 "- For `defsWithUnderscore`: rename the `def` to `lowerCamelCase` (updating all call sites, never altering locked theorem statements if avoidable).\n"
-                "- For `unusedArguments`: remove unused parameters/typeclass binders from private helpers or definitions.\n"
+                "- For `unusedArguments`: remove unused parameters/typeclass binders from private helpers or definitions (be careful not to remove binders still needed by `Decidable` instances or downstream explicit arguments; if a downstream proof breaks after removing a binder, adjust or keep only what is actually used).\n"
             )
-            prep = client.chat(
-                build_strict_polish_messages(
-                    paper,
-                    final_code,
-                    lint_diag,
-                    "",
-                    locked_sigs,
-                    lint_att,
-                    lib_name=lib_name,
-                ),
-                temperature=temperature,
-                max_tokens=32768,
-                reasoning_effort=_eff(client, "medium"),
-                progress_label=f"stageC#lint{lint_att}",
-            )
-            cand_final = strip_item_markers(extract_code_block(prep["content"], lang="lean"))
-            if not cand_final.strip():
-                break
+            if last_lint_build_err:
+                lint_diag += f"\n### Previous Patch Build Error (fix this cleanly!)\n{last_lint_build_err[:1500]}\n"
+
+            if use_targeted_patch:
+                from .llm_client import extract_json_block
+                ctx_snippets = _extract_lint_context_snippets(final_code, lint_issues)
+                patch_msgs = [
+                    {
+                        "role": "system",
+                        "content": (
+                            "You are a Lean 4.36 linter repair assistant. Return ONLY a JSON block of minimal, "
+                            "exact verbatim string edits (`{\"edits\": [{\"target\": \"...\", \"replacement\": \"...\"}]}`) "
+                            "that resolve every flagged `runLinter` issue without altering any locked theorem signature."
+                        ),
+                    },
+                    {
+                        "role": "user",
+                        "content": (
+                            f"{lint_diag}\n### Relevant Verbatim Excerpts from `{lib_name}/Main.lean`\n"
+                            f"{ctx_snippets}\n\n"
+                            "Return ONLY a ```json ... ``` object with key `edits`, where each item has verbatim "
+                            "`target` (unique substring of the file) and `replacement`."
+                        ),
+                    },
+                ]
+                prep = client.chat(
+                    patch_msgs,
+                    temperature=temperature,
+                    max_tokens=16384,
+                    reasoning_effort=_eff(client, "low"),
+                    progress_label=f"stageC#lint_patch{lint_att}",
+                )
+                try:
+                    patch_obj = extract_json_block(prep["content"])
+                    edits = patch_obj.get("edits") if isinstance(patch_obj, dict) else None
+                    if not isinstance(edits, list):
+                        raise ValueError("JSON object missing `edits` list")
+                except Exception as exc:
+                    print(f"      Stage C targeted lint patch parse failed: {exc}", flush=True)
+                    last_lint_build_err = f"JSON parse error: {exc}"
+                    continue
+                cand_final, patch_errs = _apply_targeted_lint_edits(final_code, edits)
+                if not cand_final:
+                    print(f"      Stage C targeted lint patch rejected: {patch_errs[:2]}", flush=True)
+                    last_lint_build_err = "; ".join(patch_errs[:3])
+                    continue
+            else:
+                prep = client.chat(
+                    build_strict_polish_messages(
+                        paper,
+                        final_code,
+                        lint_diag,
+                        "",
+                        locked_sigs,
+                        lint_att,
+                        lib_name=lib_name,
+                    ),
+                    temperature=temperature,
+                    max_tokens=32768,
+                    reasoning_effort=_eff(client, "medium"),
+                    progress_label=f"stageC#lint{lint_att}",
+                )
+                cand_final = strip_item_markers(extract_code_block(prep["content"], lang="lean"))
+                if not cand_final.strip():
+                    break
+
             pf_issues, _ = static_preflight_check(cand_final, allow_sorry=False)
             sig_issues = verify_locked_signatures_in_file(cand_final, locked_sigs)
             if pf_issues or sig_issues:
@@ -1525,12 +1645,15 @@ def run_staged_prover(
                     f"      Stage C linter polish rejected by preflight/Signature Lock: {(pf_issues + sig_issues)[:2]}",
                     flush=True,
                 )
-                break
+                last_lint_build_err = "; ".join((pf_issues + sig_issues)[:3])
+                continue
             main_lean_path.write_text(cand_final.rstrip() + "\n", encoding="utf-8")
             cand_build = run_lake_build(project_dir, lib_name=lib_name)
             if not cand_build.ok:
                 main_lean_path.write_text(final_code, encoding="utf-8")
-                break
+                last_lint_build_err = (cand_build.error_summary or cand_build.stderr or cand_build.stdout)[:1500]
+                print(f"      Stage C linter patch failed lake build; retrying with compiler error.", flush=True)
+                continue
             cand_audit = run_compliance_audit(project_dir, skip_build=True)
             if cand_audit.get("passed"):
                 final_code = cand_final.rstrip() + "\n"
@@ -1545,6 +1668,7 @@ def run_staged_prover(
                 final_code = cand_final.rstrip() + "\n"
                 build_res = cand_build
                 audit = cand_audit
+                last_lint_build_err = ""
             else:
                 main_lean_path.write_text(final_code, encoding="utf-8")
                 break
