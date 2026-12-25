@@ -722,5 +722,98 @@ class TestBridgeProverUnit(unittest.TestCase):
         self.assertIn("Mathlib.Order.Lattice.Nat", mods)
 
 
+    def test_bisect_hanging_decl_skips_pure_defs_and_finds_hanging_theorem(self) -> None:
+        import tempfile
+        from unittest.mock import patch
+        from pipeline.bridge_prover import _bisect_hanging_decl, parse_top_level_decls
+        from pipeline.lean_runner import BuildResult
+
+        code = (
+            "namespace GoogleVerbatim\n"
+            "def PureSpec (n : Nat) : Prop := n = n\n"
+            "end GoogleVerbatim\n\n"
+            "theorem fast_thm : True := by\n"
+            "  trivial\n\n"
+            "theorem slow_thm : True := by\n"
+            "  trivial\n"
+        )
+        decls = parse_top_level_decls(code)
+        seen_prefixes = []
+
+        def fake_check(project_dir, rel_file, allow_sorry=True, timeout=25):
+            txt = (project_dir / rel_file).read_text(encoding="utf-8")
+            seen_prefixes.append(txt)
+            rc = 124 if "theorem slow_thm" in txt else 0
+            return BuildResult(ok=(rc == 0), returncode=rc, diagnostics=[], stdout="", stderr="", duration_sec=0.1)
+
+        with tempfile.TemporaryDirectory() as td, patch("pipeline.bridge_prover.run_lean_check_file", side_effect=fake_check):
+            (Path(td) / "Paper").mkdir()
+            hung = _bisect_hanging_decl(Path(td), "Paper/BridgeCheck.lean", code, decls, timeout_per_probe=10)
+        self.assertIsNotNone(hung)
+        self.assertEqual(hung.name, "slow_thm")
+        self.assertTrue(all("theorem fast_thm" in txt for txt in seen_prefixes))
+
+    def test_hanging_theorem_repair_measures_prefix_baseline_and_accepts_fix(self) -> None:
+        import tempfile
+        from unittest.mock import patch
+        from pipeline.bridge_prover import _repair_bridge_per_theorem
+        from pipeline.lean_runner import BuildResult, LeanDiagnostic
+
+        code = (
+            "namespace Demo\n"
+            "theorem earlier_broken : True := by\n"
+            "  exact bad_ident\n\n"
+            "theorem hanging_thm : True := by\n"
+            "  simpa using trivial\n"
+            "end Demo\n"
+        )
+
+        class FakeClient:
+            def __init__(self):
+                self.calls = 0
+
+            def chat(self, msgs, **kwargs):
+                self.calls += 1
+                if self.calls == 1:
+                    return {"content": "```lean\ntheorem hanging_thm : True := by\n  trivial\n```"}
+                return {"content": "```lean\ntheorem earlier_broken : True := by\n  trivial\n```"}
+
+        def fake_check(project_dir, rel_file, allow_sorry=False, timeout=90):
+            txt = (project_dir / rel_file).read_text(encoding="utf-8")
+            if "simpa using trivial" in txt:
+                return BuildResult(ok=False, returncode=124, diagnostics=[], stdout="", stderr="timeout", duration_sec=90.0)
+            if "exact bad_ident" in txt:
+                ln = next((i + 1 for i, l in enumerate(txt.splitlines()) if "exact bad_ident" in l), 3)
+                return BuildResult(
+                    ok=False,
+                    returncode=1,
+                    diagnostics=[LeanDiagnostic(file=rel_file, line=ln, col=3, severity="error", message="unknown identifier `bad_ident`")],
+                    stdout="",
+                    stderr="",
+                    duration_sec=0.2,
+                )
+            return BuildResult(ok=True, returncode=0, diagnostics=[], stdout="", stderr="", duration_sec=0.2)
+
+        with tempfile.TemporaryDirectory() as td:
+            pdir = Path(td)
+            (pdir / "Paper").mkdir()
+            out_path = pdir / "Paper" / "BridgeCheck.lean"
+            out_path.write_text(code, encoding="utf-8")
+            client = FakeClient()
+            with patch("pipeline.bridge_prover.run_lean_check_file", side_effect=fake_check):
+                outcome = _repair_bridge_per_theorem(
+                    project_dir=pdir,
+                    rel_file="Paper/BridgeCheck.lean",
+                    out_path=out_path,
+                    out_module="Paper.BridgeCheck",
+                    current_code=code,
+                    client=client,
+                    temperature=0.0,
+                    reasoning_effort="low",
+                    max_theorem_iters=2,
+                )
+        self.assertTrue(outcome.compiled_ok)
+        self.assertEqual(outcome.fixed_names, ["hanging_thm", "earlier_broken"])
+
 if __name__ == "__main__":
     unittest.main()

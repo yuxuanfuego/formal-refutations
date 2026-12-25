@@ -729,37 +729,35 @@ def _bisect_hanging_decl(
     project_dir: Path,
     rel_file: str,
     code: str,
-    decls: list[TopLevelDecl],
-    timeout_per_probe: int = 20,
-) -> TopLevelDecl | None:
-    """Binary-search the first top-level declaration that causes `lean` to time out."""
+    decls: list[DeclSpan],
+    timeout_per_probe: int = 25,
+) -> DeclSpan | None:
+    """Binary-search the first proof-bearing top-level declaration that causes `lean` to time out."""
     if not decls:
         return None
-    lines = code.splitlines()
-    ns_opens = [
-        m.group(1)
-        for ln in lines
-        for m in [re.match(r"^\s*namespace\s+([A-Za-z0-9_.]+)", ln)]
-        if m
+    # Pure specification defs/abbrevs/structures without tactics (e.g. verbatim Google defs)
+    # should not be targeted by timeout bisection when proof-bearing declarations exist.
+    candidates = [
+        d for d in decls
+        if d.kind in {"theorem", "lemma", "instance"} or ":= by" in d.text
     ]
-    lo, hi = 0, len(decls) - 1
-    found: TopLevelDecl | None = None
+    if not candidates:
+        candidates = list(decls)
+    lines = code.splitlines()
+    lo, hi = 0, len(candidates) - 1
+    found: DeclSpan | None = None
     tmp_rel = str(Path(rel_file).with_name("_BridgeTimeoutProbe.lean"))
     tmp_path = project_dir / tmp_rel
     try:
         while lo <= hi:
             mid = (lo + hi) // 2
-            end_ln = decls[mid].end_line
-            prefix = "\n".join(lines[:end_ln]) + "\n"
-            # Close any still-open namespaces so lean elaborates cleanly up to end_ln
-            open_cnt = len(re.findall(r"^\s*namespace\s+", prefix, flags=re.MULTILINE))
-            close_cnt = len(re.findall(r"^\s*end\s+", prefix, flags=re.MULTILINE))
-            if open_cnt > close_cnt:
-                prefix += "".join("end\n" for _ in range(open_cnt - close_cnt))
+            end_ln = candidates[mid].end_line
+            closers = compute_open_end_closers(code, end_ln + 1)
+            prefix = "\n".join(lines[:end_ln] + closers) + "\n"
             tmp_path.write_text(prefix, encoding="utf-8")
             chk = run_lean_check_file(project_dir, tmp_rel, allow_sorry=True, timeout=timeout_per_probe)
             if chk.returncode == 124:
-                found = decls[mid]
+                found = candidates[mid]
                 hi = mid - 1
             else:
                 lo = mid + 1
@@ -861,10 +859,12 @@ def _repair_bridge_per_theorem(
 
             # If full-file check timed out (rc=124), bisect & repair the hanging declaration FIRST
             # (even when earlier lines also had ordinary errors!) so every later check runs in ~1s.
+            is_hanging_target = False
             if chk_full.returncode == 124:
                 decls_now = parse_top_level_decls(current_code)
-                hung = _bisect_hanging_decl(project_dir, rel_file, current_code, decls_now, timeout_per_probe=15)
+                hung = _bisect_hanging_decl(project_dir, rel_file, current_code, decls_now, timeout_per_probe=25)
                 if hung is not None:
+                    is_hanging_target = True
                     from .lean_runner import LeanDiagnostic
                     print(
                         f"      [Bridge Staged] Full check timed out; bisected hanging declaration `{hung.name}` (L{hung.start_line}..{hung.end_line})!",
@@ -953,9 +953,21 @@ def _repair_bridge_per_theorem(
             suffix_lines = lines[target_span.end_line :]
             prefix_text = "\n".join(prefix_lines)
             closers = compute_open_end_closers(current_code, target_span.start_line)
-            baseline_prefix_diags = len(
-                [d for d in chk_full.diagnostics if d.line < target_span.start_line]
-            )
+            if is_hanging_target:
+                # Full check timed out and replaced chk_full.diagnostics with 1 synthetic error,
+                # so measure the real diagnostic count in the non-hanging prefix before target_span.
+                prefix_only_text = "\n".join(prefix_lines + closers) + "\n"
+                prefix_path.write_text(prefix_only_text, encoding="utf-8")
+                chk_prefix_base = run_lean_check_file(
+                    project_dir, prefix_rel, allow_sorry=False, timeout=45
+                )
+                baseline_prefix_diags = (
+                    len(chk_prefix_base.diagnostics) if chk_prefix_base.returncode != 124 else 0
+                )
+            else:
+                baseline_prefix_diags = len(
+                    [d for d in chk_full.diagnostics if d.line < target_span.start_line]
+                )
 
             span_diag_text = (
                 _format_filtered_diagnostics(span_diags, current_code)
@@ -1075,7 +1087,7 @@ def _repair_bridge_per_theorem(
                 prefix_path.write_text(test_file_text, encoding="utf-8")
 
                 chk_pre = run_lean_check_file(project_dir, prefix_rel, allow_sorry=False)
-                if not chk_pre.ok:
+                if not chk_pre.ok and chk_pre.returncode != 124:
                     missing_imps = infer_missing_safe_imports(chk_pre, test_file_text)
                     if missing_imps:
                         hoisted_prefix2 = _inject_missing_imports(hoisted_prefix, missing_imps, public=(target_span.kind not in {'theorem', 'lemma'}))
@@ -1083,7 +1095,7 @@ def _repair_bridge_per_theorem(
                             test_file_text2 = "\n".join(hoisted_prefix2.splitlines() + cand_lines + closers) + "\n"
                             prefix_path.write_text(test_file_text2, encoding="utf-8")
                             chk_pre2 = run_lean_check_file(project_dir, prefix_rel, allow_sorry=False)
-                            if chk_pre2.ok or len(chk_pre2.diagnostics) < len(chk_pre.diagnostics):
+                            if chk_pre2.ok or (chk_pre2.returncode != 124 and chk_pre2.diagnostics and len(chk_pre2.diagnostics) < len(chk_pre.diagnostics)):
                                 hoisted_prefix = hoisted_prefix2
                                 pre_lines = hoisted_prefix.splitlines()
                                 test_file_text = test_file_text2
@@ -1093,7 +1105,9 @@ def _repair_bridge_per_theorem(
                 pre_diags = [d for d in chk_pre.diagnostics if d.line < cand_start]
                 cand_diags = [d for d in chk_pre.diagnostics if d.line >= cand_start]
 
-                if baseline_prefix_diags == 0:
+                if chk_pre.returncode == 124:
+                    cand_ok = False
+                elif baseline_prefix_diags == 0:
                     cand_ok = chk_pre.ok
                 else:
                     cand_ok = (
@@ -1115,7 +1129,15 @@ def _repair_bridge_per_theorem(
                     )
                     break
 
-                if baseline_prefix_diags > 0 and cand_diags:
+                if chk_pre.returncode == 124:
+                    n_d = 1
+                    d_str = (
+                        f"Lean timed out checking `{target_span.name}` (rc=124). "
+                        "Avoid `simpa` / `simp` unfolding large `Finset` / `powersetCard` / `Finset.univ` terms; "
+                        "use direct `rw [...]` and `omega` or `exact` instead."
+                    )
+                    hint_src = d_str
+                elif baseline_prefix_diags > 0 and cand_diags:
                     n_d = len(cand_diags)
                     d_str = _format_filtered_diagnostics(cand_diags, test_file_text)
                     hint_src = d_str
