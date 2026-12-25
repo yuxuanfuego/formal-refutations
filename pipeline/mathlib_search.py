@@ -211,6 +211,11 @@ MATHLIB_V436_MIGRATION_RULES: list[tuple[str, str]] = [
         "`isCompact_univ_pi (fun _ => isCompact_Icc)` directly (do NOT pass `s` as an explicit argument, and remember "
         "`(Set.univ : Set ℝ)` is NOT compact — bound inside `Set.univ.pi fun _ => Set.Icc (0 : ℝ) 1`!).",
     ),
+    (
+        r"dif_pos|dif_neg|dite_eq_left|dite_eq_right|reduceDIte",
+        "Lean 4 v4.36.0 `dif_pos` / `dif_neg` deprecation: prefer `simp only [h, ↓reduceDIte]` "
+        "or `split_ifs` (note `dite_eq_left` / `dite_eq_right` have different argument shapes than `dif_pos`).",
+    ),
 ]
 
 # Stop-words excluded from dynamic token indexing so queries stay sharp and fast.

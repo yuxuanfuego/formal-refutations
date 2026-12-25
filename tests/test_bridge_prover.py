@@ -569,5 +569,12 @@ class TestBridgeProverUnit(unittest.TestCase):
         self.assertIn("2 to 6", msgs[1]["content"])
 
 
+    def test_dif_pos_deprecation_hint(self) -> None:
+        from pipeline.mathlib_search import collect_v436_migration_hints
+
+        hints = collect_v436_migration_hints("`dif_pos` has been deprecated: Use `dite_eq_left` instead")
+        self.assertTrue(any("↓reduceDIte" in h for h in hints))
+
+
 if __name__ == "__main__":
     unittest.main()
