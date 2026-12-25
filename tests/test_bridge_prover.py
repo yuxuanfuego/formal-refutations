@@ -646,5 +646,22 @@ class TestBridgeProverUnit(unittest.TestCase):
         self.assertIn("public import Mathlib.Combinatorics.SimpleGraph.Metric", upgraded)
         self.assertNotIn("\nimport Mathlib.Combinatorics.SimpleGraph.Metric", upgraded)
 
+    def test_parse_top_level_decls_includes_named_and_anonymous_instances(self) -> None:
+        from pipeline.bridge_prover import parse_top_level_decls
+
+        src = (
+            "module\n\n"
+            "private instance myDec (x : Nat) : Decidable (x = 0) :=\n"
+            "  inferInstance\n\n"
+            "instance : Inhabited Nat := ⟨0⟩\n\n"
+            "theorem ok : True := trivial\n"
+        )
+        spans = parse_top_level_decls(src)
+        self.assertEqual([(s.kind, s.name) for s in spans], [
+            ("instance", "myDec"),
+            ("instance", "instance_L6"),
+            ("theorem", "ok"),
+        ])
+
 if __name__ == "__main__":
     unittest.main()

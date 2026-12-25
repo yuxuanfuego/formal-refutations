@@ -375,6 +375,12 @@ _BLOCK_BOUNDARY_RE = re.compile(
 )
 
 
+_INSTANCE_DECL_RE = re.compile(
+    r"^(?:(?:local|scoped|private|protected|noncomputable|unsafe|@\[[^\]]+\])\s+)*"
+    r"(instance)(?:\s*\([^)]*\))?(?:\s+([A-Za-z_][A-Za-z0-9_.']*))?(?=\s*(?::|\(|\{|\[|where|:=|$))"
+)
+
+
 def parse_top_level_decls(code: str) -> list[DeclSpan]:
     """Parse 0-indent top-level declarations into exact 1-indexed line spans."""
     cleaned = strip_lean_comments_and_strings(code)
@@ -391,8 +397,13 @@ def parse_top_level_decls(code: str) -> list[DeclSpan]:
         m_decl = ANY_TOP_DECL_RE.match(cl)
         if m_decl:
             events.append((idx, m_decl.group(1), m_decl.group(2)))
-        elif _BLOCK_BOUNDARY_RE.match(cl):
-            events.append((idx, "__boundary__", ""))
+        else:
+            m_inst = _INSTANCE_DECL_RE.match(cl)
+            if m_inst:
+                inst_name = m_inst.group(2) or f"instance_L{idx}"
+                events.append((idx, "instance", inst_name))
+            elif _BLOCK_BOUNDARY_RE.match(cl):
+                events.append((idx, "__boundary__", ""))
 
     spans: list[DeclSpan] = []
     for i, (line_no, kind, name) in enumerate(events):
@@ -814,7 +825,7 @@ def _repair_bridge_per_theorem(
                         if abs(sp.start_line - d.line) <= 2 or abs(sp.end_line - d.line) <= 1:
                             owner = sp
                             break
-                _repairable_kinds = {"theorem", "lemma", "def", "abbrev", "structure", "class", "inductive"}
+                _repairable_kinds = {"theorem", "lemma", "def", "abbrev", "structure", "class", "inductive", "instance"}
                 if owner is not None and owner.kind in _repairable_kinds:
                     by_span_name.setdefault(owner.name, []).append(d)
                 elif d in err_diags:
@@ -823,7 +834,7 @@ def _repair_bridge_per_theorem(
             failing_spans: list[tuple[DeclSpan, list[Any]]] = [
                 (sp, by_span_name[sp.name])
                 for sp in spans
-                if sp.kind in {"theorem", "lemma", "def", "abbrev", "structure", "class", "inductive"}
+                if sp.kind in {"theorem", "lemma", "def", "abbrev", "structure", "class", "inductive", "instance"}
                 and sp.name in by_span_name
             ]
 
@@ -942,11 +953,18 @@ def _repair_bridge_per_theorem(
 
                 pf_issues, _ = static_preflight_check(raw_cand, allow_sorry=False, require_module=False)
                 cc_issues = check_def_camel_case_naming(raw_cand)
+                cand_clean = strip_lean_comments_and_strings(raw_cand)
                 cand_clean_names = {
                     m.group(2)
-                    for m in ANY_TOP_DECL_RE.finditer(strip_lean_comments_and_strings(raw_cand))
+                    for m in ANY_TOP_DECL_RE.finditer(cand_clean)
                 }
-                if target_span.name not in cand_clean_names:
+                for m_i in _INSTANCE_DECL_RE.finditer(cand_clean):
+                    if m_i.group(2):
+                        cand_clean_names.add(m_i.group(2))
+                if target_span.kind == "instance" and target_span.name.startswith("instance_L"):
+                    if not any(_INSTANCE_DECL_RE.match(ln) for ln in cand_clean.splitlines()):
+                        pf_issues.append("Missing required `instance` declaration in repaired snippet.")
+                elif target_span.name not in cand_clean_names:
                     pf_issues.append(
                         f"Missing required declaration `{target_span.name}` in repaired snippet."
                     )
