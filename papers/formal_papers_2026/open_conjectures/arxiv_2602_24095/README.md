@@ -10,11 +10,11 @@
 ## Summary of Findings
 
 Section 4.1 (`q:epsilon_ultra_metric`) of Lenzen & Weis introduces the $\varepsilon$-ultrametric inequality on triples of distinct taxa,
-$$(1 - \varepsilon)\max(x_{ab}, x_{ac}, x_{bc}) \le \operatorname{mid}(x_{ab}, x_{ac}, x_{bc}),$$
+$$(1 - \varepsilon)\max(x_{ab}, x_{ac}, x_{bc}) \le \mathrm{mid}(x_{ab}, x_{ac}, x_{bc}),$$
 defines the $\varepsilon$-thickening $B(K_X)_\varepsilon$ of the Bergman fan in the tropical projective torus $\mathbb{R}^{\binom{X}{2}} / \mathbb{R}\mathbf{1}$, and asks:
 
 1. **Part 1**: Does there exist $\varepsilon \in (0, 1)$ such that $B(K_X)_\varepsilon$ is max-tropically convex?
-2. **Part 2**: If not, does there exist $\varepsilon \in (0, 1)$ such that for every finite $T \subseteq B(K_X)_\varepsilon$ with $\dim_{\mathbb{R}}\bigl(\operatorname{vectorSpan}_{\mathbb{R}}(\operatorname{tconv}(T))\bigr) \le |X| - 2$, one has $\operatorname{tconv}(T) \subseteq B(K_X)_\varepsilon$?
+2. **Part 2**: If not, does there exist $\varepsilon \in (0, 1)$ such that for every finite $T \subseteq B(K_X)_\varepsilon$ with $\dim_{\mathbb{R}}\bigl(\mathrm{vectorSpan}_{\mathbb{R}}(\mathrm{tconv}(T))\bigr) \le |X| - 2$, one has $\mathrm{tconv}(T) \subseteq B(K_X)_\varepsilon$?
 
 In `google-deepmind/formal-papers-2026` (`arxiv/2602.24095`), Google formalized the paper's main theorems, introduced a canonical zero-minimum gauge representative `minZeroRep` to formulate $B(K_X)_\varepsilon$ cleanly on the quotient torus, and explicitly recorded the open question as an unproved predicate `Papers.arxiv_2602_24095.EpsBergmanThickeningQuestion`.
 
@@ -22,7 +22,7 @@ Running our blind dual-track pipeline (`MiniMax-M4` + `explore.py`, fed only raw
 
 ### Layer 1 — Representative Shift Sensitivity of the Literal Inequality (`Paper/RawShiftRefutation.lean`)
 
-On $N = 4$ taxa ($\binom{4}{2} = 6$ pair coordinates ordered `(01, 02, 03, 12, 13, 23)`), the literal inequality $(1-\varepsilon)\max \le \operatorname{mid}$ is **not invariant under constant shifts** $t \mapsto t + c\mathbf{1}$:
+On $N = 4$ taxa ($\binom{4}{2} = 6$ pair coordinates ordered `(01, 02, 03, 12, 13, 23)`), the literal inequality $(1-\varepsilon)\max \le \mathrm{mid}$ is **not invariant under constant shifts** $t \mapsto t + c\mathbf{1}$:
 - For $\varepsilon = \tfrac{1}{2}$ and $t = (2, 2.01, 2.02, 2.03, 2.04, 2.05)$, all four triples satisfy the inequality (`k4_witness_is_epsilon_ultrametric`).
 - Shifting by $c = -3$ yields the tropically equivalent representative $t - 3\mathbf{1} = (-1, -0.99, -0.98, -0.97, -0.96, -0.95)$, which violates the inequality (`k4_translated_witness_not_epsilon_ultrametric`).
 
@@ -30,16 +30,16 @@ This gives a formal witness explaining why gauge normalization (`minZeroRep`) is
 
 ### Layer 2 — Universal Counterexample to Both Parts of `EpsBergmanThickeningQuestion (Fin 4)` (`Paper/Main.lean`)
 
-Even under the canonical `minZeroRep` gauge normalization, **both Part 1 and Part 2 fail on $X = \operatorname{Fin} 4$ for every $\varepsilon \in (0, 1)$**. MiniMax-M4 constructed the following explicit parametric two-point family $T = \{\pi(x), \pi(y)\}$ in $\mathbb{R}^6 / \mathbb{R}\mathbf{1}$:
+Even under the canonical `minZeroRep` gauge normalization, **both Part 1 and Part 2 fail on $X = \mathrm{Fin} 4$ for every $\varepsilon \in (0, 1)$**. MiniMax-M4 constructed the following explicit parametric two-point family $T = \{\pi(x), \pi(y)\}$ in $\mathbb{R}^6 / \mathbb{R}\mathbf{1}$:
 - Let $H = (1, 1, 1, 1, 0, 1)$ (all ones except coordinate $\{1, 3\}$) and $e_{02} = \mathbf{1}_{\{0,2\}}$.
-- Take $x = 0$ and $y = H + (\varepsilon / 2)\,e_{02}$. Both vectors have minimum coordinate $0$ (so $\operatorname{minZeroRep}(\pi(x)) = x$, $\operatorname{minZeroRep}(\pi(y)) = y$) and satisfy all four triple $\varepsilon$-ultrametric inequalities (`witness_points_mem_thickening`).
+- Take $x = 0$ and $y = H + (\varepsilon / 2)\,e_{02}$. Both vectors have minimum coordinate $0$ (so $\mathrm{minZeroRep}(\pi(x)) = x$, $\mathrm{minZeroRep}(\pi(y)) = y$) and satisfy all four triple $\varepsilon$-ultrametric inequalities (`witness_points_mem_thickening`).
 - Form the max-tropical combination with coefficient $c = -1 - \varepsilon / 4$:
   $$z = \max\bigl(x,\, y + c\mathbf{1}\bigr) = \frac{\varepsilon}{4}\,e_{02},$$
-  so $\pi(z) \in \operatorname{tconv}(T)$ (`witness_combination_mem_tropical_hull`).
-- **Dimension bound holds sharply**: $\operatorname{tconv}(T)$ is a 2-piece tropical line segment spanning $\operatorname{span}_{\mathbb{R}}\{\pi(H), \pi(e_{02})\}$, so
-  $$\dim_{\mathbb{R}}\bigl(\operatorname{vectorSpan}_{\mathbb{R}}(\operatorname{tconv}(T))\bigr) = 2 = |X| - 2$$
+  so $\pi(z) \in \mathrm{tconv}(T)$ (`witness_combination_mem_tropical_hull`).
+- **Dimension bound holds sharply**: $\mathrm{tconv}(T)$ is a 2-piece tropical line segment spanning $\mathrm{span}_{\mathbb{R}}\{\pi(H), \pi(e_{02})\}$, so
+  $$\dim_{\mathbb{R}}\bigl(\mathrm{vectorSpan}_{\mathbb{R}}(\mathrm{tconv}(T))\bigr) = 2 = |X| - 2$$
   (`pair_hull_vector_span_eq_two`).
-- **Membership fails**: on the triple $\{0, 1, 2\}$, $z$ has pair coordinates $(0, \varepsilon / 4, 0)$, so $(1 - \varepsilon)\cdot(\varepsilon / 4) > 0 = \operatorname{mid}(0, \varepsilon / 4, 0)$, giving $\pi(z) \notin B(K_4)_\varepsilon$ (`witness_combination_not_mem_thickening`).
+- **Membership fails**: on the triple $\{0, 1, 2\}$, $z$ has pair coordinates $(0, \varepsilon / 4, 0)$, so $(1 - \varepsilon)\cdot(\varepsilon / 4) > 0 = \mathrm{mid}(0, \varepsilon / 4, 0)$, giving $\pi(z) \notin B(K_4)_\varepsilon$ (`witness_combination_not_mem_thickening`).
 
 ### Positive Side (`Paper/BridgeCheck.lean`)
 

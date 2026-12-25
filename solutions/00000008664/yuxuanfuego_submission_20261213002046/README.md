@@ -5,7 +5,7 @@
 - **Files**:
   - `proof.tex` / `proof.pdf`: complete mathematical proof, computational tables, and semantic alignment report.
   - `lean/`: standalone Lean 4 (`v4.36.0` + Mathlib `v4.36.0`) formalization (`Solution/Main.lean`), zero `sorry`, zero `native_decide`, zero warnings, standard axioms only.
-  - `verify.py`: independent Python script computing exact $a_n(G)$ and $s_n(G)$ for $1 \le n \le 30$ and verifying $\det(\phi^k - I) = 2 - \operatorname{tr}(\phi^k) \le -1$.
+  - `verify.py`: independent Python script computing exact $a_n(G)$ and $s_n(G)$ for $1 \le n \le 30$ and verifying $\det(\phi^k - I) = 2 - \mathrm{tr}(\phi^k) \le -1$.
   - `verification.txt`: reproducible audit log and SHA-256 checksums.
 
 ## Reproducing Locally

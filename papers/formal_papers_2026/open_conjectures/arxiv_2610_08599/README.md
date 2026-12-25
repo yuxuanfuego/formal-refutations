@@ -12,8 +12,8 @@
 
 In Section 5 of `arXiv:2610.08599v1` (`ArXiv.tex`, lines 534–536), Mandal and Manna state **Conjecture 5.5 (`conj:DQdilworth`)**:
 
-> For every connected $\mathcal{C}$-graph $G = C(\alpha_1, \dots, \alpha_m)$ ($m \ge 2$ even, $\alpha_i \ge 1$), every eigenvalue $\theta \notin \mathcal{T}^Q(G)$ of the distance signless Laplacian $D^Q(G) = \operatorname{Tr}(G) + D(G)$ satisfies
-> $$\operatorname{mult}_{D^Q(G)}(\theta) \le \nabla(G),$$
+> For every connected $\mathcal{C}$-graph $G = C(\alpha_1, \dots, \alpha_m)$ ($m \ge 2$ even, $\alpha_i \ge 1$), every eigenvalue $\theta \notin \mathcal{T}^Q(G)$ of the distance signless Laplacian $D^Q(G) = \mathrm{Tr}(G) + D(G)$ satisfies
+> $$\mathrm{mult}_{D^Q(G)}(\theta) \le \nabla(G),$$
 > where $\nabla(G)$ is the Dilworth number of $G$ (antichain width / minimum chain cover of the vicinal preorder $u \preceq v \iff N(u) \subseteq N[v]$).
 
 In `google-deepmind/formal-papers-2026` (`arxiv/2610.08599`), Google formalized all five sections (6,218 lines), repaired three discrepancies in Section 3, and explicitly left Conjecture 5.5 as an **unproved open conjecture** (`Papers.arxiv_2610_08599.ConjDQDilworth` under `## Conditional Hypotheses`), while proving equality attainment `2 = 2` on the 7-vertex graph $C(1, 3, 1, 2)$.
@@ -25,7 +25,7 @@ Fed **only the raw arXiv LaTeX source** (`ArXiv.tex`, zero access to Google's re
 - **Dilworth number**: Every pair of vertices is comparable in the vicinal preorder ($6 \preceq 4 \preceq 2 \preceq 0 \sim 1 \preceq 3 \preceq 5 \preceq 7$), so $\nabla(G) = 1$.
 - **Repeated non-trivial eigenvalue $\theta = 8$**: Two explicit linearly independent integer eigenvectors
   $$v = (-1, -1, 1, 1, 0, 0, 0, 0), \qquad w = (0, 0, 0, 2, -1, 1, -1, 1)$$
-  satisfy $D^Q(G) v = 8 v$ and $D^Q(G) w = 8 w$, forcing $\operatorname{mult}_{D^Q(G)}(8) \ge 2 > 1 = \nabla(G)$.
+  satisfy $D^Q(G) v = 8 v$ and $D^Q(G) w = 8 w$, forcing $\mathrm{mult}_{D^Q(G)}(8) \ge 2 > 1 = \nabla(G)$.
 
 ---
 
