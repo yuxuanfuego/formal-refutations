@@ -1489,7 +1489,7 @@ class TestDualTrackEndToEndLean(unittest.TestCase):
         self.assertIn("small-regime mathematical obstructions", content)
         self.assertIn("incidence-graph", content)
         self.assertIn("Hub + Guard", content)
-        self.assertIn("Avoid boundary-saturation traps", content)
+        self.assertIn("Target strictly INTERIOR steps", content)
 
 
     def test_self_test_failure_triggers_fast_crash_and_crashed_repair_preserves_slot(self) -> None:
@@ -1535,7 +1535,7 @@ class TestDualTrackEndToEndLean(unittest.TestCase):
     def test_triage_rejected_false_counterexample_resumes_remaining_rounds(self) -> None:
         import tempfile
         from pathlib import Path
-        from pipeline.explorer import explore_and_triage_paper_target
+        from pipeline.explorer import triage_paper_target
 
         class _MockResumeClient:
             def __init__(self) -> None:
@@ -1564,14 +1564,31 @@ class TestDualTrackEndToEndLean(unittest.TestCase):
                 }
 
         with tempfile.TemporaryDirectory() as td:
-            res = explore_and_triage_paper_target(
+            res = triage_paper_target(
                 target={"id": "p1", "title": "Claim", "statement": "For all G, P(G)", "definitions": "def P"},
                 work_dir=Path(td),
                 client=_MockResumeClient(),
                 max_rounds=2,
             )
-            self.assertEqual(res["triage"]["verdict"], "Disproved")
+            self.assertEqual(res["verdict"], "Disproved")
             self.assertEqual(len(res["exploration"]["rounds"]), 2)
+
+    def test_explore_round2_includes_interior_step_objective_rule(self) -> None:
+        from pipeline.explorer import ExplorationRound, build_paper_explore_round_messages
+
+        r1 = ExplorationRound(
+            round_idx=1, script_path="r1.py", code="", ok=True,
+            output="STATUS: NO_COUNTEREXAMPLE_YET", duration_sec=1.0, repairs_used=0, signal="continue"
+        )
+        msgs = build_paper_explore_round_messages(
+            target_title="Marginal bound",
+            target_statement="For all i <= K, M_i >= 4",
+            definitions="def M_i",
+            round_idx=2,
+            max_rounds=6,
+            prior_rounds=[r1],
+        )
+        self.assertIn("strictly interior steps", msgs[1]["content"])
 
 if __name__ == "__main__":
     unittest.main()
