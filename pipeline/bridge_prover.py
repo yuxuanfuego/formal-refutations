@@ -808,7 +808,7 @@ def _repair_bridge_per_theorem(
         for _ in range(max_theorems_to_fix):
             out_path.write_text(current_code, encoding="utf-8")
             chk_full = run_lean_check_file(project_dir, rel_file, allow_sorry=False)
-            if not chk_full.ok:
+            if not chk_full.ok and chk_full.returncode != 124:
                 auto_imps = infer_missing_safe_imports(chk_full, current_code)
                 if auto_imps:
                     improved_imp = False
@@ -859,10 +859,11 @@ def _repair_bridge_per_theorem(
                         )
                         continue
 
-            # If full-file check timed out (rc=124), bisect which declaration hung and synthesize a targeted error
-            if chk_full.returncode == 124 and not chk_full.diagnostics:
+            # If full-file check timed out (rc=124), bisect & repair the hanging declaration FIRST
+            # (even when earlier lines also had ordinary errors!) so every later check runs in ~1s.
+            if chk_full.returncode == 124:
                 decls_now = parse_top_level_decls(current_code)
-                hung = _bisect_hanging_decl(project_dir, rel_file, current_code, decls_now, timeout_per_probe=25)
+                hung = _bisect_hanging_decl(project_dir, rel_file, current_code, decls_now, timeout_per_probe=15)
                 if hung is not None:
                     from .lean_runner import LeanDiagnostic
                     print(
@@ -876,7 +877,7 @@ def _repair_bridge_per_theorem(
                             col=1,
                             severity="error",
                             message=(
-                                f"Declaration `{hung.name}` timed out after 180s during elaboration/kernel reduction "
+                                f"Declaration `{hung.name}` timed out during elaboration/kernel reduction "
                                 "(likely exponential `Finset.univ : Finset (Finset (Fin N))` reduction or diverging `simp`). "
                                 "Rewrite its proof cleanly without unfolding `Finset.univ` over powersets!"
                             ),
