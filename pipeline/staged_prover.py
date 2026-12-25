@@ -362,7 +362,7 @@ def _try_sublemma_decomposition(
                 lib_name=lib_name,
             ),
             temperature=temperature,
-            max_tokens=24576,
+            max_tokens=32768,
             reasoning_effort=_eff(client, "medium"),
             progress_label=f"{item_id}#{sub.item_id}#1",
         )
@@ -459,7 +459,7 @@ def _try_sublemma_decomposition(
                     lib_name=lib_name,
                 ),
                 temperature=temperature,
-                max_tokens=24576,
+                max_tokens=32768,
                 reasoning_effort=_eff(client, "high" if satt >= 3 else "medium"),
                 progress_label=f"{item_id}#{sub.item_id}#rep{satt}",
             )
@@ -1049,7 +1049,7 @@ def run_staged_prover(
                 lib_name=lib_name,
             ),
             temperature=temperature,
-            max_tokens=24576 if decompose_after > 0 else 32768,
+            max_tokens=32768 if decompose_after > 0 else 32768,
             reasoning_effort=_eff(client, "medium"),
             progress_label=f"{item_id}#1",
             **_truncation_chat_kwargs(client, decompose_after <= 0),
