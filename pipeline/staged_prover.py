@@ -1576,7 +1576,6 @@ def run_staged_prover(
                 lint_diag += f"\n### Previous Patch Build Error (fix this cleanly!)\n{last_lint_build_err[:1500]}\n"
 
             if use_targeted_patch:
-                from .llm_client import extract_json_block
                 ctx_snippets = _extract_lint_context_snippets(final_code, lint_issues)
                 patch_msgs = [
                     {
