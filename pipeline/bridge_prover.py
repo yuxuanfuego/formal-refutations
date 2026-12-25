@@ -128,6 +128,48 @@ def extract_lean_declaration_context(
     return "\n\n".join(sections)
 
 
+def sanitize_nonexistent_mathlib_imports(
+    code: str, bad_imports: dict[str, list[str]]
+) -> tuple[str, list[str]]:
+    """Deterministically fix nonexistent Mathlib import paths before burning an LLM rewrite.
+
+    For each nonexistent module `mod` in `bad_imports`:
+    - If `f"{mod}.Basic"` is among the real candidate modules, replace with `f"{mod}.Basic"`.
+    - Else if there is exactly 1 candidate module, replace with that candidate.
+    - Otherwise, drop the nonexistent import line so `run_lean_check_file` +
+      `infer_missing_safe_imports` can add only the exact real submodules needed.
+    """
+    if not bad_imports:
+        return code, []
+    actions: list[str] = []
+    out_lines: list[str] = []
+    imp_re = re.compile(r"^(\s*(?:public\s+)?import\s+)(Mathlib\.[A-Za-z0-9_.]+)(\s*)$")
+    seen_imports: set[str] = set()
+    for line in code.splitlines():
+        m = imp_re.match(line)
+        if m and m.group(2) in bad_imports:
+            prefix, mod, suffix = m.group(1), m.group(2), m.group(3)
+            cands = bad_imports.get(mod) or []
+            replacement: str | None = None
+            if f"{mod}.Basic" in cands:
+                replacement = f"{mod}.Basic"
+            elif len(cands) == 1:
+                replacement = cands[0]
+            if replacement:
+                new_line = f"{prefix}{replacement}{suffix}"
+                if replacement not in seen_imports:
+                    seen_imports.add(replacement)
+                    out_lines.append(new_line)
+                actions.append(f"replaced `{mod}` -> `{replacement}`")
+            else:
+                actions.append(f"removed nonexistent `{mod}`")
+            continue
+        if m:
+            seen_imports.add(m.group(2))
+        out_lines.append(line)
+    return "\n".join(out_lines) + ("\n" if code.endswith("\n") else ""), actions
+
+
 def ensure_umbrella_import(umbrella_path: Path, module_name: str) -> bool:
     """Ensure `Paper.lean` imports `module_name` (idempotent; respects Lean 4.36 `module` header).
 
@@ -1066,7 +1108,18 @@ def run_bridge_prover(
         out_path.write_text(current_code, encoding="utf-8")
 
         # 1. Static source policy + camelCase naming preflight
-        pf_issues, _ = static_preflight_check(current_code, allow_sorry=False)
+        pf_issues, bad_imports = static_preflight_check(current_code, allow_sorry=False)
+        if bad_imports:
+            sanitized_code, imp_actions = sanitize_nonexistent_mathlib_imports(current_code, bad_imports)
+            if sanitized_code != current_code:
+                print(
+                    f"      [Bridge {attempt}/{max_iters}] Auto-sanitized nonexistent Mathlib import(s): "
+                    + ", ".join(imp_actions),
+                    flush=True,
+                )
+                current_code = sanitized_code
+                out_path.write_text(current_code, encoding="utf-8")
+                pf_issues, bad_imports = static_preflight_check(current_code, allow_sorry=False)
         cc_issues = check_def_camel_case_naming(current_code)
         all_pf = pf_issues + cc_issues
         if all_pf:
@@ -1088,7 +1141,7 @@ def run_bridge_prover(
                 rep_msgs,
                 temperature=temperature,
                 max_tokens=32768,
-                reasoning_effort=eff,
+                reasoning_effort="low",
                 progress_label=f"bridge#rep{attempt}",
             )
             current_code = extract_code_block(rep_resp["content"], lang="lean").strip() + "\n"

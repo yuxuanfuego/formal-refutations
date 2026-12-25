@@ -72,17 +72,30 @@ def run_python_script(script_path: Path, timeout_sec: int = 45) -> tuple[bool, s
 
 _FAST_CRASH_ERROR_RE = re.compile(
     r"\b(?:SyntaxError|IndentationError|TabError|TypeError|IndexError|KeyError|"
-    r"NameError|AttributeError|ValueError|ZeroDivisionError|UnboundLocalError)\b"
+    r"NameError|AttributeError|ValueError|ZeroDivisionError|UnboundLocalError|AssertionError)\b"
 )
+
+_SELF_TEST_FAIL_RE = re.compile(
+    r"VERIFIER_SELF_TEST\s*:[^\n]*(?:positive\s*=\s*False|negative\s*=\s*True)",
+    re.IGNORECASE,
+)
+
+
+def is_verifier_self_test_failure(output: str) -> bool:
+    """Return True when an exploration script reported a failed verifier self-test
+    (`positive=False` or `negative=True`) and exited before actually searching."""
+    return bool(_SELF_TEST_FAIL_RE.search(output or ""))
 
 
 def is_fast_python_crash(ok: bool, output: str, exec_sec: float, timeout_sec: int) -> bool:
     """Return True when an exploration script died quickly from a Python coding/runtime bug
-    (SyntaxError/TypeError/IndexError/etc.) rather than exhausting its search timeout."""
+    (SyntaxError/TypeError/IndexError/AssertionError/failed self-test) rather than exhausting its search timeout."""
     if ok:
         return False
     if "TIMEOUT after" in output:
         return False
+    if is_verifier_self_test_failure(output):
+        return True
     return exec_sec < max(10.0, timeout_sec * 0.5) and bool(_FAST_CRASH_ERROR_RE.search(output))
 
 
@@ -496,13 +509,19 @@ def decide_explore_round_mode(prior_rounds: list[ExplorationRound]) -> str:
     - If it repeated an earlier signature, return `"pivot"`.
     - Otherwise return `"explore"`.
     """
-    if not prior_rounds:
+    # Filter out crashed/self-test-failed rounds so a broken script never consumes
+    # a repair slot or discards a brand-new DEFECTIVE_NEAR_MISS from the previous round.
+    effective_rounds = [
+        pr for pr in prior_rounds
+        if pr.ok and pr.signal != "failed" and not is_verifier_self_test_failure(pr.output)
+    ]
+    if not effective_rounds:
         return "explore"
     last_round_was_repair = False
     seen_sigs: set[str] = set()
-    for idx, pr in enumerate(prior_rounds):
+    for idx, pr in enumerate(effective_rounds):
         sig = extract_defective_near_miss_signature(pr.output)
-        if idx == len(prior_rounds) - 1:
+        if idx == len(effective_rounds) - 1:
             if last_round_was_repair or pr.was_repair_round:
                 return "pivot"
             if sig is not None and sig not in seen_sigs:
@@ -613,6 +632,7 @@ def build_paper_explore_round_messages(
    - **Check for small-regime mathematical obstructions first**: if exhaustive/random search at small parameters only hits tight equality (`defects = 0`), ask whether a boundary/final-step invariant mathematically *forces* small or 2-step instances to obey the bound — if so, jump immediately to a strictly higher regime (e.g. `>= 3` stages/steps, `n` in `15..30`) instead of lingering in an obstructed small regime!
    - **Rich structured mathematical constructions**: move beyond uniform random sampling to algebraic, extremal, finite-geometry / block-design / incidence-graph (`AG(2,q)`, `PG(2,q)`, Steiner / BIBD / Levi graphs), Cayley/circulant, recursive/inductive, product, quotient, or composite constructions.
    - **Break symmetry / homogeneity (Hub + Guard / Asymmetric Composites)**: deliberately explore **heterogeneous / asymmetric / mixed-scale** constructions — e.g., combining a high-degree dominant hub with a structured incidence/bipartite core plus targeted auxiliary guard vertices/elements that eliminate small defective substructures without inflating intermediate marginal gains.
+   - **Never spend an entire round testing only 1 fixed instance**: whenever you construct an algebraic / finite-geometry / structured candidate that evaluates quickly, ALSO sweep parametric variants, component sizes, auxiliary guard attachments, and local mutations around that construction within your remaining time budget.
 3. **Guided Optimization, Anti-Saturation Objective, Serialization & Conciseness**:
    - Combine **heterogeneous / hub-plus-core / finite-geometry structured seeds** (NOT only uniform regular random graphs!) with **guided local search / hill-climbing / simulated annealing / backtracking** directly optimizing `(defect_count, conclusion_margin)`.
    - **Avoid boundary-saturation traps in your search objective**: whenever the claim quantifies over sequential/marginal steps `1 <= i <= K` and the final step `i = K` is forced by a residual/boundary invariant (so `K <= 2` is mathematically obstructed!), **heavily penalize saturated `K <= 2` instances** (e.g., `max_step_2 == total_size`) in your objective function so optimization actively searches the non-saturated `K >= 3` intermediate regime!
@@ -1207,6 +1227,14 @@ def run_iterative_exploration(
         exec_t0 = time.monotonic()
         ok, output = run_python_script(script_path, timeout_sec=timeout_sec)
         exec_sec = time.monotonic() - exec_t0
+        if ok and is_verifier_self_test_failure(output):
+            ok = False
+            output = (
+                output
+                + "\n[Explorer] VERIFIER_SELF_TEST failed (`positive=False` or `negative=True`); "
+                "script exited before running the search. Fix the verifier logic or pick a valid "
+                "known positive/negative sanity baseline and re-run!"
+            )
         repairs = 0
         while not ok:
             fast_crash = is_fast_python_crash(ok, output, exec_sec, timeout_sec)
@@ -1252,6 +1280,14 @@ def run_iterative_exploration(
                 exec_t0 = time.monotonic()
                 ok, output = run_python_script(script_path, timeout_sec=timeout_sec)
                 exec_sec = time.monotonic() - exec_t0
+                if ok and is_verifier_self_test_failure(output):
+                    ok = False
+                    output = (
+                        output
+                        + "\n[Explorer] VERIFIER_SELF_TEST failed (`positive=False` or `negative=True`); "
+                        "script exited before running the search. Fix the verifier logic or pick a valid "
+                        "known positive/negative sanity baseline and re-run!"
+                    )
             else:
                 break
 

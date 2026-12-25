@@ -1492,5 +1492,45 @@ class TestDualTrackEndToEndLean(unittest.TestCase):
         self.assertIn("Avoid boundary-saturation traps", content)
 
 
+    def test_self_test_failure_triggers_fast_crash_and_crashed_repair_preserves_slot(self) -> None:
+        from pipeline.explorer import (
+            ExplorationRound,
+            decide_explore_round_mode,
+            is_fast_python_crash,
+            is_verifier_self_test_failure,
+        )
+
+        out_fail = "VERIFIER_SELF_TEST: positive=False, negative=False\nSTATUS: NO_COUNTEREXAMPLE_YET"
+        self.assertTrue(is_verifier_self_test_failure(out_fail))
+        self.assertTrue(is_fast_python_crash(False, out_fail, 1.2, 60))
+        self.assertTrue(is_fast_python_crash(False, "AssertionError: sanity failed", 0.5, 60))
+        self.assertFalse(
+            is_verifier_self_test_failure("VERIFIER_SELF_TEST: positive=True, negative=False")
+        )
+
+        r1 = ExplorationRound(
+            round_idx=1,
+            script_path="r1.py",
+            code="",
+            ok=True,
+            output="DEFECTIVE_NEAR_MISS: n=24 defects=1 violating=[(3,16)]\nSTATUS: NO_COUNTEREXAMPLE_YET",
+            duration_sec=10.0,
+            repairs_used=0,
+            signal="continue",
+            was_repair_round=False,
+        )
+        r2_crashed = ExplorationRound(
+            round_idx=2,
+            script_path="r2.py",
+            code="",
+            ok=False,
+            output="AssertionError",
+            duration_sec=1.0,
+            repairs_used=2,
+            signal="failed",
+            was_repair_round=True,
+        )
+        self.assertEqual(decide_explore_round_mode([r1, r2_crashed]), "repair")
+
 if __name__ == "__main__":
     unittest.main()

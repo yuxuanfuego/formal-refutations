@@ -11,6 +11,7 @@ Stages:
 
 from __future__ import annotations
 
+import inspect
 import json
 import time
 from pathlib import Path
@@ -145,6 +146,21 @@ def _run_auto_import_recovery(
             break
     return spliced, chk, candidate, all_added
 
+
+
+
+def _truncation_chat_kwargs(client: Any, auto_escalate: bool) -> dict[str, Any]:
+    """Pass `auto_escalate_on_truncation` only when supported by `client.chat`."""
+    try:
+        sig = inspect.signature(client.chat)
+        params = sig.parameters
+        if "auto_escalate_on_truncation" in params or any(
+            pr.kind == inspect.Parameter.VAR_KEYWORD for pr in params.values()
+        ):
+            return {"auto_escalate_on_truncation": auto_escalate}
+    except (TypeError, ValueError):
+        pass
+    return {}
 
 
 def should_trigger_strategy_reset(
@@ -1036,7 +1052,7 @@ def run_staged_prover(
             max_tokens=24576 if decompose_after > 0 else 32768,
             reasoning_effort=_eff(client, "medium"),
             progress_label=f"{item_id}#1",
-            auto_escalate_on_truncation=(decompose_after <= 0),
+            **_truncation_chat_kwargs(client, decompose_after <= 0),
         )
         item_tokens += int(gen_resp.get("call_tokens") or 0)
         last_finish_reason = str(gen_resp.get("finish_reason") or "")

@@ -585,5 +585,28 @@ class TestBridgeProverUnit(unittest.TestCase):
         self.assertTrue(sig.parameters["auto_escalate_on_truncation"].default)
 
 
+    def test_sanitize_nonexistent_mathlib_imports(self) -> None:
+        from pipeline.bridge_prover import sanitize_nonexistent_mathlib_imports
+
+        src = (
+            "module\n\n"
+            "public import Paper.Main\n"
+            "import Mathlib.Combinatorics.SimpleGraph.Connectivity\n"
+            "import Mathlib.Data.Matrix.Det\n"
+            "import Mathlib.Data.Real.Basic\n"
+        )
+        bad = {
+            "Mathlib.Combinatorics.SimpleGraph.Connectivity": [
+                "Mathlib.Combinatorics.SimpleGraph.Connectivity.Connected",
+                "Mathlib.Combinatorics.SimpleGraph.Connectivity.Finite",
+            ],
+            "Mathlib.Data.Matrix.Det": ["Mathlib.Data.Matrix.Det.Basic"],
+        }
+        out, actions = sanitize_nonexistent_mathlib_imports(src, bad)
+        self.assertNotIn("Mathlib.Combinatorics.SimpleGraph.Connectivity\n", out)
+        self.assertIn("import Mathlib.Data.Matrix.Det.Basic", out)
+        self.assertIn("import Mathlib.Data.Real.Basic", out)
+        self.assertEqual(len(actions), 2)
+
 if __name__ == "__main__":
     unittest.main()
