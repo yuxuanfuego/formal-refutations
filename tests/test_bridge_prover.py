@@ -713,13 +713,13 @@ class TestBridgeProverUnit(unittest.TestCase):
 
         msg = "failed to synthesize instance\n  SupSet ℕ"
         notes = collect_v436_migration_hints(msg)
-        self.assertTrue(any("Mathlib.Data.Nat.Lattice" in n for n in notes))
+        self.assertTrue(any("Mathlib.Order.Lattice.Nat" in n for n in notes))
         chk = SimpleNamespace(
             diagnostics=[SimpleNamespace(message=msg, line=1, col=1)],
             combined_output=msg,
         )
         mods = infer_missing_safe_imports(chk, "def f : ℕ := sSup ∅\n")
-        self.assertIn("Mathlib.Data.Nat.Lattice", mods)
+        self.assertIn("Mathlib.Order.Lattice.Nat", mods)
 
 
 if __name__ == "__main__":

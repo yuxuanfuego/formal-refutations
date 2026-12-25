@@ -252,8 +252,8 @@ MATHLIB_V436_MIGRATION_RULES: list[tuple[str, str]] = [
     ),
     (
         r"InfSet\s+(?:ℕ|Nat)|SupSet\s+(?:ℕ|Nat)|ConditionallyCompleteLinearOrderBot\s+(?:ℕ|Nat)",
-        "Mathlib v4.36.0 `sInf` / `sSup` on `ℕ`: `InfSet ℕ` and `SupSet ℕ` live in `Mathlib.Data.Nat.Lattice` "
-        "(and `Set.ncard` lives in `Mathlib.Data.Set.Card`). ALWAYS `public import Mathlib.Data.Nat.Lattice` "
+        "Mathlib v4.36.0 `sInf` / `sSup` on `ℕ`: `InfSet ℕ` and `SupSet ℕ` live in `Mathlib.Order.Lattice.Nat` "
+        "(and `Set.ncard` lives in `Mathlib.Data.Set.Card`). ALWAYS `public import Mathlib.Order.Lattice.Nat` "
         "so `sInf`/`sSup` work verbatim with `Nat.sInf_le`, `Nat.sInf_mem`, `csSup_le`, `le_csSup` — NEVER "
         "hand-craft custom `@InfSet.sInf ℕ ⟨...⟩` or `@SupSet.sSup ℕ ⟨...⟩` instances!",
     ),
@@ -993,7 +993,7 @@ def infer_missing_safe_imports(
                             _add(mod)
 
         if re.search(r"(?:InfSet|SupSet|ConditionallyCompleteLinearOrderBot)\s+(?:ℕ|Nat)", msg):
-            _add("Mathlib.Data.Nat.Lattice")
+            _add("Mathlib.Order.Lattice.Nat")
         if "Set.ncard" in msg or "`ncard`" in msg:
             _add("Mathlib.Data.Set.Card")
 

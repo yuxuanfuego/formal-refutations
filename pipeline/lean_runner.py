@@ -371,7 +371,7 @@ def run_lean_check_file(
     rel_file: str,
     *,
     allow_sorry: bool = False,
-    timeout: int = 180,
+    timeout: int = 90,
 ) -> BuildResult:
     """Fast direct `lake env lean` check (~1.3s) for skeleton / per-lemma iterations.
 

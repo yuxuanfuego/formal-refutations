@@ -724,6 +724,53 @@ class StagedBridgeOutcome:
     has_non_theorem_error: bool
 
 
+
+def _bisect_hanging_decl(
+    project_dir: Path,
+    rel_file: str,
+    code: str,
+    decls: list[TopLevelDecl],
+    timeout_per_probe: int = 20,
+) -> TopLevelDecl | None:
+    """Binary-search the first top-level declaration that causes `lean` to time out."""
+    if not decls:
+        return None
+    lines = code.splitlines()
+    ns_opens = [
+        m.group(1)
+        for ln in lines
+        for m in [re.match(r"^\s*namespace\s+([A-Za-z0-9_.]+)", ln)]
+        if m
+    ]
+    lo, hi = 0, len(decls) - 1
+    found: TopLevelDecl | None = None
+    tmp_rel = str(Path(rel_file).with_name("_BridgeTimeoutProbe.lean"))
+    tmp_path = project_dir / tmp_rel
+    try:
+        while lo <= hi:
+            mid = (lo + hi) // 2
+            end_ln = decls[mid].end_line
+            prefix = "\n".join(lines[:end_ln]) + "\n"
+            # Close any still-open namespaces so lean elaborates cleanly up to end_ln
+            open_cnt = len(re.findall(r"^\s*namespace\s+", prefix, flags=re.MULTILINE))
+            close_cnt = len(re.findall(r"^\s*end\s+", prefix, flags=re.MULTILINE))
+            if open_cnt > close_cnt:
+                prefix += "".join("end\n" for _ in range(open_cnt - close_cnt))
+            tmp_path.write_text(prefix, encoding="utf-8")
+            chk = run_lean_check_file(project_dir, tmp_rel, allow_sorry=True, timeout=timeout_per_probe)
+            if chk.returncode == 124:
+                found = decls[mid]
+                hi = mid - 1
+            else:
+                lo = mid + 1
+    finally:
+        try:
+            tmp_path.unlink(missing_ok=True)
+        except OSError:
+            pass
+    return found
+
+
 def _repair_bridge_per_theorem(
     *,
     project_dir: Path,
@@ -795,6 +842,46 @@ def _repair_bridge_per_theorem(
                     stalled_names=stalled_names,
                     has_non_theorem_error=False,
                 )
+
+            # Auto-upgrade known deprecated Mathlib imports flagged by -DwarningAsError=true
+            if "has been deprecated: please replace this import by" in chk_full.combined_output:
+                m_dep = re.search(
+                    r"'([A-Za-z0-9_.]+)' has been deprecated: please replace this import by\s+import\s+([A-Za-z0-9_.]+)",
+                    chk_full.combined_output,
+                )
+                if m_dep:
+                    old_mod, new_mod = m_dep.group(1), m_dep.group(2)
+                    if old_mod in current_code and new_mod != old_mod:
+                        current_code = current_code.replace(old_mod, new_mod)
+                        print(
+                            f"      [Bridge Staged] Auto-replaced deprecated import `{old_mod}` -> `{new_mod}`",
+                            flush=True,
+                        )
+                        continue
+
+            # If full-file check timed out (rc=124), bisect which declaration hung and synthesize a targeted error
+            if chk_full.returncode == 124 and not chk_full.diagnostics:
+                decls_now = parse_top_level_decls(current_code)
+                hung = _bisect_hanging_decl(project_dir, rel_file, current_code, decls_now, timeout_per_probe=25)
+                if hung is not None:
+                    from .lean_runner import LeanDiagnostic
+                    print(
+                        f"      [Bridge Staged] Full check timed out; bisected hanging declaration `{hung.name}` (L{hung.start_line}..{hung.end_line})!",
+                        flush=True,
+                    )
+                    chk_full.diagnostics = [
+                        LeanDiagnostic(
+                            file=rel_file,
+                            line=hung.start_line,
+                            col=1,
+                            severity="error",
+                            message=(
+                                f"Declaration `{hung.name}` timed out after 180s during elaboration/kernel reduction "
+                                "(likely exponential `Finset.univ : Finset (Finset (Fin N))` reduction or diverging `simp`). "
+                                "Rewrite its proof cleanly without unfolding `Finset.univ` over powersets!"
+                            ),
+                        )
+                    ]
 
             last_diag = format_diagnostics_for_llm(chk_full, current_code)
             err_diags = [d for d in chk_full.diagnostics if d.severity == "error"] or list(chk_full.diagnostics)
