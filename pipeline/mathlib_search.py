@@ -221,6 +221,26 @@ MATHLIB_V436_MIGRATION_RULES: list[tuple[str, str]] = [
         "Lean 4 v4.36.0 `SimpleGraph` fields: use `symm := fun u v huv => ...` (or `symm u v huv := by ...`) "
         "and `loopless := fun u h => ...` instead of `symm.symm` / `loopless.irrefl`.",
     ),
+    (
+        r"maximum number of heartbeats|timeout at `whnf`",
+        "Lean 4 kernel `maxHeartbeats` / `whnf` timeout on finite `Finset` enumeration: NEVER run `decide` "
+        "directly over `Finset.powersetCard k (Finset.univ : Finset (Fin N))`, `Finset.filter`, or "
+        "`Finset.biUnion` on `Finset (Finset (Fin N))` (they build huge `Quotient`/`Multiset`/`Nodup` proof "
+        "terms that explode kernel `whnf`!). FIX — **Pure-`Nat` Bitmask + `Bool` Loop Reflection Pattern**: "
+        "(1) encode vertex neighborhoods/sets as plain `Nat` bitmasks (`adjMask : Fin N → Nat`, `List Nat` "
+        "of witness bitmasks, using `&&&`, `|||`, `1 <<< v`, `Nat.testBit`); (2) write a small `Nat`-indexed "
+        "recursive `Bool` checker over `0 ≤ a < b (< c) < N` (e.g., `checkAllPairs` / `checkAllTriples : Bool`) "
+        "and discharge `checkAll... = true` in `< 0.2s` via `by decide` (pure kernel reduction, ZERO "
+        "`native_decide`!); (3) prove a short soundness lemma bridging the `Bool` checker back to `Finset` "
+        "(unpack `F.card = 2` / `F.card ≤ 3` into vertices `a, b, c : Fin N` and connect `Nat.testBit` to "
+        "`Finset` membership / graph adjacency).",
+    ),
+    (
+        r"Expected type must not contain free variables",
+        "Lean 4 `decide` free-variables error: `decide` requires a closed goal with no free local variables. "
+        "Use `decide +revert`, or lift the finite check into a closed `private lemma` with explicit `∀` "
+        "quantifiers (or a pure-`Nat` bitmask `Bool` checker discharged by `by decide`).",
+    ),
 ]
 
 # Stop-words excluded from dynamic token indexing so queries stay sharp and fast.

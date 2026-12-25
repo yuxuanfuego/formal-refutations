@@ -663,5 +663,22 @@ class TestBridgeProverUnit(unittest.TestCase):
             ("theorem", "ok"),
         ])
 
+
+    def test_max_heartbeats_and_free_vars_bitmask_hints(self) -> None:
+        from pipeline.mathlib_search import collect_v436_migration_hints
+        from pipeline.prompts import LEAN4_V436_SYSTEM_RULES
+
+        hb_notes = collect_v436_migration_hints(
+            "error: (deterministic) timeout at `whnf`, maximum number of heartbeats (200000) has been reached"
+        )
+        self.assertTrue(any("Finset.powersetCard" in n and "Pure-`Nat` Bitmask" in n for n in hb_notes))
+
+        fv_notes = collect_v436_migration_hints(
+            "error: Expected type must not contain free variables"
+        )
+        self.assertTrue(any("decide +revert" in n for n in fv_notes))
+        self.assertIn("Finset.powersetCard", LEAN4_V436_SYSTEM_RULES)
+
+
 if __name__ == "__main__":
     unittest.main()
