@@ -216,6 +216,11 @@ MATHLIB_V436_MIGRATION_RULES: list[tuple[str, str]] = [
         "Lean 4 v4.36.0 `dif_pos` / `dif_neg` deprecation: prefer `simp only [h, ↓reduceDIte]` "
         "or `split_ifs` (note `dite_eq_left` / `dite_eq_right` have different argument shapes than `dif_pos`).",
     ),
+    (
+        r"Std\.Symm|symm\.symm|loopless\.irrefl",
+        "Lean 4 v4.36.0 `SimpleGraph` fields: use `symm := fun u v huv => ...` (or `symm u v huv := by ...`) "
+        "and `loopless := fun u h => ...` instead of `symm.symm` / `loopless.irrefl`.",
+    ),
 ]
 
 # Stop-words excluded from dynamic token indexing so queries stay sharp and fast.
@@ -954,6 +959,7 @@ def infer_missing_safe_imports(
         for pat in (
             r"Unknown constant `([^`]+)`",
             r"Unknown identifier `([^`]+)`",
+            r"The environment does not contain `([^`]+)`",
             r"Invalid field `([^`]+)`",
             r"unknown constant '([^']+)'",
             r"unknown identifier '([^']+)'",

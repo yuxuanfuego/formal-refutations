@@ -608,5 +608,25 @@ class TestBridgeProverUnit(unittest.TestCase):
         self.assertIn("import Mathlib.Data.Real.Basic", out)
         self.assertEqual(len(actions), 2)
 
+    def test_std_symm_hint_and_def_repair_prompt_includes_upstream(self) -> None:
+        from pipeline.bridge_prover import DeclSpan, build_bridge_theorem_repair_messages
+        from pipeline.mathlib_search import collect_v436_migration_hints
+
+        hints = collect_v436_migration_hints("⊢ Std.Symm fun u v => ...")
+        self.assertTrue(any("SimpleGraph" in h and "symm" in h for h in hints))
+
+        sp = DeclSpan(kind="def", name="cGraph", start_line=10, end_line=18, text="def cGraph := ...")
+        msgs = build_bridge_theorem_repair_messages(
+            prefix_code="module\npublic import Paper.Main\n",
+            target_span=sp,
+            diagnostics_text="L12: Std.Symm",
+            mathlib_hints="",
+            out_module="Paper.BridgeCheck",
+            attempt=1,
+            upstream_context="def cGraph {m : Nat} := ...",
+        )
+        self.assertIn("Upstream Reference Definitions", msgs[1]["content"])
+        self.assertIn("SINGLE failing def `cGraph`", msgs[1]["content"])
+
 if __name__ == "__main__":
     unittest.main()

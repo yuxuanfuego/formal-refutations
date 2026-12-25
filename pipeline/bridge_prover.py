@@ -604,6 +604,7 @@ def build_bridge_theorem_repair_messages(
     out_module: str,
     attempt: int,
     local_context: str = "",
+    upstream_context: str = "",
     fresh_reset: bool = False,
 ) -> list[dict[str, str]]:
     """Build focused per-theorem repair prompt for a single failing theorem in `BridgeCheck.lean`."""
@@ -637,12 +638,24 @@ def build_bridge_theorem_repair_messages(
             f"```text\\n{numbered}\\n```"
         )
 
-    user_prompt = f"""Repair attempt #{attempt} for the SINGLE failing theorem `{target_span.name}` inside `{out_module}`.
+    is_def_like = target_span.kind not in {"theorem", "lemma"}
+    upstream_block = (
+        f"\n### Upstream Reference Definitions (preserve exact mathematical meaning!)\n{_truncate_text(upstream_context, 6000)}\n"
+        if (is_def_like and upstream_context.strip())
+        else ""
+    )
+    decl_label = f"{target_span.kind} `{target_span.name}`"
+    fidelity_rule = (
+        f"1. Keep the EXACT declaration name `{target_span.name}` and preserve its EXACT mathematical definition from the upstream reference; ONLY fix Lean 4 v4.36.0 syntax, field projections (e.g. `symm` vs `symm.symm`), missing `import Mathlib....` lines, or namespace qualification."
+        if is_def_like
+        else f"1. Keep the EXACT declaration name and theorem statement signature of `{target_span.name}` (do NOT weaken, delete, or rename it!)."
+    )
+    user_prompt = f"""Repair attempt #{attempt} for the SINGLE failing {decl_label} inside `{out_module}`.
 
-Fix ONLY `{target_span.name}` below (you may add small `private theorem`/`private lemma` helpers immediately above `{target_span.name}` if helpful, or leading `import Mathlib....` lines at the top of your snippet which will be hoisted automatically).
+Fix ONLY `{target_span.name}` below (you may add small `private` helpers immediately above `{target_span.name}` if helpful, or leading `import Mathlib....` lines at the top of your snippet which will be hoisted automatically).
 {reset_banner}
 ### Strict Rules
-1. Keep the EXACT declaration name and theorem statement signature of `{target_span.name}` (do NOT weaken, delete, or rename it!).
+{fidelity_rule}
 2. ZERO `sorry`, ZERO `admit`, ZERO `native_decide`, ZERO `bv_decide`, ZERO `set_option`, ZERO `opaque`/`partial`.
 3. If a `simp`/`fin_cases` tactic hit `maxHeartbeats`, replace brute-force `fin_cases` + `simp` with a clean structured proof (e.g. a small helper lemma or `rcases`/`match` without giant `simp` expansion).
 4. Preserve attributes like `@[simp]` and visibility (`private`) if present; place any `/-- ... -/` docstring *before* `@[...]` (public declarations must have `/-- ... -/`; private helpers do not need one). Ensure ZERO unused variables, unused simp args, or unused tactics (`warningAsError = true`).
@@ -654,7 +667,7 @@ Fix ONLY `{target_span.name}` below (you may add small `private theorem`/`privat
 ```
 {hints_block}
 {decl_section}
-{local_block}
+{upstream_block}{local_block}
 ### Context Above `{target_span.name}` in `{out_module}` (for reference only — DO NOT repeat)
 ```lean
 {compact_prefix_context(prefix_code, max_chars=12000)}
@@ -689,6 +702,7 @@ def _repair_bridge_per_theorem(
     temperature: float,
     reasoning_effort: str | None,
     local_context: str = "",
+    upstream_context: str = "",
     max_theorem_iters: int = 5,
     max_theorems_to_fix: int = 30,
     target_only_names: set[str] | None = None,
@@ -714,6 +728,23 @@ def _repair_bridge_per_theorem(
         for _ in range(max_theorems_to_fix):
             out_path.write_text(current_code, encoding="utf-8")
             chk_full = run_lean_check_file(project_dir, rel_file, allow_sorry=False)
+            if not chk_full.ok:
+                auto_imps = infer_missing_safe_imports(chk_full, current_code)
+                if auto_imps:
+                    cand_imp_code = _inject_missing_imports(current_code, auto_imps)
+                    if cand_imp_code != current_code:
+                        out_path.write_text(cand_imp_code, encoding="utf-8")
+                        chk_imp = run_lean_check_file(project_dir, rel_file, allow_sorry=False)
+                        if chk_imp.ok or len(chk_imp.diagnostics) < len(chk_full.diagnostics):
+                            print(
+                                f"      [Bridge Staged] Auto-imported safe Mathlib module(s) {auto_imps} "
+                                f"(diags {len(chk_full.diagnostics)} -> {len(chk_imp.diagnostics)})",
+                                flush=True,
+                            )
+                            current_code = cand_imp_code
+                            chk_full = chk_imp
+                        else:
+                            out_path.write_text(current_code, encoding="utf-8")
             if chk_full.ok:
                 return StagedBridgeOutcome(
                     compiled_ok=True,
@@ -754,7 +785,8 @@ def _repair_bridge_per_theorem(
                         if abs(sp.start_line - d.line) <= 2 or abs(sp.end_line - d.line) <= 1:
                             owner = sp
                             break
-                if owner is not None and owner.kind in {"theorem", "lemma"}:
+                _repairable_kinds = {"theorem", "lemma", "def", "abbrev", "structure", "class", "inductive"}
+                if owner is not None and owner.kind in _repairable_kinds:
                     by_span_name.setdefault(owner.name, []).append(d)
                 elif d in err_diags:
                     unowned_non_theorem_lines.append(d.line)
@@ -762,7 +794,8 @@ def _repair_bridge_per_theorem(
             failing_spans: list[tuple[DeclSpan, list[Any]]] = [
                 (sp, by_span_name[sp.name])
                 for sp in spans
-                if sp.kind in {"theorem", "lemma"} and sp.name in by_span_name
+                if sp.kind in {"theorem", "lemma", "def", "abbrev", "structure", "class", "inductive"}
+                and sp.name in by_span_name
             ]
 
             # Pick the first failing theorem not yet attempted (respecting target_only_names)
@@ -861,6 +894,7 @@ def _repair_bridge_per_theorem(
                     out_module=out_module,
                     attempt=att,
                     local_context=local_context,
+                    upstream_context=upstream_context,
                     fresh_reset=do_fresh_reset,
                 )
                 resp = client.chat(
@@ -1178,6 +1212,9 @@ def run_bridge_prover(
                 temperature=temperature,
                 reasoning_effort=reasoning_effort,
                 local_context=local_context,
+
+                upstream_context=upstream_context,
+
                 max_theorem_iters=max_theorem_iters,
             )
             current_code = st1.code
@@ -1211,6 +1248,9 @@ def run_bridge_prover(
                     temperature=temperature,
                     reasoning_effort=reasoning_effort or "medium",
                     local_context=local_context,
+
+                    upstream_context=upstream_context,
+
                     max_theorem_iters=max_theorem_iters,
                     target_only_names=set(st1.stalled_names),
                     force_fresh_reset=True,
