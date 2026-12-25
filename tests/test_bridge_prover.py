@@ -628,5 +628,23 @@ class TestBridgeProverUnit(unittest.TestCase):
         self.assertIn("Upstream Reference Definitions", msgs[1]["content"])
         self.assertIn("SINGLE failing def `cGraph`", msgs[1]["content"])
 
+    def test_public_import_hoisting_and_upgrade_for_def_repair(self) -> None:
+        from pipeline.bridge_prover import _inject_missing_imports
+        from pipeline.skeleton import hoist_imports
+
+        base = "module\n\npublic import Paper.Main\nimport Mathlib.Tactic.Ring\n\n@[expose] public section\n"
+        snip = "public import Mathlib.Combinatorics.SimpleGraph.Metric\n\ndef f := 1\n"
+        hoisted, body = hoist_imports(base, snip, allow_public_imports=True)
+        self.assertIn("public import Mathlib.Combinatorics.SimpleGraph.Metric", hoisted)
+        self.assertEqual(body, "def f := 1")
+
+        upgraded = _inject_missing_imports(
+            "module\n\nimport Mathlib.Combinatorics.SimpleGraph.Metric\n",
+            ["Mathlib.Combinatorics.SimpleGraph.Metric"],
+            public=True,
+        )
+        self.assertIn("public import Mathlib.Combinatorics.SimpleGraph.Metric", upgraded)
+        self.assertNotIn("\nimport Mathlib.Combinatorics.SimpleGraph.Metric", upgraded)
+
 if __name__ == "__main__":
     unittest.main()

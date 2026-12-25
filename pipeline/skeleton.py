@@ -350,10 +350,18 @@ def prepend_imports_to_snippet(snippet_code: str, modules: list[str]) -> str:
     return "\n".join(header) + "\n" + snippet_code.lstrip("\n")
 
 
-def hoist_imports(file_code: str, snippet_code: str) -> tuple[str, str]:
-    """Extract leading `import` lines from a per-lemma snippet and insert new ones into `file_code`."""
+def hoist_imports(
+    file_code: str, snippet_code: str, *, allow_public_imports: bool = False
+) -> tuple[str, str]:
+    """Extract leading `import` lines from a per-lemma snippet and insert new ones into `file_code`.
+
+    When `allow_public_imports=True` (used for repairing `public` defs/structures inside Lean 4.36
+    `module` files), any `public import M` emitted by the snippet is preserved as `public import M`
+    (upgrading an existing private `import M` if present).
+    """
     snip_lines = snippet_code.splitlines()
-    extracted_mods: list[str] = []
+    private_mods: list[str] = []
+    public_mods: list[str] = []
     body_lines: list[str] = []
     in_header = True
 
@@ -361,9 +369,14 @@ def hoist_imports(file_code: str, snippet_code: str) -> tuple[str, str]:
         s = line.strip()
         if in_header and (not s or (s.startswith("--") and not SUB_START_RE.match(line) and not SUB_END_RE.match(line)) or IMPORT_LINE_RE.match(line)):
             if IMPORT_LINE_RE.match(line):
-                m = re.match(r"^(?:public\s+|private\s+)?import\s+([A-Za-z0-9_.']+)\b", s)
+                m = re.match(r"^(public\s+|private\s+)?import\s+([A-Za-z0-9_.']+)\b", s)
                 if m:
-                    extracted_mods.append(m.group(1))
+                    is_pub = bool(m.group(1) and m.group(1).strip() == "public")
+                    mod = m.group(2)
+                    if allow_public_imports and is_pub:
+                        public_mods.append(mod)
+                    else:
+                        private_mods.append(mod)
             elif body_lines:
                 body_lines.append(line)
         else:
@@ -371,10 +384,39 @@ def hoist_imports(file_code: str, snippet_code: str) -> tuple[str, str]:
             body_lines.append(line)
 
     clean_body = "\n".join(body_lines).strip()
-    if not extracted_mods:
+    if not private_mods and not public_mods:
         return file_code, clean_body
 
-    updated_file, _ = add_private_imports(file_code, extracted_mods)
+    updated_file = file_code
+    if private_mods:
+        updated_file, _ = add_private_imports(updated_file, private_mods)
+    if public_mods:
+        lines = updated_file.splitlines()
+        new_lines: list[str] = []
+        present_pub: set[str] = set()
+        for ln in lines:
+            st = ln.strip()
+            upgraded = False
+            for mod in public_mods:
+                if st == f"public import {mod}":
+                    present_pub.add(mod)
+                elif st == f"import {mod}":
+                    new_lines.append(f"public import {mod}")
+                    present_pub.add(mod)
+                    upgraded = True
+                    break
+            if not upgraded:
+                new_lines.append(ln)
+        to_insert = [f"public import {m}" for m in public_mods if m not in present_pub]
+        if to_insert:
+            last_imp = -1
+            for i, ln in enumerate(new_lines):
+                st = ln.strip()
+                if st.startswith("import ") or st.startswith("public import "):
+                    last_imp = i
+            insert_at = (last_imp + 1) if last_imp != -1 else (1 if new_lines and new_lines[0].strip() == "module" else 0)
+            new_lines = new_lines[:insert_at] + to_insert + new_lines[insert_at:]
+        updated_file = "\n".join(new_lines) + ("\n" if updated_file.endswith("\n") else "")
     return updated_file, clean_body
 
 

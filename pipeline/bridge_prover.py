@@ -215,29 +215,51 @@ def _collect_local_paper_modules(
     return results
 
 
-def _inject_missing_imports(code: str, missing_imports: list[str]) -> str:
-    """Insert safe non-public Mathlib imports after the last existing import line."""
+def _inject_missing_imports(code: str, missing_imports: list[str], *, public: bool = False) -> str:
+    """Insert safe Mathlib imports after the last existing import line (upgrading to `public import` if requested)."""
     if not missing_imports:
         return code
     lines = code.splitlines()
-    existing = {l.strip() for l in lines}
+    upgraded_lines: list[str] = []
+    existing_pub: set[str] = set()
+    existing_any: set[str] = set()
+    target_set = set(missing_imports)
+    for l in lines:
+        s = l.strip()
+        if s.startswith("public import "):
+            mod = s[len("public import "):].strip()
+            existing_pub.add(mod)
+            existing_any.add(mod)
+            upgraded_lines.append(l)
+        elif s.startswith("import "):
+            mod = s[len("import "):].strip()
+            existing_any.add(mod)
+            if public and mod in target_set:
+                upgraded_lines.append(f"public import {mod}")
+                existing_pub.add(mod)
+            else:
+                upgraded_lines.append(l)
+        else:
+            upgraded_lines.append(l)
+
+    prefix = "public import " if public else "import "
     to_add = [
-        f"import {m}"
+        f"{prefix}{m}"
         for m in missing_imports
-        if f"import {m}" not in existing and f"public import {m}" not in existing
+        if (m not in existing_pub if public else m not in existing_any)
     ]
-    if not to_add:
+    if not to_add and upgraded_lines == lines:
         return code
     last_imp = -1
-    for i, l in enumerate(lines):
+    for i, l in enumerate(upgraded_lines):
         s = l.strip()
         if s.startswith("import ") or s.startswith("public import "):
             last_imp = i
     if last_imp == -1:
-        insert_at = 1 if lines and lines[0].strip() == "module" else 0
+        insert_at = 1 if upgraded_lines and upgraded_lines[0].strip() == "module" else 0
     else:
         insert_at = last_imp + 1
-    new_lines = lines[:insert_at] + to_add + lines[insert_at:]
+    new_lines = upgraded_lines[:insert_at] + to_add + upgraded_lines[insert_at:]
     return "\n".join(new_lines) + "\n"
 
 
@@ -731,20 +753,27 @@ def _repair_bridge_per_theorem(
             if not chk_full.ok:
                 auto_imps = infer_missing_safe_imports(chk_full, current_code)
                 if auto_imps:
-                    cand_imp_code = _inject_missing_imports(current_code, auto_imps)
-                    if cand_imp_code != current_code:
-                        out_path.write_text(cand_imp_code, encoding="utf-8")
-                        chk_imp = run_lean_check_file(project_dir, rel_file, allow_sorry=False)
-                        if chk_imp.ok or len(chk_imp.diagnostics) < len(chk_full.diagnostics):
-                            print(
-                                f"      [Bridge Staged] Auto-imported safe Mathlib module(s) {auto_imps} "
-                                f"(diags {len(chk_full.diagnostics)} -> {len(chk_imp.diagnostics)})",
-                                flush=True,
-                            )
-                            current_code = cand_imp_code
-                            chk_full = chk_imp
-                        else:
-                            out_path.write_text(current_code, encoding="utf-8")
+                    improved_imp = False
+                    for use_pub in (False, True):
+                        if use_pub and "public section" not in current_code:
+                            continue
+                        cand_imp_code = _inject_missing_imports(current_code, auto_imps, public=use_pub)
+                        if cand_imp_code != current_code:
+                            out_path.write_text(cand_imp_code, encoding="utf-8")
+                            chk_imp = run_lean_check_file(project_dir, rel_file, allow_sorry=False)
+                            if chk_imp.ok or len(chk_imp.diagnostics) < len(chk_full.diagnostics):
+                                vis = "public " if use_pub else ""
+                                print(
+                                    f"      [Bridge Staged] Auto-imported safe {vis}Mathlib module(s) {auto_imps} "
+                                    f"(diags {len(chk_full.diagnostics)} -> {len(chk_imp.diagnostics)})",
+                                    flush=True,
+                                )
+                                current_code = cand_imp_code
+                                chk_full = chk_imp
+                                improved_imp = True
+                                break
+                    if not improved_imp:
+                        out_path.write_text(current_code, encoding="utf-8")
             if chk_full.ok:
                 return StagedBridgeOutcome(
                     compiled_ok=True,
@@ -930,7 +959,7 @@ def _repair_bridge_per_theorem(
                     continue
 
                 # Hoist any newly requested safe imports cleanly into prefix
-                hoisted_prefix, cand_body = hoist_imports(prefix_text, raw_cand)
+                hoisted_prefix, cand_body = hoist_imports(prefix_text, raw_cand, allow_public_imports=(target_span.kind not in {'theorem', 'lemma'}))
                 pre_lines = hoisted_prefix.splitlines()
                 cand_lines = cand_body.splitlines()
                 test_file_text = "\n".join(pre_lines + cand_lines + closers) + "\n"
@@ -940,7 +969,7 @@ def _repair_bridge_per_theorem(
                 if not chk_pre.ok:
                     missing_imps = infer_missing_safe_imports(chk_pre, test_file_text)
                     if missing_imps:
-                        hoisted_prefix2 = _inject_missing_imports(hoisted_prefix, missing_imps)
+                        hoisted_prefix2 = _inject_missing_imports(hoisted_prefix, missing_imps, public=(target_span.kind not in {'theorem', 'lemma'}))
                         if hoisted_prefix2 != hoisted_prefix:
                             test_file_text2 = "\n".join(hoisted_prefix2.splitlines() + cand_lines + closers) + "\n"
                             prefix_path.write_text(test_file_text2, encoding="utf-8")
