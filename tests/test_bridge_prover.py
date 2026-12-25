@@ -706,5 +706,21 @@ class TestBridgeProverUnit(unittest.TestCase):
         self.assertFalse(is_t2)
 
 
+
+    def test_nat_lattice_auto_import_and_hint_for_sinf_ssup(self) -> None:
+        from types import SimpleNamespace
+        from pipeline.mathlib_search import collect_v436_migration_hints, infer_missing_safe_imports
+
+        msg = "failed to synthesize instance\n  SupSet ℕ"
+        notes = collect_v436_migration_hints(msg)
+        self.assertTrue(any("Mathlib.Data.Nat.Lattice" in n for n in notes))
+        chk = SimpleNamespace(
+            diagnostics=[SimpleNamespace(message=msg, line=1, col=1)],
+            combined_output=msg,
+        )
+        mods = infer_missing_safe_imports(chk, "def f : ℕ := sSup ∅\n")
+        self.assertIn("Mathlib.Data.Nat.Lattice", mods)
+
+
 if __name__ == "__main__":
     unittest.main()

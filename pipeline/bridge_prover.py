@@ -1264,7 +1264,7 @@ def run_bridge_prover(
         resp = client.chat(
             init_msgs,
             temperature=temperature,
-            max_tokens=32768,
+            max_tokens=49152,
             reasoning_effort=init_eff,
             progress_label="bridge#init",
         )

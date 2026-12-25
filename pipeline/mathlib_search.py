@@ -241,6 +241,13 @@ MATHLIB_V436_MIGRATION_RULES: list[tuple[str, str]] = [
         "Use `decide +revert`, or lift the finite check into a closed `private lemma` with explicit `∀` "
         "quantifiers (or a pure-`Nat` bitmask `Bool` checker discharged by `by decide`).",
     ),
+    (
+        r"InfSet\s+(?:ℕ|Nat)|SupSet\s+(?:ℕ|Nat)|ConditionallyCompleteLinearOrderBot\s+(?:ℕ|Nat)",
+        "Mathlib v4.36.0 `sInf` / `sSup` on `ℕ`: `InfSet ℕ` and `SupSet ℕ` live in `Mathlib.Data.Nat.Lattice` "
+        "(and `Set.ncard` lives in `Mathlib.Data.Set.Card`). ALWAYS `public import Mathlib.Data.Nat.Lattice` "
+        "so `sInf`/`sSup` work verbatim with `Nat.sInf_le`, `Nat.sInf_mem`, `csSup_le`, `le_csSup` — NEVER "
+        "hand-craft custom `@InfSet.sInf ℕ ⟨...⟩` or `@SupSet.sSup ℕ ⟨...⟩` instances!",
+    ),
 ]
 
 # Stop-words excluded from dynamic token indexing so queries stay sharp and fast.
@@ -975,6 +982,11 @@ def infer_missing_safe_imports(
                     if at_col or in_tac_pos:
                         if "unknown tactic" in msg_lower or f"`{tac}`" in msg or f"'{tac}'" in msg:
                             _add(mod)
+
+        if re.search(r"(?:InfSet|SupSet|ConditionallyCompleteLinearOrderBot)\s+(?:ℕ|Nat)", msg):
+            _add("Mathlib.Data.Nat.Lattice")
+        if "Set.ncard" in msg or "`ncard`" in msg:
+            _add("Mathlib.Data.Set.Card")
 
         for pat in (
             r"Unknown constant `([^`]+)`",
