@@ -207,7 +207,7 @@ def _collect_local_paper_modules(
     results: list[tuple[str, str, str]] = []
     for p in sorted(mod_dir.rglob("*.lean")):
         rel = str(p.relative_to(project_dir))
-        if rel == exclude_rel:
+        if rel == exclude_rel or p.name.startswith("_"):
             continue
         stem = p.relative_to(project_dir).with_suffix("")
         mod_name = ".".join(stem.parts)
