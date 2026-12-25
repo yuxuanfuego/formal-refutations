@@ -819,7 +819,7 @@ def _repair_bridge_per_theorem(
                         if cand_imp_code != current_code:
                             out_path.write_text(cand_imp_code, encoding="utf-8")
                             chk_imp = run_lean_check_file(project_dir, rel_file, allow_sorry=False)
-                            if chk_imp.ok or len(chk_imp.diagnostics) < len(chk_full.diagnostics):
+                            if chk_imp.ok or (chk_imp.returncode != 124 and chk_imp.diagnostics and len(chk_imp.diagnostics) < len(chk_full.diagnostics)):
                                 vis = "public " if use_pub else ""
                                 print(
                                     f"      [Bridge Staged] Auto-imported safe {vis}Mathlib module(s) {auto_imps} "
