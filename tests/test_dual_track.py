@@ -1462,5 +1462,34 @@ class TestDualTrackEndToEndLean(unittest.TestCase):
         rep_msgs = build_skeleton_repair_messages(paper, {"items": []}, "-- skel", "diag", "", 1)
         self.assertIn("NEVER invent or guess new unverified", rep_msgs[1]["content"])
 
+    def test_explore_round2_includes_obstruction_diagnosis_and_incidence_families(self) -> None:
+        from pipeline.explorer import ExplorationRound, build_paper_explore_round_messages
+
+        prior = [
+            ExplorationRound(
+                round_idx=1,
+                ok=True,
+                signal="no_counterexample_yet",
+                duration_sec=2.0,
+                code="print(1)",
+                output="BEST_VALID n=8 margin=0\nSTATUS: NO_COUNTEREXAMPLE_YET\n",
+                script_path="explore_r1.py",
+                repairs_used=0,
+            )
+        ]
+        msgs = build_paper_explore_round_messages(
+            target_title="Test Claim",
+            target_statement="For all G, P(G) -> Q(G).",
+            definitions="G is a finite graph.",
+            round_idx=2,
+            max_rounds=5,
+            prior_rounds=prior,
+        )
+        content = msgs[1]["content"]
+        self.assertIn("small-regime mathematical obstructions", content)
+        self.assertIn("incidence-graph", content)
+        self.assertIn("Hub + Guard", content)
+
+
 if __name__ == "__main__":
     unittest.main()
