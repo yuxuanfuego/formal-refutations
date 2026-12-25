@@ -1489,6 +1489,7 @@ class TestDualTrackEndToEndLean(unittest.TestCase):
         self.assertIn("small-regime mathematical obstructions", content)
         self.assertIn("incidence-graph", content)
         self.assertIn("Hub + Guard", content)
+        self.assertIn("Avoid boundary-saturation traps", content)
 
 
 if __name__ == "__main__":
