@@ -7,6 +7,7 @@ import json
 import os
 import re
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -328,20 +329,41 @@ def _run_subprocess_filebacked(
     env: dict[str, str],
     timeout: int = 300,
 ) -> tuple[int, str]:
-    """Run a subprocess writing combined output to a temporary file (prevents pipe deadlocks)."""
+    """Run a subprocess writing combined output to a temporary file (prevents pipe deadlocks).
+
+    Runs in its own process group (`start_new_session=True`) and kills the entire group on
+    timeout so child `lean` processes are never leaked as RAM-consuming orphans.
+    """
     with tempfile.TemporaryFile(mode="w+", encoding="utf-8", errors="replace") as logf:
-        proc = subprocess.run(
+        proc = subprocess.Popen(
             cmd,
             cwd=str(cwd),
             env=env,
             stdin=subprocess.DEVNULL,
             stdout=logf,
             stderr=subprocess.STDOUT,
-            timeout=timeout,
-            check=False,
+            start_new_session=True,
         )
+        try:
+            rc = proc.wait(timeout=timeout)
+        except subprocess.TimeoutExpired:
+            try:
+                os.killpg(proc.pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+            try:
+                proc.wait(timeout=5)
+            except Exception:
+                pass
+            logf.seek(0)
+            partial = logf.read()
+            timeout_msg = (
+                f"error: command timed out after {timeout}s (likely exponential kernel/Finset.univ reduction; "
+                "killed process group).\n"
+            )
+            return 124, (partial + ("\n" if partial and not partial.endswith("\n") else "") + timeout_msg)
         logf.seek(0)
-        return proc.returncode, logf.read()
+        return rc, logf.read()
 
 
 def run_lean_check_file(

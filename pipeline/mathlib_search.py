@@ -242,6 +242,15 @@ MATHLIB_V436_MIGRATION_RULES: list[tuple[str, str]] = [
         "quantifiers (or a pure-`Nat` bitmask `Bool` checker discharged by `by decide`).",
     ),
     (
+        r"timed out after \d+s",
+        "Lean elaboration/kernel timeout (2^N Finset.univ explosion pitfall): NEVER trigger kernel `isDefEq` "
+        "on `Finset.univ : Finset (Finset (Fin N))` or `Finset.univ.filter ...` for N >= 16 (2^N subsets "
+        "exhausts RAM!). For example, when using a theorem whose statement mentions a `dite` over "
+        "`(Finset.univ.filter P).Nonempty`, do NOT rewrite with a separately constructed `hfamily` whose "
+        "`DecidablePred` instance might differ (use `split_ifs at h with hne` instead!), or derive the "
+        "cardinality bound directly from `maxObs` / smaller already-proved lemmas without unfolding `Finset.univ`.",
+    ),
+    (
         r"InfSet\s+(?:ℕ|Nat)|SupSet\s+(?:ℕ|Nat)|ConditionallyCompleteLinearOrderBot\s+(?:ℕ|Nat)",
         "Mathlib v4.36.0 `sInf` / `sSup` on `ℕ`: `InfSet ℕ` and `SupSet ℕ` live in `Mathlib.Data.Nat.Lattice` "
         "(and `Set.ncard` lives in `Mathlib.Data.Set.Card`). ALWAYS `public import Mathlib.Data.Nat.Lattice` "
