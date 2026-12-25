@@ -680,5 +680,31 @@ class TestBridgeProverUnit(unittest.TestCase):
         self.assertIn("Finset.powersetCard", LEAN4_V436_SYSTEM_RULES)
 
 
+
+    def test_detect_truncated_bridge_tail_preserves_clean_prefix(self) -> None:
+        from pipeline.bridge_prover import detect_truncated_bridge_tail
+
+        truncated = (
+            "namespace GoogleVerbatim\n"
+            "theorem ok_thm : True := trivial\n\n"
+            "/-- Incomplete doc --/\n"
+            "theorem broken_tail (k : ℕ) :\n"
+            "    GoogleVer\n"
+        )
+        is_t, prefix, reason = detect_truncated_bridge_tail(truncated)
+        self.assertTrue(is_t)
+        self.assertIn("broken_tail", reason)
+        self.assertIn("theorem ok_thm : True := trivial", prefix)
+        self.assertNotIn("broken_tail", prefix)
+
+        complete = (
+            "namespace GoogleVerbatim\n"
+            "theorem ok_thm : True := trivial\n"
+            "end GoogleVerbatim\n"
+        )
+        is_t2, _, _ = detect_truncated_bridge_tail(complete)
+        self.assertFalse(is_t2)
+
+
 if __name__ == "__main__":
     unittest.main()

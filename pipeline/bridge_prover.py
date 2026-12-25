@@ -1104,6 +1104,87 @@ def _repair_bridge_per_theorem(
 # ---------------- Main Automated Bridge Prover ----------------
 
 
+
+def detect_truncated_bridge_tail(code: str, finish_reason: str | None = None) -> tuple[bool, str, str]:
+    """Detect if a generated BridgeCheck.lean file was truncated mid-declaration.
+
+    Returns `(is_truncated, clean_prefix, reason)`. When truncated, `clean_prefix` drops
+    only the incomplete trailing declaration while preserving all preceding valid code.
+    """
+    decls = parse_top_level_decls(code)
+    lines = code.splitlines()
+    if not decls:
+        return (finish_reason == "length"), code, "empty or truncated before first declaration"
+    last = decls[-1]
+    last_body = "\n".join(lines[last.start_line - 1 : last.end_line])
+    has_assign = ":=" in last_body or re.search(r"\bwhere\b", last_body) is not None
+    unclosed_ns = (
+        len(re.findall(r"^\s*namespace\s+", code, flags=re.MULTILINE))
+        > len(re.findall(r"^\s*end\s+", code, flags=re.MULTILINE))
+    )
+    if (not has_assign) or (finish_reason == "length" and unclosed_ns):
+        cut_idx = max(0, last.start_line - 1)
+        # Also trim any immediately preceding docstring belonging to the truncated decl
+        while cut_idx > 0 and (
+            lines[cut_idx - 1].strip() == ""
+            or lines[cut_idx - 1].strip().startswith(("/--", "--", "-/", "@["))
+        ):
+            if lines[cut_idx - 1].strip().startswith("/--"):
+                cut_idx -= 1
+                break
+            cut_idx -= 1
+        prefix = "\n".join(lines[:cut_idx]).rstrip() + "\n"
+        reason = (
+            f"trailing declaration `{last.name}` (L{last.start_line}..{last.end_line}) is incomplete/truncated"
+            if not has_assign
+            else f"response hit finish_reason=length with unclosed namespace at `{last.name}`"
+        )
+        return True, prefix, reason
+    return False, code, ""
+
+
+def build_bridge_tail_completion_messages(
+    *,
+    clean_prefix: str,
+    local_context: str,
+    upstream_context: str,
+    target_decls: list[str],
+    out_module: str,
+    extra_instructions: str = "",
+) -> list[dict[str, str]]:
+    """Prompt the model to output ONLY the missing tail theorems after a truncated BridgeCheck prefix."""
+    tail_excerpt = "\n".join(clean_prefix.splitlines()[-110:])
+    decl_names = [d.name for d in parse_top_level_decls(clean_prefix)]
+    targets_str = ", ".join(f"`{t}`" for t in target_decls) if target_decls else "(all target decls)"
+    extra_block = f"\n### Additional Bridge Goals\n{extra_instructions.strip()}\n" if extra_instructions.strip() else ""
+    return [
+        {
+            "role": "system",
+            "content": (
+                "You are a Lean 4.36.0 bridge-completion engineer. The earlier generation of "
+                f"`{out_module}` was truncated near the end, while the prefix already compiles cleanly. "
+                "Output ONLY a single ```lean ... ``` block containing the REMAINING definitions/theorems "
+                "to append directly after the prefix (do NOT repeat `module`, `import`, `namespace`, or "
+                "already-defined declarations; DO include closing `end <Namespace>` if a namespace is open). "
+                "Zero `sorry`, zero `native_decide`, standard axioms only, camelCase defs with docstrings."
+            ),
+        },
+        {
+            "role": "user",
+            "content": (
+                f"Continue `{out_module}` directly after the verified prefix below.\n\n"
+                f"### Already-Defined Declarations in Prefix\n{decl_names}\n\n"
+                f"### Target Upstream Declarations\n{targets_str}\n"
+                f"{extra_block}\n"
+                f"### Local Project Theorem Signatures (`Paper.Main`)\n```lean\n{local_context[:14000]}\n```\n\n"
+                f"### Tail of Existing Prefix (append directly after this)\n```lean\n{tail_excerpt}\n```\n\n"
+                "Write ONLY the remaining Lean theorems/helpers needed to complete the bridge and prove the final "
+                "target refutation/equivalence theorem (plus closing `end ...` if needed). Keep proofs concise and direct."
+            ),
+        },
+    ]
+
+
 def run_bridge_prover(
     *,
     project_dir: Path,
@@ -1188,8 +1269,43 @@ def run_bridge_prover(
             progress_label="bridge#init",
         )
         current_code = extract_code_block(resp["content"], lang="lean").strip() + "\n"
+        init_finish_reason = resp.get("finish_reason")
+    if resume:
+        init_finish_reason = None
 
     local_context = extract_compact_local_context(local_modules)
+    is_trunc, clean_prefix, trunc_reason = detect_truncated_bridge_tail(
+        current_code, finish_reason=init_finish_reason
+    )
+    if is_trunc:
+        print(
+            f"      [Bridge Tail Completion] Detected {trunc_reason}; completing remaining theorems from clean prefix ({len(clean_prefix)} chars) ...",
+            flush=True,
+        )
+        tail_msgs = build_bridge_tail_completion_messages(
+            clean_prefix=clean_prefix,
+            local_context=local_context,
+            upstream_context=upstream_context,
+            target_decls=list(target_decls or []),
+            out_module=out_module,
+            extra_instructions=extra_instructions,
+        )
+        tail_resp = client.chat(
+            tail_msgs,
+            temperature=temperature,
+            max_tokens=32768,
+            reasoning_effort=eff,
+            progress_label="bridge#complete_tail",
+        )
+        tail_code = extract_code_block(tail_resp["content"], lang="lean").strip()
+        if tail_code:
+            # Strip any accidentally repeated module/import header lines from continuation
+            tail_lines = [
+                ln for ln in tail_code.splitlines()
+                if not re.match(r"^\s*(?:module|@\[expose\]\s+public\s+section|(?:public\s+)?import\s+)", ln)
+            ]
+            current_code = clean_prefix.rstrip() + "\n\n" + "\n".join(tail_lines).strip() + "\n"
+
     best_code = current_code
     best_diag_count = 10**9
     compiled_ok = False
