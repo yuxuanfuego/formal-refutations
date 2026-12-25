@@ -184,7 +184,7 @@ def _try_sublemma_decomposition(
     client: MiniMaxClient,
     scratch_dir: Path,
     temperature: float | None,
-    max_sub_iters: int = 5,
+    max_sub_iters: int = 6,
 ) -> tuple[bool, str, int, int]:
     """v0.5 Automatic Sub-Lemma Decomposition for long/stalled/truncated proofs.
 
@@ -444,7 +444,7 @@ def _try_sublemma_decomposition(
                 ),
                 temperature=temperature,
                 max_tokens=24576,
-                reasoning_effort=_eff(client, "medium"),
+                reasoning_effort=_eff(client, "high" if satt >= 3 else "medium"),
                 progress_label=f"{item_id}#{sub.item_id}#rep{satt}",
             )
             used_tokens += int(rep_sub.get("call_tokens") or 0)
@@ -452,10 +452,141 @@ def _try_sublemma_decomposition(
             if nc.strip():
                 sub_cand = nc
 
+        # Preserve already-proved sibling sub-lemmas: grant 1 high-effort fresh-restart pass
+        # on a stalled sub-lemma before rolling back the whole decomposition.
+        if not sub_proved:
+            print(
+                f"          [Sub {sub_idx}/{len(sub_slots)}] Fresh-restarting stalled `{sub.decl_name}` "
+                f"(preserving {sub_idx - 1} proved sub-lemma(s)) ...",
+                flush=True,
+            )
+            restart_ctx = (
+                f"{sub_best_ctx}\n\n"
+                f"### Previous Strategy Stalled on `{sub.decl_name}` — Switch Proof Strategy\n"
+                f"The previous attempt failed with:\n{sub_best_diag[:2200]}\n"
+                f"Do NOT repeat the same failing tactic chain. Switch to a cleaner strategy "
+                f"(e.g., pure-`ℕ` pos/neg-split `Bool` bisection certificate + `by decide` for "
+                f"tight real-interval inequalities, or local `private def` + `private lemma` "
+                f"helpers directly above `{sub.decl_name}` inside this sub-slot)."
+            )
+            fr_resp = client.chat(
+                build_sublemma_prove_messages(
+                    paper,
+                    working_file,
+                    item_id,
+                    sub.item_id,
+                    sub.decl_name,
+                    sub.block_text,
+                    restart_ctx,
+                    lib_name=lib_name,
+                ),
+                temperature=temperature,
+                max_tokens=32768,
+                reasoning_effort=_eff(client, "high"),
+                progress_label=f"{item_id}#{sub.item_id}#fresh1",
+            )
+            used_tokens += int(fr_resp.get("call_tokens") or 0)
+            sub_cand = extract_code_block(fr_resp["content"], lang="lean")
+            fr_best_cand = sub_cand
+            fr_best_diag = ""
+            fr_best_ctx = sub_best_ctx
+            fr_best_n = 10**9
+            for fatt in range(1, 5):
+                cur_diag_n = 10**6
+                next_item_block, sub_imps, sub_issues, sub_bad_imps = splice_sub_proof(
+                    working_item_block,
+                    sub.item_id,
+                    sub_cand,
+                    locked_decl_name=sub.decl_name,
+                    locked_signature_norm=sub.signature_norm,
+                )
+                if sub_issues or next_item_block is None:
+                    sub_diag = "### Sub-Lemma Validation Errors\n" + "\n".join(f"- {m}" for m in sub_issues)
+                    sub_ctx = format_grounding_context([], sub_bad_imps)
+                    cur_diag_n = 10**5 + len(sub_issues)
+                else:
+                    file_with_imps, _ = add_private_imports(working_file, sub_imps)
+                    spliced_sub, sp_issues, _ = splice_item_proof(
+                        file_with_imps,
+                        item_id,
+                        next_item_block,
+                        locked_decl_name=locked_decl,
+                        locked_signature_norm=locked_sig,
+                        enforce_signature_lock=True,
+                        allow_sorry=True,
+                    )
+                    if sp_issues or spliced_sub is None:
+                        sub_diag = "\n".join(f"- {m}" for m in sp_issues)
+                        sub_ctx = extra_ctx
+                        cur_diag_n = 10**5 + len(sp_issues)
+                    else:
+                        main_lean_path.write_text(spliced_sub, encoding="utf-8")
+                        chk_sub = run_lean_check_file(project_dir, rel_file, allow_sorry=True)
+                        spliced_sub, chk_sub, sub_cand, _ = _run_auto_import_recovery(
+                            project_dir=project_dir,
+                            rel_file=rel_file,
+                            spliced=spliced_sub,
+                            chk=chk_sub,
+                            candidate=sub_cand,
+                            log_prefix=f"          [{sub.item_id} Fresh {fatt}/4]",
+                        )
+                        if chk_sub.ok:
+                            working_file = spliced_sub
+                            slot_upd = next(
+                                (s for s in parse_item_slots(working_file) if s.item_id == item_id),
+                                None,
+                            )
+                            working_item_block = slot_upd.block_text if slot_upd else next_item_block
+                            sub_proved = True
+                            print(
+                                f"          [Sub {sub_idx}/{len(sub_slots)}] PROVED `{sub.decl_name}` "
+                                f"after fresh restart (Fresh {fatt}/4, {chk_sub.duration_sec}s)",
+                                flush=True,
+                            )
+                            break
+                        cur_diag_n = len(chk_sub.diagnostics) or 1
+                        sub_diag = format_diagnostics_for_llm(chk_sub, spliced_sub)
+                        dh, ms = resolve_compiler_unknowns(chk_sub.combined_output)
+                        mh = collect_v436_migration_hints(chk_sub.combined_output)
+                        sub_ctx = format_grounding_context(dh, ms, migration_notes=mh)
+                if cur_diag_n <= fr_best_n:
+                    fr_best_n = cur_diag_n
+                    fr_best_cand = sub_cand
+                    fr_best_diag = sub_diag
+                    fr_best_ctx = sub_ctx
+                    repair_cand, repair_diag, repair_ctx = sub_cand, sub_diag, sub_ctx
+                else:
+                    repair_cand, repair_diag, repair_ctx = fr_best_cand, fr_best_diag, fr_best_ctx
+                if fatt == 4:
+                    break
+                rep_fr = client.chat(
+                    build_sublemma_repair_messages(
+                        paper,
+                        working_file,
+                        item_id,
+                        sub.item_id,
+                        sub.decl_name,
+                        sub.block_text,
+                        repair_cand,
+                        repair_diag,
+                        repair_ctx,
+                        fatt,
+                        lib_name=lib_name,
+                    ),
+                    temperature=temperature,
+                    max_tokens=32768,
+                    reasoning_effort=_eff(client, "high"),
+                    progress_label=f"{item_id}#{sub.item_id}#frep{fatt}",
+                )
+                used_tokens += int(rep_fr.get("call_tokens") or 0)
+                nc = extract_code_block(rep_fr["content"], lang="lean")
+                if nc.strip():
+                    sub_cand = nc
+
         if not sub_proved:
             main_lean_path.write_text(baseline_code, encoding="utf-8")
             print(
-                f"        [Decompose] Sub-lemma `{sub.decl_name}` failed after {max_sub_iters} attempts; rolling back.",
+                f"        [Decompose] Sub-lemma `{sub.decl_name}` failed after {max_sub_iters}+4 attempts; rolling back.",
                 flush=True,
             )
             return False, baseline_code, used_tokens, len(sub_slots)

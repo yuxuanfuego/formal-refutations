@@ -541,5 +541,33 @@ class TestBridgeProverUnit(unittest.TestCase):
         notes2 = collect_v436_migration_hints("Type mismatch ... isCompact_univ_pi ... isCompact_univ")
         self.assertTrue(any("isCompact_univ_pi (fun _ => isCompact_Icc)" in n for n in notes2))
 
+    def test_prompts_include_pure_nat_and_finite_bool_kernel_guidance(self) -> None:
+        from pipeline.prompts import LEAN4_V436_SYSTEM_RULES, build_item_decompose_messages
+        from pipeline.ingest import IngestedPaper
+
+        self.assertIn("pure-`ℕ`", LEAN4_V436_SYSTEM_RULES)
+        self.assertIn("pos : ℕ", LEAN4_V436_SYSTEM_RULES)
+        self.assertIn("computable `Bool` functions on `Fin n`", LEAN4_V436_SYSTEM_RULES)
+        paper = IngestedPaper(
+            paper_id="test_paper",
+            title="Test",
+            authors=["Tester"],
+            source_type="tex",
+            source_ref="test.tex",
+            arxiv_id="",
+            arxiv_version="",
+            source_dir=Path("/tmp"),
+            source_files=[],
+            raw_text="Test",
+            outline_items=[],
+            outline_markdown="",
+        )
+        msgs = build_item_decompose_messages(
+            paper, None, "module", "lem_1", "foo", "theorem foo : True := by sorry", "err", ""
+        )
+        self.assertIn("private def", msgs[1]["content"])
+        self.assertIn("2 to 6", msgs[1]["content"])
+
+
 if __name__ == "__main__":
     unittest.main()
