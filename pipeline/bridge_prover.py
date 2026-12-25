@@ -892,6 +892,9 @@ def _repair_bridge_per_theorem(
 
             best_cand = target_span.text
             best_diag_n = len(span_diags) or 1
+            best_first_err_rel = (
+                min((max(0, d.line - target_span.start_line) for d in span_diags), default=0)
+            )
             best_diag_str = span_diag_text
             best_hints = span_mathlib_hints
             best_start_line = target_span.start_line
@@ -1041,14 +1044,26 @@ def _repair_bridge_per_theorem(
                 except Exception:
                     pass
 
+                active_diags = cand_diags if cand_diags else list(chk_pre.diagnostics)
+                cand_first_err_rel = min(
+                    (max(0, d.line - cand_start) for d in active_diags),
+                    default=0,
+                )
+                advanced_past_blocker = cand_first_err_rel > best_first_err_rel
                 print(
                     f"        [{target_span.name} Att {att}/{max_theorem_iters}] FAILED "
-                    f"({n_d} diags, best={best_diag_n}, {chk_pre.duration_sec:.2f}s)",
+                    f"({n_d} diags, first_rel=+{cand_first_err_rel}, best={best_diag_n}@+{best_first_err_rel}, "
+                    f"{chk_pre.duration_sec:.2f}s)",
                     flush=True,
                 )
-                last_strictly_improved = n_d < best_diag_n
-                if n_d <= best_diag_n:
+                last_strictly_improved = (
+                    advanced_past_blocker
+                    or (cand_first_err_rel == best_first_err_rel and n_d < best_diag_n)
+                    or (n_d < best_diag_n)
+                )
+                if do_fresh_reset or advanced_past_blocker or n_d <= best_diag_n:
                     best_diag_n = n_d
+                    best_first_err_rel = cand_first_err_rel
                     best_cand = cand_body
                     best_start_line = cand_start
                     best_diag_str = d_str
