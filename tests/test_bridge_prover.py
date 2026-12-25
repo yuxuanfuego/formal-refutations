@@ -751,7 +751,7 @@ class TestBridgeProverUnit(unittest.TestCase):
             hung = _bisect_hanging_decl(Path(td), "Paper/BridgeCheck.lean", code, decls, timeout_per_probe=10)
         self.assertIsNotNone(hung)
         self.assertEqual(hung.name, "slow_thm")
-        self.assertTrue(all("theorem fast_thm" in txt for txt in seen_prefixes))
+        self.assertTrue(len(seen_prefixes) >= 2 and all("theorem fast_thm" in txt for txt in seen_prefixes[1:]))
 
     def test_hanging_theorem_repair_measures_prefix_baseline_and_accepts_fix(self) -> None:
         import tempfile

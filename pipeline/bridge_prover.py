@@ -749,6 +749,12 @@ def _bisect_hanging_decl(
     tmp_rel = str(Path(rel_file).with_name("_BridgeTimeoutProbe.lean"))
     tmp_path = project_dir / tmp_rel
     try:
+        # Warm up `.olean` OS page cache once before bisecting (a prior killed OOM/timeout run can
+        # evict Mathlib `.olean` pages from RAM, causing the very first probe to stall on disk I/O).
+        hdr_end = max(0, candidates[0].start_line - 1)
+        hdr_closers = compute_open_end_closers(code, candidates[0].start_line)
+        tmp_path.write_text("\n".join(lines[:hdr_end] + hdr_closers) + "\n", encoding="utf-8")
+        run_lean_check_file(project_dir, tmp_rel, allow_sorry=True, timeout=60)
         while lo <= hi:
             mid = (lo + hi) // 2
             end_ln = candidates[mid].end_line
