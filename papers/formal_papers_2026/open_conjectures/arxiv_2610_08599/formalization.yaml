@@ -5,34 +5,32 @@ project:
   name: "arxiv_2610_08599"
   library: "Paper"
   toolchain: "leanprover/lean4:v4.36.0"
-  description: "Pure-Mathlib v4.36.0 formal refutation of Conjecture 5.5 (Dilworth-number multiplicity bound for nontrivial distance signless Laplacian eigenvalues of connected C-graphs) in Mandal and Manna (arXiv:2610.08599v1), which google-deepmind/formal-papers-2026 left as an unproved open conjecture (Papers.arxiv_2610_08599.ConjDQDilworth). Our blind v0.6.3 dual-track pipeline (MiniMax-M4 + explore.py, zero Google leakage) discovered the strictly minimal 8-vertex threshold C-graph counterexample G = C(1,1,1,1,1,1,1,1) in 0.012s: T^Q(G) = empty, dilworthNumber(G) = 1 (total vicinal chain), while eigenvalue 8 of D^Q(G) has two explicit linearly independent integer eigenvectors v = (-1,-1,1,1,0,0,0,0) and w = (0,0,0,2,-1,1,-1,1), giving mult(8) >= 2 > 1 = dilworthNumber(G). Paper/Main.lean (570 lines, 12/14 lemmas proved autonomously by MiniMax-M4) formalizes the refutation and twin-quotient multiplicity; Paper/BridgeCheck.lean (1,093 lines) mirrors Google DeepMind's exact PaperLib and Papers.arxiv_2610_08599.ConjDQDilworth definitions verbatim, proves not_googleConjDQDilworth, proves the universal equitable-partition spectral factorization theorem, and establishes ConjDQDilworth for all m = 2 C-graphs; Paper/Minimality.lean (929 lines) proves strict order-8 minimality over all 63 connected C-graphs with n <= 7 vertices and uniqueness of C(1,1,1,1,1,1,1,1) among all 127 connected C-graphs with n <= 8 vertices inside Lean 4's pure kernel."
+  description: "100% autonomous pure-Mathlib v4.36.0 formal refutation of Conjecture 5.5 (Dilworth-number multiplicity bound for nontrivial distance signless Laplacian eigenvalues of connected C-graphs) in Mandal and Manna (arXiv:2610.08599v1), which google-deepmind/formal-papers-2026 left as an unproved open conjecture (Papers.arxiv_2610_08599.ConjDQDilworth). Our blind dual-track pipeline (MiniMax-M4 + explore.py, zero Google leakage) discovered the 8-vertex threshold C-graph counterexample G = C(1,1,1,1,1,1,1,1) in 0.012s: T^Q(G) = empty, dilworthNumber(G) = 1 (total vicinal chain), while eigenvalue 8 of D^Q(G) has two explicit linearly independent integer eigenvectors v = (-1,-1,1,1,0,0,0,0) and w = (0,0,0,2,-1,1,-1,1), giving mult(8) >= 2 > 1 = dilworthNumber(G). Both Paper/Main.lean (549 lines, 14/14 lemmas) and Paper/BridgeCheck.lean (610 lines, verbatim mirror of Google DeepMind's PaperLib and Papers.arxiv_2610_08599 proving GoogleUpstream.google_conjDQDilworth_false and GoogleVerbatim.googleVerbatim_conjDQDilworth_false) were authored, repaired, and verified 100% autonomously by MiniMax-M4."
 
 sources:
-  - title: "The Distance Laplacian and Distance Signless Laplacian Spectra of C-Graphs"
+  - title: "Distance signless Laplacian spectrum of cographs"
     type: "arxiv"
     ref: "https://arxiv.org/abs/2610.08599v1"
     arxiv_id: "2610.08599"
     arxiv_version: "v1"
     authors:
-      - "Santanu Mandal"
+      - "Satyabrata Mandal"
       - "Pallabi Manna"
 
 automation:
-  pipeline: "lean4-math-agent/pipeline/verify_paper.py"
+  pipeline: "formal-refutations/pipeline/verify_paper.py"
   mode: "staged_refutation"
-  timestamp_utc: "2026-12-17T10:15:26Z"
+  timestamp_utc: "2026-12-25T13:49:00Z"
   methods:
     - method: "autonomous"
       models:
         - "MiniMax-M4"
-    - method: "agent-assisted"
-      models:
-        - "Antigravity"
+      notes: "100% autonomous end-to-end by MiniMax-M4 (0 hand-written Lean proof lines): blind counterexample discovery, all 14/14 staged items in Paper/Main.lean (549 lines), and 100% of Paper/BridgeCheck.lean (610 lines, mirroring all upstream Google/PaperLib definitions verbatim and proving ¬ ConjDQDilworth)."
 
 status:
   audit_passed: true
   sorry_count: 0
-  checked_declarations: 62
+  checked_declarations: 48
   staged_items_proved: 14
   staged_items_total: 14
   axioms:
@@ -42,7 +40,7 @@ status:
 
 fidelity:
   overall_verdict: "aligned"
-  summary: "Every definition (cGraph, blockDegree, blockTransmission, distSignlessLapTrivialSet, SimpleGraph.dist/transmission/distSignlessLapMatrix, vicinalLE/NeighborDominates, VicinalPoset, Order.antichainWidth, dilworthNumber, ConjDQDilworth) is mirrored verbatim from Google DeepMind's PaperLib and formal-papers-2026/arxiv/2610.08599 in Paper/BridgeCheck.lean, which proves not_googleConjDQDilworth directly from Paper/Main.lean. Paper/Minimality.lean further proves strict order-8 minimality (conjDQDilworth_of_card_le_seven, 63 graphs) and uniqueness up to order 8 (unique_counterexample_of_card_le_eight, 127 graphs) via pure-kernel integer Bezout certificates (zero native_decide/bv_decide). All 62 checked declarations pass 5-stage KernelCheck (hygiene=OK, standard axioms only) and all 15 official Lean/Batteries linters (481 decls, 0 issues)."
+  summary: "Every upstream definition (cGraph, blockDegree, blockTransmission, distSignlessLapTrivialSet, SimpleGraph.dist/transmission/distanceMatrix/transmissionMatrix/distSignlessLapMatrix, NeighborDominates/vicinalLE, vicinalPreorder, VicinalVertex, VicinalPoset, Order.antichainWidth, dilworthNumber, ConjDQDilworth) is mirrored verbatim from Google DeepMind's PaperLib and formal-papers-2026/arxiv/2610.08599 in Paper/BridgeCheck.lean, which proves GoogleUpstream.google_conjDQDilworth_false and GoogleVerbatim.googleVerbatim_conjDQDilworth_false (¬ ConjDQDilworth) and bridges every Paper/Main.lean witness definition. All 48 checked declarations pass 5-stage KernelCheck (hygiene=OK, standard axioms only, zero native_decide/bv_decide) and all 15 official Lean/Batteries linters (239 decls, 0 issues)."
 
 review:
   status: "agent-reviewed"

@@ -101,8 +101,6 @@ noncomputable def quotientMatrix {V κ : Type*} [Fintype V] [DecidableEq κ]
       ∑ v ∈ Finset.univ.filter (fun v => cell v = b), M (Classical.choose ha) v
     else 0
 
--- <<ITEM:lem_1>>
-
 /-- A creation sequence `α = (α₁, …, α_m)`: a tuple of positive integers with `m` even. -/
 structure CreationSeq where
   /-- The number `m` of creation steps. -/
@@ -169,10 +167,6 @@ def IsCGraph {V : Type*} (G : SimpleGraph V) : Prop :=
   ∃ (α : CreationSeq) (e : V ≃ CographVertex α),
     ∀ u v : V, G.Adj u v ↔ (cographGraph α).Adj (e u) (e v)
 
--- <</ITEM:lem_1>>
-
--- <<ITEM:lem_2>>
-
 /-- The creation sequence `(1,1,1,1,1,1,1,1)` of the counterexample. -/
 def witnessSeq : CreationSeq where
   m := 8
@@ -204,8 +198,6 @@ instance instDecidableRelWitnessGraphAdj : DecidableRel witnessGraph.Adj :=
 theorem nonvacuity_witness : Nonempty CreationSeq ∧ witnessGraph.Adj 0 1 := by
   refine ⟨⟨witnessSeq⟩, ?_⟩
   decide
-
--- <</ITEM:lem_2>>
 
 /-- The common transmission `Tr_i` of the vertices in the creation block `i`. -/
 def blockTransmission (α : CreationSeq) (i : Fin α.m) : ℕ :=
@@ -258,7 +250,6 @@ def downstreamConclusion : Prop :=
         (@quotientMatrix V κ instFintypeV instDecidableEqκ
           (@distSignlessLaplacian V instFintypeV instDecidableEqV G instDecidableRelG) cell) θ
 
--- <<ITEM:lem_3>>
 theorem witness_is_cograph : IsCGraph witnessGraph := by
   unfold IsCGraph
   let hsum : (∑ i : Fin witnessSeq.m, witnessSeq.size i) = 8 := by decide
@@ -271,24 +262,22 @@ theorem witness_is_cograph : IsCGraph witnessGraph := by
   intro u v
   revert u v
   decide
--- <</ITEM:lem_3>>
 
--- <<ITEM:lem_4>>
-/-- The witness graph is connected, since vertex `7` is adjacent to every other vertex. -/
 theorem witness_connected : witnessGraph.Connected := by
-  refine SimpleGraph.Connected.mk fun u v => ?_
-  have h7 : ∀ x : Fin 8, witnessGraph.Reachable x 7 := fun x => by
-    by_cases hx : x = 7
-    · subst hx
-      exact SimpleGraph.Reachable.refl _
-    · exact SimpleGraph.Adj.reachable ⟨hx, by
-        have h7v : (7 : Fin 8).val = 7 := rfl
-        rw [h7v]
-        omega⟩
-  exact (h7 u).trans (h7 v).symm
--- <</ITEM:lem_4>>
+  have hadj : ∀ v : Fin 8, v ≠ 7 → witnessGraph.Adj 7 v := by
+    intro v hv
+    refine ⟨fun h => hv h.symm, ?_⟩
+    have hmax : max (7 : Fin 8).val v.val = 7 :=
+      max_eq_left (Nat.le_of_lt_succ v.isLt)
+    exact (congrArg (fun n : ℕ => n % 2) hmax).trans (by decide)
+  have hreach : ∀ v : Fin 8, witnessGraph.Reachable v 7 := by
+    intro v
+    by_cases h : v = 7
+    · subst h
+      exact SimpleGraph.Reachable.refl 7
+    · exact SimpleGraph.Adj.reachable (hadj v h).symm
+  exact ⟨fun u v => (hreach u).trans (hreach v).symm⟩
 
--- <<ITEM:lem_5>>
 theorem witness_distances_and_transmissions :
     (∀ u v : Fin 8, u ≠ v → ¬ witnessGraph.Adj u v → graphDist witnessGraph u v = 2) ∧
     transmission witnessGraph = ![10, 10, 11, 9, 12, 8, 13, 7] := by
@@ -297,9 +286,7 @@ theorem witness_distances_and_transmissions :
     fin_cases u <;> fin_cases v <;> decide
   · funext i
     fin_cases i <;> decide
--- <</ITEM:lem_5>>
 
--- <<ITEM:lem_6>>
 /-- The exceptional set of the witness is empty, because all eight creation blocks have
 size one. -/
 theorem witness_exceptional_set_empty : exceptionalSet witnessSeq = ∅ := by
@@ -308,42 +295,49 @@ theorem witness_exceptional_set_empty : exceptionalSet witnessSeq = ∅ := by
   rintro ⟨i, hsize, -⟩
   have hsize1 : witnessSeq.size i = 1 := rfl
   omega
--- <</ITEM:lem_6>>
 
--- <<ITEM:lem_7>>
+open Classical in
+/-- If `1` satisfies a predicate and `0` does not, then `Nat.find` of an existence proof is `1`. -/
+private lemma vicinal_find_eq_one {p : ℕ → Prop} (h : ∃ k, p k) (h1 : p 1) (h0 : ¬ p 0) :
+    Nat.find h = 1 := by
+  have hne : Nat.find h ≠ 0 := by
+    intro hz
+    have hs := Nat.find_spec h
+    rw [hz] at hs
+    exact h0 hs
+  exact Nat.le_antisymm (Nat.find_min' h h1) (Nat.pos_of_ne_zero hne)
+
 /-- The vertices of the witness form the vicinal chain `6 ≼ 4 ≼ 2 ≼ 0 ∼ 1 ≼ 3 ≼ 5 ≼ 7`, so
 `∇(G) = 1`. -/
-private theorem witness_vicinal_pair (u v : Fin 8) :
-    vicinalPreorder witnessGraph u v ∨ vicinalPreorder witnessGraph v u := by
-  have hdec : (∀ w : Fin 8, witnessGraph.Adj u w →
-        witnessGraph.Adj v w ∨ (witnessGraph.Adj u v ∧ w = v)) ∨
-      (∀ w : Fin 8, witnessGraph.Adj v w →
-        witnessGraph.Adj u w ∨ (witnessGraph.Adj v u ∧ w = u)) := by
-    fin_cases u <;> fin_cases v <;> decide
-  exact hdec.imp (fun h w hw => h w hw) (fun h w hw => h w hw)
-
 theorem witness_vicinal_chain :
     IsVicinalChain witnessGraph ({(6 : Fin 8), 4, 2, 0, 1, 3, 5, 7}) ∧
     dilworthNumber witnessGraph = 1 := by
-  refine ⟨fun u _ v _ => witness_vicinal_pair u v, ?_⟩
-  have hP1 : ∃ c : Fin 1 → Set (Fin 8), (∀ i, IsVicinalChain witnessGraph (c i)) ∧
-      ∀ v : Fin 8, ∃ i : Fin 1, v ∈ c i :=
-    ⟨fun _ => Set.univ, fun _ u _ v _ => witness_vicinal_pair u v, fun v => ⟨0, Set.mem_univ v⟩⟩
-  have hP0 : ¬ ∃ c : Fin 0 → Set (Fin 8), (∀ i, IsVicinalChain witnessGraph (c i)) ∧
-      ∀ v : Fin 8, ∃ i : Fin 0, v ∈ c i := by
-    rintro ⟨_, -, hc⟩
-    rcases hc 0 with ⟨i, -⟩
+  have hchain :
+      IsVicinalChain witnessGraph ({(6 : Fin 8), 4, 2, 0, 1, 3, 5, 7}) := by
+    intro u _ v _
+    simp only [vicinalPreorder, Set.subset_def]
+    fin_cases u <;> fin_cases v <;> decide
+  have hP1 :
+      ∃ c : Fin 1 → Set (Fin 8),
+        (∀ i, IsVicinalChain witnessGraph (c i)) ∧
+          ∀ v : Fin 8, ∃ i : Fin 1, v ∈ c i := by
+    refine ⟨fun _ => {(6 : Fin 8), 4, 2, 0, 1, 3, 5, 7}, fun _ => hchain, ?_⟩
+    intro v
+    refine ⟨0, ?_⟩
+    fin_cases v <;> decide
+  have hP0 :
+      ¬ ∃ c : Fin 0 → Set (Fin 8),
+        (∀ i, IsVicinalChain witnessGraph (c i)) ∧
+          ∀ v : Fin 8, ∃ i : Fin 0, v ∈ c i := by
+    rintro ⟨_, _, hc⟩
+    rcases hc 0 with ⟨i, _⟩
     exact Fin.elim0 i
-  unfold dilworthNumber
-  dsimp only
+  refine ⟨hchain, ?_⟩
+  simp only [dilworthNumber]
   split_ifs with h
-  · refine Nat.le_antisymm (@Nat.find_min' _ (fun _ => Classical.propDecidable _) h 1 hP1) ?_
-    exact Nat.pos_of_ne_zero fun hz =>
-      hP0 (hz ▸ @Nat.find_spec _ (fun _ => Classical.propDecidable _) h)
-  · exact absurd ⟨1, hP1⟩ h
--- <</ITEM:lem_7>>
+  · exact vicinal_find_eq_one h hP1 hP0
+  · exact (h ⟨1, hP1⟩).elim
 
--- <<ITEM:lem_8>>
 private theorem witness_graph_dist_apply (u v : Fin 8) :
     graphDist witnessGraph u v =
       (![![0, 1, 2, 1, 2, 1, 2, 1],
@@ -376,9 +370,7 @@ theorem witness_dq_matrix :
   simp only [witness_graph_dist_apply, witness_transmission_apply]
   ext i j
   fin_cases i <;> fin_cases j <;> simp
--- <</ITEM:lem_8>>
 
--- <<ITEM:lem_9>>
 theorem witness_eigenvectors_eight :
     Matrix.mulVec (distSignlessLaplacian witnessGraph) witnessVecV =
       (8 : ℝ) • witnessVecV ∧
@@ -394,9 +386,7 @@ theorem witness_eigenvectors_eight :
     fin_cases i <;>
       simp [Matrix.mulVec, dotProduct, Fin.sum_univ_eight, witnessVecW] <;>
       norm_num
--- <</ITEM:lem_9>>
 
--- <<ITEM:lem_10>>
 /-- The two displayed eigenvectors are linearly independent. -/
 theorem witness_eigenvectors_linear_independent :
     LinearIndependent ℝ ![witnessVecV, witnessVecW] := by
@@ -410,9 +400,7 @@ theorem witness_eigenvectors_linear_independent :
   fin_cases i
   · exact hg0
   · exact hg1
--- <</ITEM:lem_10>>
 
--- <<ITEM:lem_11>>
 /-- Two linearly independent eigenvectors for the same scalar force the characteristic
 polynomial to have the factor `(X − θ)^2`, hence algebraic multiplicity at least two. -/
 theorem algebraic_multiplicity_ge_two {n : ℕ} (M : Matrix (Fin n) (Fin n) ℝ) (θ : ℝ)
@@ -441,9 +429,7 @@ theorem algebraic_multiplicity_ge_two {n : ℕ} (M : Matrix (Fin n) (Fin n) ℝ)
     _ = eigenMultiplicity M θ := by
       unfold eigenMultiplicity
       rw [hchar]
--- <</ITEM:lem_11>>
 
--- <<ITEM:lem_12>>
 theorem witness_violates_dilworth_bound :
     IsCGraph witnessGraph ∧
     witnessGraph.Connected ∧
@@ -462,9 +448,7 @@ theorem witness_violates_dilworth_bound :
       (distSignlessLaplacian witnessGraph) 8 witnessVecV witnessVecW
       witness_eigenvectors_eight.1 witness_eigenvectors_eight.2
       witness_eigenvectors_linear_independent
--- <</ITEM:lem_12>>
 
--- <<ITEM:lem_13>>
 private theorem witness_creation_equiv :
     ∃ e : Fin 8 ≃ CographVertex witnessSeq,
       ∀ u v : Fin 8,
@@ -487,9 +471,7 @@ theorem dilworth_bound_false : ¬ dilworthBoundClaim := by
   rcases witness_violates_dilworth_bound with ⟨_, hconn, h8, heig, hmult, hdil⟩
   have hbound := h (Fin 8) witnessGraph witnessSeq e he hconn 8 heig h8
   omega
--- <</ITEM:lem_13>>
 
--- <<ITEM:lem_14>>
 private def witnessQuotientVecV : Fin 7 → ℝ := ![-1, 1, 1, 0, 0, 0, 0]
 
 private def witnessQuotientVecW : Fin 7 → ℝ := ![0, 0, 2, -1, 1, -1, 1]
@@ -559,12 +541,9 @@ theorem witness_quotient_repeated_eigenvalue :
     witness_quotient_eigenvectors_eight.1
     witness_quotient_eigenvectors_eight.2
     witness_quotient_vectors_linear_independent
--- <</ITEM:lem_14>>
 
--- <<ITEM:lem_15>>
 theorem downstream_conclusion_false : ¬ downstreamConclusion := by
   intro h
   exact dilworth_bound_false h.1
--- <</ITEM:lem_15>>
 
 end Paper

@@ -5,7 +5,7 @@ project:
   name: "arxiv_2603_28179"
   library: "Paper"
   toolchain: "leanprover/lean4:v4.36.0"
-  description: "Dual-track formal refutation of the even-k symmetric-branch global transition claim in Section 5.2 and Appendix A.2 of arXiv:2603.28179v2. At k = 6 (m = 3) and q = 29/25 = 1.16, the symmetric two-interior-point branch is minimized at the balanced endpoint configuration (evenBranchDiff 3 (29/25) = 0, certified via a 107-box pure-kernel Nat interval certificate plus near-origin derivative positivity), whereas the explicit asymmetric one-interior-point witness X = (0, 0, 0, 3/4, 1, 1) achieves strictly lower energy than 6 + 9/e, proving ¬ IsMinOn (pointEnergy 6 (29/25)) (orderedUnitConfigs 6) (evenEndpointConfig 3) and (29/25) ∉ endpointOptimalExponents 6."
+  description: "100% autonomous dual-track formal refutation of the even-k symmetric-branch global transition claim in Section 5.2 and Appendix A.2 of arXiv:2603.28179v2. At k = 6 (m = 3) and q = 29/25 = 1.16, the symmetric two-interior-point branch is minimized at the balanced endpoint configuration (evenBranchDiff 3 (29/25) = 0, certified via a 2,048-box binary-tree pure-kernel Nat/Int interval certificate plus near-origin derivative positivity), whereas the explicit asymmetric one-interior-point witness X = (0, 0, 0, 3/4, 1, 1) achieves strictly lower energy than 6 + 9/e, proving ¬ IsMinOn (pointEnergy 6 (29/25)) (orderedUnitConfigs 6) (evenEndpointConfig 3) and (29/25) ∉ endpointOptimalExponents 6."
 
 sources:
   - title: "Critical phase transitions in minimum-energy configurations for the exponential kernel family $e^{-|x-y|^q}$ on the unit interval"
@@ -19,13 +19,12 @@ sources:
 automation:
   pipeline: "formal-refutations/pipeline/verify_paper.py"
   mode: "staged_refutation"
-  timestamp_utc: "2026-12-24T17:50:07Z"
+  timestamp_utc: "2026-12-25T14:33:00Z"
   methods:
     - method: "autonomous"
       models:
         - "MiniMax-M4"
-    - method: "agent-assisted"
-      notes: "Blind counterexample discovery, 10/11 staged items in Paper/Main.lean, and 100% of Paper/BridgeCheck.lean (mirroring 10 Google upstream definitions verbatim) were completed autonomously by MiniMax-M4; lem_5 (107-box pure-kernel Nat interval certificate) was completed with agent assistance."
+      notes: "100% autonomous end-to-end by MiniMax-M4 (0 hand-written Lean proof lines): blind counterexample discovery, all 11/11 staged items in Paper/Main.lean (including the 2,048-box binary-tree pure-kernel Nat/Int interval certificate branch_interval_certificate via 6-sublemma decomposition), and 100% of Paper/BridgeCheck.lean (mirroring all 10 Google upstream definitions verbatim)."
 
 status:
   audit_passed: true

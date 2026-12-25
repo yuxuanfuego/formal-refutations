@@ -8,20 +8,19 @@ public import Mathlib.Data.Fin.VecNotation
 import Mathlib.Tactic.NormNum
 import Mathlib.Tactic.Ring
 import Mathlib.Analysis.Calculus.Deriv.Mul
-import Mathlib.Analysis.Calculus.Deriv.Pow
 import Mathlib.Analysis.SpecialFunctions.ExpDeriv
 import Mathlib.Analysis.SpecialFunctions.Pow.Deriv
 import Mathlib.Tactic.Linarith
-import Mathlib.Tactic.Positivity
 import Mathlib.Analysis.Calculus.Deriv.MeanValue
 import Mathlib.Analysis.SpecialFunctions.Pow.Continuity
 import Mathlib.Algebra.BigOperators.Fin
+import Mathlib.Algebra.Order.Floor.Ring
+import Mathlib.Algebra.Order.Archimedean.Real.Basic
 
 @[expose] public section
 
 namespace Paper
 
--- <<ITEM:lem_1>>
 /-- An ordered finite configuration of `k` points in the unit interval `[0,1]`:
 `x₁ ≤ x₂ ≤ ⋯ ≤ x_k` and every coordinate lies in `[0,1]`. -/
 def IsOrderedConfig (k : ℕ) (X : Fin k → ℝ) : Prop :=
@@ -66,9 +65,7 @@ def EvenBranchCapturesGlobalTransition : Prop :=
     (∀ a : ℝ, 0 ≤ a → a ≤ 1 / 2 → endpointEnergy m ≤ branchEnergy m q a) →
       ∀ X : Fin (2 * m) → ℝ, IsOrderedConfig (2 * m) X →
         endpointEnergy m ≤ configEnergy (2 * m) q X
--- <</ITEM:lem_1>>
 
--- <<ITEM:lem_2>>
 private lemma witnessConfig_mk_zero (h : 0 < 6) : witnessConfig ⟨0, h⟩ = 0 := rfl
 
 private lemma witnessConfig_mk_one (h : 1 < 6) : witnessConfig ⟨1, h⟩ = 0 := rfl
@@ -100,18 +97,14 @@ theorem asymmetric_witness_admissible : IsOrderedConfig 6 witnessConfig := by
     rcases h1 with rfl | rfl | rfl | rfl | rfl | rfl <;>
       (simp only [witnessConfig_mk_zero, witnessConfig_mk_one, witnessConfig_mk_two,
         witnessConfig_mk_three, witnessConfig_mk_four, witnessConfig_mk_five]; norm_num)
--- <</ITEM:lem_2>>
 
--- <<ITEM:lem_3>>
 theorem branch_at_zero_eq_endpoint (m : ℕ) (q : ℝ) (hq : 0 < q) :
     branchEnergy m q 0 = endpointEnergy m := by
   unfold branchEnergy endpointEnergy
   simp only [sub_zero, mul_zero, Real.zero_rpow hq.ne', Real.one_rpow,
     neg_zero, Real.exp_zero]
   ring
--- <</ITEM:lem_3>>
 
--- <<ITEM:lem_4>>
 /-- For `m = 3` and `q = 29/25`, the derivative of the symmetric branch on
 `0 < a < 1/2` is `4q(h(1-a) - h(a)) + 2q h(1-2a)`, where `h(t) = t^{q-1}e^{-t^q}`. -/
 theorem branch_derivative_formula {a : ℝ} (ha0 : 0 < a) (ha1 : a < 1 / 2) :
@@ -174,382 +167,569 @@ theorem branch_derivative_formula {a : ℝ} (ha0 : 0 < a) (ha1 : a < 1 / 2) :
     unfold branchAux
     norm_num
     ring)
--- <</ITEM:lem_4>>
 
--- <<ITEM:lem_5>>
-private lemma nonneg_of_deriv_nonneg {f f' : ℝ → ℝ}
-    (hf0 : 0 ≤ f 0)
-    (hderiv : ∀ t : ℝ, 0 ≤ t → HasDerivAt f (f' t) t)
-    (hnonneg : ∀ t : ℝ, 0 ≤ t → 0 ≤ f' t) :
-    ∀ t : ℝ, 0 ≤ t → 0 ≤ f t := by
-  intro t ht
-  have hmono : MonotoneOn f (Set.Ici (0 : ℝ)) := by
-    refine monotoneOn_of_deriv_nonneg (convex_Ici (0 : ℝ)) ?_ ?_ ?_
-    · intro x hx
-      exact (hderiv x hx).continuousAt.continuousWithinAt
-    · intro x hx
-      rw [interior_Ici] at hx
-      exact (hderiv x (le_of_lt hx)).differentiableAt.differentiableWithinAt
-    · intro x hx
-      rw [interior_Ici] at hx
-      rw [(hderiv x (le_of_lt hx)).deriv]
-      exact hnonneg x (le_of_lt hx)
-  exact le_trans hf0 (hmono le_rfl ht ht)
+private noncomputable def lem5BoxLo (i : ℕ) : ℝ := (2048 + 49 * (i : ℝ)) / 204800
 
-private lemma exp_neg_ge_taylor7 {t : ℝ} (ht : 0 ≤ t) :
-    1 - t + t ^ 2 / 2 - t ^ 3 / 6 + t ^ 4 / 24 - t ^ 5 / 120 +
-      t ^ 6 / 720 - t ^ 7 / 5040 ≤ Real.exp (-t) := by
-  have hdExp : ∀ x : ℝ, HasDerivAt (fun y : ℝ => Real.exp (-y)) (-Real.exp (-x)) x := fun x => by
-    have h := (Real.hasDerivAt_exp (-x)).comp x (hasDerivAt_neg x)
-    convert h using 1
-    · funext y; rfl
-    · ring
-  have hdPow : ∀ (k : ℕ) (c x : ℝ),
-      HasDerivAt (fun y : ℝ => y ^ (k + 1) / c) (((k + 1 : ℕ) : ℝ) * x ^ k / c) x :=
-    fun k c x => by
-      simpa using (hasDerivAt_pow (k + 1) x).div_const c
-  have h1 : ∀ x : ℝ, 0 ≤ x → 0 ≤ 1 - Real.exp (-x) :=
-    nonneg_of_deriv_nonneg (by norm_num)
-      (fun x _ => by
-        have hd := (hasDerivAt_const x (1 : ℝ)).sub (hdExp x)
-        convert hd using 1
-        ring)
-      (fun x _ => le_of_lt (Real.exp_pos (-x)))
-  have h2 : ∀ x : ℝ, 0 ≤ x → 0 ≤ Real.exp (-x) - (1 - x) :=
-    nonneg_of_deriv_nonneg (by norm_num)
-      (fun x _ => by
-        have hd := (hdExp x).sub ((hasDerivAt_const x (1 : ℝ)).sub (hasDerivAt_id' x))
-        convert hd using 1
-        ring)
-      h1
-  have h3 : ∀ x : ℝ, 0 ≤ x → 0 ≤ 1 - x + x ^ 2 / 2 - Real.exp (-x) :=
-    nonneg_of_deriv_nonneg (by norm_num)
-      (fun x _ => by
-        have hd := (((hasDerivAt_const x (1 : ℝ)).sub (hasDerivAt_id' x)).add (hdPow 1 2 x)).sub
-          (hdExp x)
-        convert hd using 1
-        norm_num
-        ring)
-      h2
-  have h4 : ∀ x : ℝ, 0 ≤ x → 0 ≤ Real.exp (-x) - (1 - x + x ^ 2 / 2 - x ^ 3 / 6) :=
-    nonneg_of_deriv_nonneg (by norm_num)
-      (fun x _ => by
-        have hd := (hdExp x).sub
-          ((((hasDerivAt_const x (1 : ℝ)).sub (hasDerivAt_id' x)).add (hdPow 1 2 x)).sub
-            (hdPow 2 6 x))
-        convert hd using 1
-        norm_num
-        ring)
-      h3
-  have h5 : ∀ x : ℝ, 0 ≤ x →
-      0 ≤ 1 - x + x ^ 2 / 2 - x ^ 3 / 6 + x ^ 4 / 24 - Real.exp (-x) :=
-    nonneg_of_deriv_nonneg (by norm_num)
-      (fun x _ => by
-        have hd := (((((hasDerivAt_const x (1 : ℝ)).sub (hasDerivAt_id' x)).add (hdPow 1 2 x)).sub
-            (hdPow 2 6 x)).add (hdPow 3 24 x)).sub (hdExp x)
-        convert hd using 1
-        norm_num
-        ring)
-      h4
-  have h6 : ∀ x : ℝ, 0 ≤ x →
-      0 ≤ Real.exp (-x) - (1 - x + x ^ 2 / 2 - x ^ 3 / 6 + x ^ 4 / 24 - x ^ 5 / 120) :=
-    nonneg_of_deriv_nonneg (by norm_num)
-      (fun x _ => by
-        have hd := (hdExp x).sub
-          ((((((hasDerivAt_const x (1 : ℝ)).sub (hasDerivAt_id' x)).add (hdPow 1 2 x)).sub
-            (hdPow 2 6 x)).add (hdPow 3 24 x)).sub (hdPow 4 120 x))
-        convert hd using 1
-        norm_num
-        ring)
-      h5
-  have h7 : ∀ x : ℝ, 0 ≤ x →
-      0 ≤ 1 - x + x ^ 2 / 2 - x ^ 3 / 6 + x ^ 4 / 24 - x ^ 5 / 120 +
-        x ^ 6 / 720 - Real.exp (-x) :=
-    nonneg_of_deriv_nonneg (by norm_num)
-      (fun x _ => by
-        have hd := (((((((hasDerivAt_const x (1 : ℝ)).sub (hasDerivAt_id' x)).add (hdPow 1 2 x)).sub
-            (hdPow 2 6 x)).add (hdPow 3 24 x)).sub (hdPow 4 120 x)).add (hdPow 5 720 x)).sub
-          (hdExp x)
-        convert hd using 1
-        norm_num
-        ring)
-      h6
-  have h8 : ∀ x : ℝ, 0 ≤ x →
-      0 ≤ Real.exp (-x) - (1 - x + x ^ 2 / 2 - x ^ 3 / 6 + x ^ 4 / 24 - x ^ 5 / 120 +
-        x ^ 6 / 720 - x ^ 7 / 5040) :=
-    nonneg_of_deriv_nonneg (by norm_num)
-      (fun x _ => by
-        have hd := (hdExp x).sub
-          ((((((((hasDerivAt_const x (1 : ℝ)).sub (hasDerivAt_id' x)).add (hdPow 1 2 x)).sub
-            (hdPow 2 6 x)).add (hdPow 3 24 x)).sub (hdPow 4 120 x)).add (hdPow 5 720 x)).sub
-            (hdPow 6 5040 x))
-        convert hd using 1
-        norm_num
-        ring)
-      h7
-  linarith [h8 t ht]
+private noncomputable def lem5BoxUp (i : ℕ) : ℝ := (2097 + 49 * (i : ℝ)) / 204800
 
-private lemma exp_neg_one_upper_bound : Real.exp (-1) ≤ 36788 / 100000 := by
-  have h1 : (271828 / 100000 : ℝ) ≤ Real.exp 1 := by
-    have hsum := Real.sum_le_exp_of_nonneg (by norm_num : (0 : ℝ) ≤ 1) 10
-    norm_num [Finset.sum_range_succ, Nat.factorial] at hsum
+private lemma lem_5_aux_bounds {a : ℝ} (ha0 : 0 < a) (ha1 : a ≤ 1 / 100) :
+    branchAux witnessExponent a ≤ (1 / 100 : ℝ) ^ (4 / 25 : ℝ) ∧
+    (99 / 100 : ℝ) ^ (4 / 25 : ℝ) * Real.exp (-1) ≤
+      branchAux witnessExponent (1 - a) ∧
+    (98 / 100 : ℝ) ^ (4 / 25 : ℝ) * Real.exp (-1) ≤
+      branchAux witnessExponent (1 - 2 * a) := by
+  have hq : 0 < witnessExponent := by norm_num [witnessExponent]
+  have hq1 : witnessExponent - 1 = 4 / 25 := by norm_num [witnessExponent]
+  have hr : 0 ≤ (4 / 25 : ℝ) := by norm_num
+  have h1a : 0 < 1 - a := by linarith
+  have h2a : 0 < 1 - 2 * a := by linarith
+  refine ⟨?_, ?_, ?_⟩
+  · unfold branchAux
+    rw [hq1]
+    have hpow : a ^ (4 / 25 : ℝ) ≤ (1 / 100 : ℝ) ^ (4 / 25 : ℝ) :=
+      Real.rpow_le_rpow ha0.le ha1 hr
+    have hexp : Real.exp (-(a ^ witnessExponent)) ≤ 1 := by
+      have hnn : 0 ≤ a ^ witnessExponent := Real.rpow_nonneg ha0.le _
+      have hle : Real.exp (-(a ^ witnessExponent)) ≤ Real.exp 0 :=
+        Real.exp_le_exp_of_le (by linarith)
+      rwa [Real.exp_zero] at hle
+    calc a ^ (4 / 25 : ℝ) * Real.exp (-(a ^ witnessExponent))
+        ≤ (1 / 100 : ℝ) ^ (4 / 25 : ℝ) * 1 :=
+          mul_le_mul hpow hexp (Real.exp_nonneg _) (Real.rpow_nonneg (by norm_num) _)
+      _ = (1 / 100 : ℝ) ^ (4 / 25 : ℝ) := mul_one _
+  · unfold branchAux
+    rw [hq1]
+    have hpow : (99 / 100 : ℝ) ^ (4 / 25 : ℝ) ≤ (1 - a) ^ (4 / 25 : ℝ) :=
+      Real.rpow_le_rpow (by norm_num) (by linarith) hr
+    have hexp : Real.exp (-1) ≤ Real.exp (-((1 - a) ^ witnessExponent)) := by
+      apply Real.exp_le_exp_of_le
+      have hle : (1 - a) ^ witnessExponent ≤ (1 : ℝ) ^ witnessExponent :=
+        Real.rpow_le_rpow h1a.le (by linarith) hq.le
+      rw [Real.one_rpow] at hle
+      linarith
+    exact mul_le_mul hpow hexp (Real.exp_nonneg _) (Real.rpow_nonneg h1a.le _)
+  · unfold branchAux
+    rw [hq1]
+    have hpow : (98 / 100 : ℝ) ^ (4 / 25 : ℝ) ≤ (1 - 2 * a) ^ (4 / 25 : ℝ) :=
+      Real.rpow_le_rpow (by norm_num) (by linarith) hr
+    have hexp : Real.exp (-1) ≤ Real.exp (-((1 - 2 * a) ^ witnessExponent)) := by
+      apply Real.exp_le_exp_of_le
+      have hle : (1 - 2 * a) ^ witnessExponent ≤ (1 : ℝ) ^ witnessExponent :=
+        Real.rpow_le_rpow h2a.le (by linarith) hq.le
+      rw [Real.one_rpow] at hle
+      linarith
+    exact mul_le_mul hpow hexp (Real.exp_nonneg _) (Real.rpow_nonneg h2a.le _)
+
+private lemma lem_5_near_endpoint_constant :
+    0 < 4 * witnessExponent *
+          ((99 / 100 : ℝ) ^ (4 / 25 : ℝ) * Real.exp (-1) -
+            (1 / 100 : ℝ) ^ (4 / 25 : ℝ)) +
+        2 * witnessExponent * ((98 / 100 : ℝ) ^ (4 / 25 : ℝ) * Real.exp (-1)) := by
+  have hq : 0 < witnessExponent := by norm_num [witnessExponent]
+  have h4q : 0 ≤ 4 * witnessExponent := by linarith
+  have h2q : 0 ≤ 2 * witnessExponent := by linarith
+  have hA : (99 / 100 : ℝ) ≤ (99 / 100 : ℝ) ^ (4 / 25 : ℝ) := by
+    have hp : ((99 / 100 : ℝ) ^ 25) ≤ ((99 / 100 : ℝ) ^ 4) := by norm_num
+    have h :
+        (((99 / 100 : ℝ) ^ 25) ^ (1 / 25 : ℝ)) ≤
+          (((99 / 100 : ℝ) ^ 4) ^ (1 / 25 : ℝ)) :=
+      Real.rpow_le_rpow (by norm_num) hp (by norm_num)
+    have hl : (((99 / 100 : ℝ) ^ 25) ^ (1 / 25 : ℝ)) = 99 / 100 := by
+      rw [← Real.rpow_natCast, ← Real.rpow_mul (by norm_num)]
+      have h25 : ((25 : ℕ) : ℝ) * (1 / 25 : ℝ) = 1 := by norm_num
+      rw [h25, Real.rpow_one]
+    have hr : (((99 / 100 : ℝ) ^ 4) ^ (1 / 25 : ℝ)) =
+        (99 / 100 : ℝ) ^ (4 / 25 : ℝ) := by
+      rw [← Real.rpow_natCast, ← Real.rpow_mul (by norm_num)]
+      have h4 : ((4 : ℕ) : ℝ) * (1 / 25 : ℝ) = 4 / 25 := by norm_num
+      rw [h4]
+    rwa [hl, hr] at h
+  have hC : (98 / 100 : ℝ) ≤ (98 / 100 : ℝ) ^ (4 / 25 : ℝ) := by
+    have hp : ((98 / 100 : ℝ) ^ 25) ≤ ((98 / 100 : ℝ) ^ 4) := by norm_num
+    have h :
+        (((98 / 100 : ℝ) ^ 25) ^ (1 / 25 : ℝ)) ≤
+          (((98 / 100 : ℝ) ^ 4) ^ (1 / 25 : ℝ)) :=
+      Real.rpow_le_rpow (by norm_num) hp (by norm_num)
+    have hl : (((98 / 100 : ℝ) ^ 25) ^ (1 / 25 : ℝ)) = 98 / 100 := by
+      rw [← Real.rpow_natCast, ← Real.rpow_mul (by norm_num)]
+      have h25 : ((25 : ℕ) : ℝ) * (1 / 25 : ℝ) = 1 := by norm_num
+      rw [h25, Real.rpow_one]
+    have hr : (((98 / 100 : ℝ) ^ 4) ^ (1 / 25 : ℝ)) =
+        (98 / 100 : ℝ) ^ (4 / 25 : ℝ) := by
+      rw [← Real.rpow_natCast, ← Real.rpow_mul (by norm_num)]
+      have h4 : ((4 : ℕ) : ℝ) * (1 / 25 : ℝ) = 4 / 25 := by norm_num
+      rw [h4]
+    rwa [hl, hr] at h
+  have hB : (1 / 100 : ℝ) ^ (4 / 25 : ℝ) ≤ 1 / 2 := by
+    have hp : ((1 / 100 : ℝ) ^ 4) ≤ ((1 / 2 : ℝ) ^ 25) := by norm_num
+    have h :
+        (((1 / 100 : ℝ) ^ 4) ^ (1 / 25 : ℝ)) ≤
+          (((1 / 2 : ℝ) ^ 25) ^ (1 / 25 : ℝ)) :=
+      Real.rpow_le_rpow (by norm_num) hp (by norm_num)
+    have hl : (((1 / 100 : ℝ) ^ 4) ^ (1 / 25 : ℝ)) =
+        (1 / 100 : ℝ) ^ (4 / 25 : ℝ) := by
+      rw [← Real.rpow_natCast, ← Real.rpow_mul (by norm_num)]
+      have h4 : ((4 : ℕ) : ℝ) * (1 / 25 : ℝ) = 4 / 25 := by norm_num
+      rw [h4]
+    have hr : (((1 / 2 : ℝ) ^ 25) ^ (1 / 25 : ℝ)) = 1 / 2 := by
+      rw [← Real.rpow_natCast, ← Real.rpow_mul (by norm_num)]
+      have h25 : ((25 : ℕ) : ℝ) * (1 / 25 : ℝ) = 1 := by norm_num
+      rw [h25, Real.rpow_one]
+    rwa [hl, hr] at h
+  have he : (17 / 50 : ℝ) ≤ Real.exp (-1) := by
+    have h1 : (9 / 10 : ℝ) ≤ Real.exp (-1 / 10) := by
+      have h := Real.add_one_le_exp (-1 / 10 : ℝ)
+      linarith
+    have h2 : (9 / 10 : ℝ) ^ 10 ≤ Real.exp (-1 / 10) ^ 10 :=
+      pow_le_pow_left₀ (by norm_num) h1 10
+    have h3 : Real.exp (-1 / 10) ^ 10 = Real.exp (-1) := by
+      rw [← Real.exp_nat_mul]
+      congr 1
+      norm_num
+    have h4 : (17 / 50 : ℝ) ≤ (9 / 10 : ℝ) ^ 10 := by norm_num
     linarith
-  have hprod : Real.exp (-1) * Real.exp 1 = 1 := by
-    rw [← Real.exp_add]
-    norm_num
-  nlinarith [Real.exp_pos (-1)]
-
-private lemma exp_neg_one_lower_bound : (367 / 1000 : ℝ) ≤ Real.exp (-1) := by
-  have h := exp_neg_ge_taylor7 (t := 1) (by norm_num)
-  norm_num at h
+  have hAe : (99 / 100 : ℝ) * (17 / 50 : ℝ) ≤
+      (99 / 100 : ℝ) ^ (4 / 25 : ℝ) * Real.exp (-1) :=
+    mul_le_mul hA he (by norm_num) (Real.rpow_nonneg (by norm_num) _)
+  have hCe : (98 / 100 : ℝ) * (17 / 50 : ℝ) ≤
+      (98 / 100 : ℝ) ^ (4 / 25 : ℝ) * Real.exp (-1) :=
+    mul_le_mul hC he (by norm_num) (Real.rpow_nonneg (by norm_num) _)
+  have hdiff : (99 / 100 : ℝ) * (17 / 50 : ℝ) - 1 / 2 ≤
+      (99 / 100 : ℝ) ^ (4 / 25 : ℝ) * Real.exp (-1) -
+        (1 / 100 : ℝ) ^ (4 / 25 : ℝ) := by
+    linarith
+  have hmain : 0 < 4 * witnessExponent *
+      ((99 / 100 : ℝ) * (17 / 50 : ℝ) - 1 / 2) +
+      2 * witnessExponent * ((98 / 100 : ℝ) * (17 / 50 : ℝ)) := by
+    norm_num [witnessExponent]
+  have hL : 4 * witnessExponent *
+      ((99 / 100 : ℝ) * (17 / 50 : ℝ) - 1 / 2) ≤
+      4 * witnessExponent *
+        ((99 / 100 : ℝ) ^ (4 / 25 : ℝ) * Real.exp (-1) -
+          (1 / 100 : ℝ) ^ (4 / 25 : ℝ)) :=
+    mul_le_mul_of_nonneg_left hdiff h4q
+  have hR : 2 * witnessExponent * ((98 / 100 : ℝ) * (17 / 50 : ℝ)) ≤
+      2 * witnessExponent *
+        ((98 / 100 : ℝ) ^ (4 / 25 : ℝ) * Real.exp (-1)) :=
+    mul_le_mul_of_nonneg_left hCe h2q
   linarith
 
-private lemma rpow_le_rat_of_nat_pow {x : ℝ} (hx : 0 ≤ x) {m y : ℕ}
-    (hxm : x ≤ (m : ℝ) / 10000) (hpow : m ^ 29 ≤ y ^ 25 * 10000 ^ 4) :
-    x ^ witnessExponent ≤ (y : ℝ) / 10000 := by
-  have hmono : x ^ witnessExponent ≤ ((m : ℝ) / 10000) ^ witnessExponent :=
-    Real.rpow_le_rpow hx hxm (by norm_num [witnessExponent])
-  have hm0 : (0 : ℝ) ≤ (m : ℝ) / 10000 := by positivity
-  have hy0 : (0 : ℝ) ≤ (y : ℝ) / 10000 := by positivity
-  have h25 : (((m : ℝ) / 10000) ^ witnessExponent) ^ 25 = ((m : ℝ) / 10000) ^ 29 := by
-    rw [← Real.rpow_natCast _ 25, ← Real.rpow_mul hm0,
-      show witnessExponent * ((25 : ℕ) : ℝ) = ((29 : ℕ) : ℝ) by norm_num [witnessExponent],
-      Real.rpow_natCast]
-  have hcast : ((m : ℝ) ^ 29) ≤ (y : ℝ) ^ 25 * (10000 : ℝ) ^ 4 := by
-    exact_mod_cast hpow
-  have hineq : ((m : ℝ) / 10000) ^ 29 ≤ ((y : ℝ) / 10000) ^ 25 := by
-    rw [div_pow, div_pow]
-    have hpos1 : (0 : ℝ) < (10000 : ℝ) ^ 29 := by positivity
-    have hpos2 : (0 : ℝ) < (10000 : ℝ) ^ 25 := by positivity
-    rw [div_le_div_iff₀ hpos1 hpos2]
-    calc
-      (m : ℝ) ^ 29 * (10000 : ℝ) ^ 25
-          ≤ ((y : ℝ) ^ 25 * (10000 : ℝ) ^ 4) * (10000 : ℝ) ^ 25 :=
-            mul_le_mul_of_nonneg_right hcast (by positivity)
-      _ = (y : ℝ) ^ 25 * (10000 : ℝ) ^ 29 := by ring
-  have hle : ((m : ℝ) / 10000) ^ witnessExponent ≤ (y : ℝ) / 10000 := by
-    by_contra hlt
-    have hgt : ((y : ℝ) / 10000) ^ 25 < (((m : ℝ) / 10000) ^ witnessExponent) ^ 25 :=
-      pow_lt_pow_left₀ (lt_of_not_ge hlt) hy0 (by norm_num)
-    rw [h25] at hgt
+private lemma lem_5_near_endpoint_derivative_pos {a : ℝ} (ha0 : 0 < a) (ha1 : a ≤ 1 / 100) :
+    0 < 4 * witnessExponent *
+          (branchAux witnessExponent (1 - a) - branchAux witnessExponent a) +
+        2 * witnessExponent * branchAux witnessExponent (1 - 2 * a) := by
+  obtain ⟨hupper, hlower, hmid⟩ := lem_5_aux_bounds ha0 ha1
+  have hq : 0 < witnessExponent := by norm_num [witnessExponent]
+  have hdiff :
+      (99 / 100 : ℝ) ^ (4 / 25 : ℝ) * Real.exp (-1) - (1 / 100 : ℝ) ^ (4 / 25 : ℝ) ≤
+        branchAux witnessExponent (1 - a) - branchAux witnessExponent a := by
     linarith
-  exact le_trans hmono hle
+  have hA :
+      4 * witnessExponent *
+          ((99 / 100 : ℝ) ^ (4 / 25 : ℝ) * Real.exp (-1) -
+            (1 / 100 : ℝ) ^ (4 / 25 : ℝ)) ≤
+        4 * witnessExponent *
+          (branchAux witnessExponent (1 - a) - branchAux witnessExponent a) :=
+    mul_le_mul_of_nonneg_left hdiff (by linarith)
+  have hB :
+      2 * witnessExponent * ((98 / 100 : ℝ) ^ (4 / 25 : ℝ) * Real.exp (-1)) ≤
+        2 * witnessExponent * branchAux witnessExponent (1 - 2 * a) :=
+    mul_le_mul_of_nonneg_left hmid (by linarith)
+  linarith [lem_5_near_endpoint_constant]
 
-private def certPos7 (y : ℕ) : ℕ :=
-  5040 * 10000 ^ 7 + 2520 * 10000 ^ 5 * y ^ 2 + 210 * 10000 ^ 3 * y ^ 4 + 7 * 10000 * y ^ 6
+private lemma lem_5_energy_box_lower {l u a : ℝ}
+    (hl : 0 ≤ l) (hu : u ≤ 1 / 2) (hlu : l ≤ a) (hau : a ≤ u) :
+    2 + 4 * Real.exp (-1) +
+        4 * (Real.exp (-(u ^ witnessExponent)) +
+          Real.exp (-((1 - l) ^ witnessExponent))) +
+        Real.exp (-((1 - 2 * l) ^ witnessExponent)) ≤
+      branchEnergy 3 witnessExponent a := by
+  have hq : 0 < witnessExponent := by norm_num [witnessExponent]
+  have ha0 : 0 ≤ a := le_trans hl hlu
+  have h1l : 0 ≤ 1 - l := by linarith
+  have h1a : 0 ≤ 1 - a := by linarith
+  have h2l : 0 ≤ 1 - 2 * l := by linarith
+  have h2a : 0 ≤ 1 - 2 * a := by linarith
+  have e1 : Real.exp (-(u ^ witnessExponent)) ≤ Real.exp (-(a ^ witnessExponent)) := by
+    apply Real.exp_le_exp_of_le
+    have hpow : a ^ witnessExponent ≤ u ^ witnessExponent :=
+      Real.rpow_le_rpow ha0 hau hq.le
+    linarith
+  have e2 : Real.exp (-((1 - l) ^ witnessExponent)) ≤
+      Real.exp (-((1 - a) ^ witnessExponent)) := by
+    apply Real.exp_le_exp_of_le
+    have hpow : (1 - a) ^ witnessExponent ≤ (1 - l) ^ witnessExponent :=
+      Real.rpow_le_rpow h1a (by linarith) hq.le
+    linarith
+  have e3 : Real.exp (-((1 - 2 * l) ^ witnessExponent)) ≤
+      Real.exp (-((1 - 2 * a) ^ witnessExponent)) := by
+    apply Real.exp_le_exp_of_le
+    have hpow : (1 - 2 * a) ^ witnessExponent ≤ (1 - 2 * l) ^ witnessExponent :=
+      Real.rpow_le_rpow h2a (by linarith) hq.le
+    linarith
+  have hc :
+      (((3 : ℕ) : ℝ) - 1) * (((3 : ℕ) : ℝ) - 2) +
+          (((3 : ℕ) : ℝ) - 1) ^ 2 * Real.exp (-1) =
+        2 + 4 * Real.exp (-1) := by
+    push_cast
+    ring
+  have hm : 2 * (((3 : ℕ) : ℝ) - 1) = 4 := by
+    push_cast
+    ring
+  unfold branchEnergy
+  rw [hc, hm]
+  linarith
 
-private def certNeg7 (y : ℕ) : ℕ :=
-  5040 * 10000 ^ 6 * y + 840 * 10000 ^ 4 * y ^ 3 + 42 * 10000 ^ 2 * y ^ 5 + y ^ 7
+private def lem5LoNum (i : ℕ) : ℕ := 2048 + 49 * i
 
-private def certBoxOk (b : ℕ × ℕ × ℕ × ℕ × ℕ) : Bool :=
-  let (l, u, y1, y2, y3) := b
-  decide (l ≤ u ∧ 2 * l ≤ 10000 ∧
-    u ^ 29 ≤ y1 ^ 25 * 10000 ^ 4 ∧
-    (10000 - l) ^ 29 ≤ y2 ^ 25 * 10000 ^ 4 ∧
-    (10000 - 2 * l) ^ 29 ≤ y3 ^ 25 * 10000 ^ 4 ∧
-    58394 * 5040 * 10000 ^ 6 + 4 * certNeg7 y1 + 4 * certNeg7 y2 + certNeg7 y3 ≤
-      4 * certPos7 y1 + 4 * certPos7 y2 + certPos7 y3)
+private def lem5UpNum (i : ℕ) : ℕ := 2097 + 49 * i
 
-private def certListOk : List (ℕ × ℕ × ℕ × ℕ × ℕ) → ℕ → Bool
-  | [], cur => decide (cur = 5000)
-  | b :: bs, cur => decide (b.1 = cur) && certBoxOk b && certListOk bs b.2.1
+private def lem5MidNum (i : ℕ) : ℕ := 204800 - lem5LoNum i
 
-private def certBoxes : List (ℕ × ℕ × ℕ × ℕ × ℕ) :=
-[
-  (100, 126, 63, 9885, 9769), (126, 157, 81, 9854, 9709), (157, 190, 101, 9819, 9637),
-  (190, 225, 123, 9780, 9561), (225, 261, 146, 9740, 9480), (261, 299, 171, 9698, 9398),
-  (299, 337, 196, 9654, 9310), (337, 375, 222, 9611, 9223), (375, 412, 248, 9567, 9136),
-  (412, 450, 274, 9524, 9051), (450, 487, 301, 9480, 8964), (487, 522, 326, 9438, 8880),
-  (522, 557, 351, 9398, 8800), (557, 591, 376, 9357, 8720), (591, 624, 401, 9318, 8643),
-  (624, 655, 424, 9280, 8568), (655, 686, 447, 9245, 8497), (686, 716, 470, 9209, 8427),
-  (716, 745, 492, 9175, 8359), (745, 772, 513, 9142, 8294), (772, 798, 533, 9111, 8233),
-  (798, 824, 553, 9081, 8174), (824, 848, 572, 9051, 8115), (848, 871, 590, 9024, 8061),
-  (871, 894, 608, 8997, 8009), (894, 917, 626, 8971, 7958), (917, 938, 643, 8945, 7906),
-  (938, 958, 659, 8921, 7859), (958, 978, 675, 8898, 7814), (978, 998, 691, 8875, 7769),
-  (998, 1017, 706, 8852, 7724), (1017, 1036, 721, 8831, 7682), (1036, 1054, 736, 8809, 7639),
-  (1054, 1073, 751, 8788, 7599), (1073, 1090, 765, 8767, 7557), (1090, 1107, 779, 8747, 7519),
-  (1107, 1124, 793, 8728, 7481), (1124, 1140, 806, 8709, 7443), (1140, 1156, 819, 8691, 7407),
-  (1156, 1172, 832, 8672, 7372), (1172, 1188, 845, 8654, 7336), (1188, 1203, 858, 8636, 7301),
-  (1203, 1218, 870, 8619, 7267), (1218, 1232, 882, 8602, 7234), (1232, 1247, 894, 8586, 7203),
-  (1247, 1261, 906, 8569, 7170), (1261, 1276, 918, 8553, 7139), (1276, 1290, 930, 8536, 7106),
-  (1290, 1304, 942, 8520, 7075), (1304, 1317, 953, 8504, 7044), (1317, 1331, 964, 8490, 7015),
-  (1331, 1345, 976, 8474, 6984), (1345, 1359, 988, 8458, 6953), (1359, 1373, 1000, 8442, 6922),
-  (1373, 1386, 1011, 8426, 6891), (1386, 1399, 1022, 8411, 6863), (1399, 1412, 1033, 8397, 6834),
-  (1412, 1425, 1044, 8382, 6805), (1425, 1439, 1056, 8367, 6777), (1439, 1453, 1068, 8351, 6746),
-  (1453, 1468, 1080, 8335, 6715), (1468, 1482, 1092, 8319, 6682), (1482, 1496, 1104, 8303, 6652),
-  (1496, 1511, 1117, 8287, 6621), (1511, 1526, 1130, 8270, 6588), (1526, 1541, 1143, 8253, 6555),
-  (1541, 1556, 1156, 8236, 6522), (1556, 1571, 1169, 8219, 6490), (1571, 1586, 1182, 8202, 6457),
-  (1586, 1603, 1196, 8185, 6424), (1603, 1620, 1211, 8166, 6387), (1620, 1637, 1226, 8147, 6350),
-  (1637, 1654, 1241, 8128, 6313), (1654, 1672, 1256, 8109, 6276), (1672, 1690, 1272, 8088, 6237),
-  (1690, 1709, 1289, 8068, 6198), (1709, 1729, 1306, 8047, 6156), (1729, 1749, 1324, 8024, 6113),
-  (1749, 1770, 1342, 8002, 6070), (1770, 1793, 1362, 7978, 6024), (1793, 1816, 1383, 7952, 5975),
-  (1816, 1840, 1404, 7926, 5925), (1840, 1866, 1427, 7899, 5873), (1866, 1893, 1451, 7870, 5817),
-  (1893, 1921, 1476, 7840, 5759), (1921, 1952, 1503, 7808, 5699), (1952, 1984, 1532, 7774, 5632),
-  (1984, 2019, 1563, 7738, 5564), (2019, 2056, 1597, 7699, 5489), (2056, 2096, 1633, 7657, 5410),
-  (2096, 2139, 1672, 7613, 5325), (2139, 2186, 1714, 7565, 5234), (2186, 2238, 1762, 7512, 5134),
-  (2238, 2295, 1814, 7454, 5024), (2295, 2358, 1872, 7391, 4904), (2358, 2429, 1937, 7321, 4772),
-  (2429, 2510, 2012, 7242, 4623), (2510, 2603, 2099, 7152, 4455), (2603, 2710, 2200, 7049, 4262),
-  (2710, 2836, 2319, 6931, 4043), (2836, 2988, 2463, 6792, 3786), (2988, 3174, 2642, 6625, 3479),
-  (3174, 3408, 2869, 6422, 3109), (3408, 3713, 3169, 6167, 2652), (3713, 4127, 3583, 5838, 2072),
-  (4127, 4724, 4190, 5394, 1321), (4724, 5000, 4476, 4763, 348)
-]
+private def lem5GapNum (i : ℕ) : ℕ := 204800 - 2 * lem5LoNum i
 
-private lemma cert_boxes_ok : certListOk certBoxes 100 = true := by
+private def lem5FindExp (fuel n lo hi : ℕ) : ℕ :=
+  match fuel with
+  | 0 => hi
+  | fuel + 1 =>
+      let mid := (lo + hi) / 2
+      if n ^ 29 * 10000 ^ 25 ≤ mid ^ 25 * 204800 ^ 29 then
+        lem5FindExp fuel n lo mid
+      else
+        lem5FindExp fuel n (mid + 1) hi
+
+private def lem5ExpNum (n : ℕ) : ℕ :=
+  lem5FindExp 14 n 0 10000
+
+private def lem5ExpDen : ℤ := 40320 * 10000 ^ 8
+
+private def lem5ExpLowerNum (r : ℕ) : ℤ :=
+  40320 * 10000 ^ 8 - 40320 * (r : ℤ) * 10000 ^ 7 +
+    20160 * (r : ℤ) ^ 2 * 10000 ^ 6 - 6720 * (r : ℤ) ^ 3 * 10000 ^ 5 +
+    1680 * (r : ℤ) ^ 4 * 10000 ^ 4 - 336 * (r : ℤ) ^ 5 * 10000 ^ 3 +
+    56 * (r : ℤ) ^ 6 * 10000 ^ 2 - 8 * (r : ℤ) ^ 7 * 10000 -
+    9 * (r : ℤ) ^ 8
+
+private def lem5CheckBox (lo hi : ℕ) : Bool :=
+  let a := lem5ExpNum (lem5UpNum hi)
+  let b := lem5ExpNum (lem5MidNum lo)
+  let c := lem5ExpNum (lem5GapNum lo)
   decide
+    (lem5UpNum hi ^ 29 * 10000 ^ 25 ≤ a ^ 25 * 204800 ^ 29 ∧
+      lem5MidNum lo ^ 29 * 10000 ^ 25 ≤ b ^ 25 * 204800 ^ 29 ∧
+      lem5GapNum lo ^ 29 * 10000 ^ 25 ≤ c ^ 25 * 204800 ^ 29 ∧
+      a ≤ 10000 ∧ b ≤ 10000 ∧ c ≤ 10000 ∧
+      146 * lem5ExpDen ≤
+        25 * (4 * (lem5ExpLowerNum a + lem5ExpLowerNum b) + lem5ExpLowerNum c))
 
-private lemma taylor7_rat_identity (y : ℕ) :
-    ((certPos7 y : ℝ) - (certNeg7 y : ℝ)) / (5040 * (10000 : ℝ) ^ 7) =
-      1 - ((y : ℝ) / 10000) + ((y : ℝ) / 10000) ^ 2 / 2 -
-      ((y : ℝ) / 10000) ^ 3 / 6 + ((y : ℝ) / 10000) ^ 4 / 24 -
-      ((y : ℝ) / 10000) ^ 5 / 120 + ((y : ℝ) / 10000) ^ 6 / 720 -
-      ((y : ℝ) / 10000) ^ 7 / 5040 := by
-  unfold certPos7 certNeg7
+private def lem5CheckRange (fuel lo n : ℕ) : Bool :=
+  match fuel with
+  | 0 => false
+  | fuel + 1 =>
+      match n with
+      | 0 => true
+      | n + 1 =>
+          if lem5CheckBox lo (lo + n) then
+            true
+          else
+            match n with
+            | 0 => false
+            | n + 1 =>
+                let m := (n + 2) / 2
+                lem5CheckRange fuel lo m &&
+                  lem5CheckRange fuel (lo + m) (n + 2 - m)
+
+private lemma lem5CheckRange_spec {fuel lo n : ℕ}
+    (h : lem5CheckRange fuel lo n = true) :
+    ∀ j, lo ≤ j → j < lo + n →
+      ∃ p q, p ≤ j ∧ j ≤ q ∧ lo ≤ p ∧ q < lo + n ∧
+        lem5CheckBox p q = true := by
+  induction fuel generalizing lo n with
+  | zero =>
+      intro j _ _
+      simp only [lem5CheckRange] at h
+      cases h
+  | succ fuel ih =>
+      intro j hjlo hjn
+      rcases n with _ | n
+      · simp only [lem5CheckRange] at h
+        omega
+      · simp only [lem5CheckRange] at h
+        by_cases hbox : lem5CheckBox lo (lo + n) = true
+        · simp only [hbox, ↓reduceIte] at h
+          exact ⟨lo, lo + n, by omega, by omega, le_rfl, by omega, hbox⟩
+        · have hboxf : lem5CheckBox lo (lo + n) = false :=
+            Bool.eq_false_iff.mpr hbox
+          simp only [hboxf, Bool.false_eq_true, ↓reduceIte] at h
+          rcases n with _ | n
+          · cases h
+          · obtain ⟨hleft, hright⟩ := Bool.and_eq_true_iff.mp h
+            by_cases hjleft : j < lo + (n + 2) / 2
+            · obtain ⟨p, q, hpj, hjq, hlop, hqhi, hcert⟩ :=
+                ih (lo := lo) (n := (n + 2) / 2) hleft j hjlo (by omega)
+              exact ⟨p, q, hpj, hjq, hlop, by omega, hcert⟩
+            · obtain ⟨p, q, hpj, hjq, hlop, hqhi, hcert⟩ :=
+                ih (lo := lo + (n + 2) / 2) (n := n + 2 - (n + 2) / 2)
+                  hright j (by omega) (by omega)
+              exact ⟨p, q, hpj, hjq, by omega, by omega, hcert⟩
+
+private lemma lem5_up_eq (i : ℕ) :
+    lem5BoxUp i = (lem5UpNum i : ℝ) / 204800 := by
+  unfold lem5BoxUp lem5UpNum
   push_cast
   ring
 
-private lemma exp_neg_ge_cert_rat {t : ℝ} {y : ℕ} (hty : t ≤ (y : ℝ) / 10000) :
-    ((certPos7 y : ℝ) - (certNeg7 y : ℝ)) / (5040 * (10000 : ℝ) ^ 7) ≤ Real.exp (-t) := by
-  have hy0 : (0 : ℝ) ≤ (y : ℝ) / 10000 := by positivity
-  have h1 := exp_neg_ge_taylor7 hy0
-  rw [← taylor7_rat_identity y] at h1
-  have h2 : Real.exp (-((y : ℝ) / 10000)) ≤ Real.exp (-t) :=
-    Real.exp_le_exp.mpr (neg_le_neg hty)
-  exact le_trans h1 h2
+private lemma lem5_mid_eq (i : ℕ) (hi : i < 2048) :
+    1 - lem5BoxLo i = (lem5MidNum i : ℝ) / 204800 := by
+  unfold lem5BoxLo lem5MidNum lem5LoNum
+  have h : 2048 + 49 * i ≤ 204800 := by omega
+  rw [Nat.cast_sub h]
+  push_cast
+  ring
 
-private lemma cert_box_sound (b : ℕ × ℕ × ℕ × ℕ × ℕ) (hb : certBoxOk b = true)
-    {a : ℝ} (hl : (b.1 : ℝ) / 10000 ≤ a) (hu : a ≤ (b.2.1 : ℝ) / 10000)
-    (ha12 : a ≤ 1 / 2) :
-    endpointEnergy 3 ≤ branchEnergy 3 witnessExponent a := by
-  rcases b with ⟨l, u, y1, y2, y3⟩
-  simp only [certBoxOk, decide_eq_true_eq] at hb
-  rcases hb with ⟨_, h2l, hy1, hy2, hy3, hsum⟩
-  have ha0 : 0 ≤ a := le_trans (by positivity) hl
-  have h1a0 : 0 ≤ 1 - a := by linarith
-  have h12a0 : 0 ≤ 1 - 2 * a := by linarith
-  have h1a_le : 1 - a ≤ ((10000 - l : ℕ) : ℝ) / 10000 := by
-    have hle : l ≤ 10000 := by omega
-    rw [Nat.cast_sub hle]
+private lemma lem5_gap_eq (i : ℕ) (hi : i < 2048) :
+    1 - 2 * lem5BoxLo i = (lem5GapNum i : ℝ) / 204800 := by
+  unfold lem5BoxLo lem5GapNum lem5LoNum
+  have h : 2 * (2048 + 49 * i) ≤ 204800 := by omega
+  rw [Nat.cast_sub h]
+  push_cast
+  ring
+
+private lemma lem5_rpow_bound {n r : ℕ} (_hn : n ≤ 204800)
+    (h : n ^ 29 * 10000 ^ 25 ≤ r ^ 25 * 204800 ^ 29) :
+    ((n : ℝ) / 204800) ^ witnessExponent ≤ (r : ℝ) / 10000 := by
+  have hn' : (0 : ℝ) ≤ (n : ℝ) / 204800 := by positivity
+  have hr' : (0 : ℝ) ≤ (r : ℝ) / 10000 := by positivity
+  have hpow :
+      ((n : ℝ) / 204800) ^ (29 : ℕ) ≤ ((r : ℝ) / 10000) ^ (25 : ℕ) := by
+    rw [div_pow, div_pow, div_le_div_iff₀ (by positivity) (by positivity)]
+    norm_num
+    exact_mod_cast h
+  have hp :
+      (((n : ℝ) / 204800) ^ (29 : ℕ)) ^ (1 / 25 : ℝ) ≤
+        (((r : ℝ) / 10000) ^ (25 : ℕ)) ^ (1 / 25 : ℝ) :=
+    Real.rpow_le_rpow (pow_nonneg hn' 29) hpow (by norm_num)
+  have hl :
+      (((n : ℝ) / 204800) ^ (29 : ℕ)) ^ (1 / 25 : ℝ) =
+        ((n : ℝ) / 204800) ^ witnessExponent := by
+    rw [← Real.rpow_natCast, ← Real.rpow_mul hn']
+    norm_num [witnessExponent]
+  have hr :
+      (((r : ℝ) / 10000) ^ (25 : ℕ)) ^ (1 / 25 : ℝ) =
+        (r : ℝ) / 10000 := by
+    rw [← Real.rpow_natCast, ← Real.rpow_mul hr']
+    norm_num
+  rwa [hl, hr] at hp
+
+private lemma lem5_exp_lower (r : ℕ) (hr : r ≤ 10000) :
+    (lem5ExpLowerNum r : ℝ) / (lem5ExpDen : ℝ) ≤
+      Real.exp (-((r : ℝ) / 10000)) := by
+  have hr' : (r : ℝ) ≤ 10000 := by exact_mod_cast hr
+  have hx : |(-((r : ℝ) / 10000))| ≤ 1 := by
+    rw [abs_neg, abs_of_nonneg (by positivity)]
+    linarith
+  have h := Real.exp_bound (x := -((r : ℝ) / 10000)) (n := 8) hx (by norm_num)
+  have hl := (abs_le.mp h).1
+  rw [abs_neg, abs_of_nonneg (by positivity)] at hl
+  norm_num [Nat.factorial] at hl
+  have hident :
+      (∑ m ∈ Finset.range 8, (-((r : ℝ) / 10000)) ^ m / (m.factorial : ℝ)) -
+          9 * ((r : ℝ) / 10000) ^ 8 / 40320 =
+        (lem5ExpLowerNum r : ℝ) / (lem5ExpDen : ℝ) := by
+    simp only [Finset.sum_range_succ, Finset.sum_range_zero, Nat.factorial]
+    unfold lem5ExpLowerNum lem5ExpDen
     push_cast
+    ring
+  have hrem :
+      ((r : ℝ) / 10000) ^ 8 * (1 / 35840) ≤
+        9 * ((r : ℝ) / 10000) ^ 8 / 40320 := by
+    have hnn : 0 ≤ ((r : ℝ) / 10000) ^ 8 := by positivity
+    have hcoef : (1 / 35840 : ℝ) ≤ 9 / 40320 := by norm_num
+    calc
+      ((r : ℝ) / 10000) ^ 8 * (1 / 35840)
+          ≤ ((r : ℝ) / 10000) ^ 8 * (9 / 40320) :=
+        mul_le_mul_of_nonneg_left hcoef hnn
+      _ = 9 * ((r : ℝ) / 10000) ^ 8 / 40320 := by ring
+  have hl' :
+      (∑ m ∈ Finset.range 8, (-((r : ℝ) / 10000)) ^ m / (m.factorial : ℝ)) -
+          9 * ((r : ℝ) / 10000) ^ 8 / 40320 ≤
+        Real.exp (-((r : ℝ) / 10000)) := by
     linarith
-  have h12a_le : 1 - 2 * a ≤ ((10000 - 2 * l : ℕ) : ℝ) / 10000 := by
-    rw [Nat.cast_sub h2l]
-    push_cast
+  rwa [hident] at hl'
+
+private lemma lem5_exp_neg_one_upper : Real.exp (-1) ≤ 46 / 125 := by
+  have h := Real.exp_bound (x := (1 : ℝ)) (n := 8) (by norm_num) (by norm_num)
+  have hl := (abs_le.mp h).1
+  norm_num [Finset.sum_range_succ, Nat.factorial] at hl
+  have hlow : 125 / 46 ≤ Real.exp 1 := by linarith
+  rw [Real.exp_neg]
+  have hinv := (inv_le_inv₀ (Real.exp_pos 1) (by norm_num : (0 : ℝ) < 125 / 46)).mpr hlow
+  norm_num at hinv
+  exact hinv
+
+private lemma lem_5_energy_grid_certificate (i : ℕ) (hi : i < 2048) :
+    endpointEnergy 3 ≤
+      2 + 4 * Real.exp (-1) +
+        4 * (Real.exp (-((lem5BoxUp i) ^ witnessExponent)) +
+          Real.exp (-((1 - lem5BoxLo i) ^ witnessExponent))) +
+        Real.exp (-((1 - 2 * lem5BoxLo i) ^ witnessExponent)) := by
+  have hcheck : lem5CheckRange 12 0 2048 = true := by decide
+  obtain ⟨p, q, hpi, hiq, _, hq, hbox⟩ :=
+    lem5CheckRange_spec hcheck i (Nat.zero_le i) (by omega)
+  have hp : p < 2048 := lt_of_le_of_lt hpi hi
+  have hq' : q < 2048 := by omega
+  rcases of_decide_eq_true hbox with ⟨hA, hB, hC, ha, hb, hc, hpoly⟩
+  let a := lem5ExpNum (lem5UpNum q)
+  let b := lem5ExpNum (lem5MidNum p)
+  let c := lem5ExpNum (lem5GapNum p)
+  have hUp : lem5UpNum q ≤ 204800 := by
+    unfold lem5UpNum
+    omega
+  have hMid : lem5MidNum p ≤ 204800 := by
+    unfold lem5MidNum
+    omega
+  have hGap : lem5GapNum p ≤ 204800 := by
+    unfold lem5GapNum
+    omega
+  have hw : 0 ≤ witnessExponent := by norm_num [witnessExponent]
+  have hup0 : 0 ≤ lem5BoxUp i := by
+    unfold lem5BoxUp
+    positivity
+  have hup_le : lem5BoxUp i ≤ lem5BoxUp q := by
+    unfold lem5BoxUp
+    rw [div_le_div_iff₀ (by norm_num) (by norm_num)]
+    have hcast : (i : ℝ) ≤ (q : ℝ) := by exact_mod_cast hiq
     linarith
-  have he1 : ((certPos7 y1 : ℝ) - (certNeg7 y1 : ℝ)) / (5040 * (10000 : ℝ) ^ 7) ≤
-      Real.exp (-(a ^ witnessExponent)) :=
-    exp_neg_ge_cert_rat (rpow_le_rat_of_nat_pow ha0 hu hy1)
-  have he2 : ((certPos7 y2 : ℝ) - (certNeg7 y2 : ℝ)) / (5040 * (10000 : ℝ) ^ 7) ≤
-      Real.exp (-((1 - a) ^ witnessExponent)) :=
-    exp_neg_ge_cert_rat (rpow_le_rat_of_nat_pow h1a0 h1a_le hy2)
-  have he3 : ((certPos7 y3 : ℝ) - (certNeg7 y3 : ℝ)) / (5040 * (10000 : ℝ) ^ 7) ≤
-      Real.exp (-((1 - 2 * a) ^ witnessExponent)) :=
-    exp_neg_ge_cert_rat (rpow_le_rat_of_nat_pow h12a0 h12a_le hy3)
-  have hsumR :
-      (58394 : ℝ) * 5040 * 10000 ^ 6 +
-        4 * (certNeg7 y1 : ℝ) + 4 * (certNeg7 y2 : ℝ) + (certNeg7 y3 : ℝ) ≤
-      4 * (certPos7 y1 : ℝ) + 4 * (certPos7 y2 : ℝ) + (certPos7 y3 : ℝ) := by
-    exact_mod_cast hsum
-  have hD : (0 : ℝ) < 5040 * (10000 : ℝ) ^ 7 := by positivity
-  have hcomb :
-      (58394 : ℝ) / 10000 ≤
-        4 * (((certPos7 y1 : ℝ) - (certNeg7 y1 : ℝ)) / (5040 * (10000 : ℝ) ^ 7)) +
-        4 * (((certPos7 y2 : ℝ) - (certNeg7 y2 : ℝ)) / (5040 * (10000 : ℝ) ^ 7)) +
-        (((certPos7 y3 : ℝ) - (certNeg7 y3 : ℝ)) / (5040 * (10000 : ℝ) ^ 7)) := by
-    rw [show (58394 : ℝ) / 10000 =
-        ((58394 : ℝ) * 5040 * 10000 ^ 6) / (5040 * (10000 : ℝ) ^ 7) by ring]
-    have hnum :
-        (58394 : ℝ) * 5040 * 10000 ^ 6 ≤
-          4 * ((certPos7 y1 : ℝ) - (certNeg7 y1 : ℝ)) +
-          4 * ((certPos7 y2 : ℝ) - (certNeg7 y2 : ℝ)) +
-          ((certPos7 y3 : ℝ) - (certNeg7 y3 : ℝ)) := by linarith
-    have hdiv := div_le_div_of_nonneg_right hnum (le_of_lt hD)
+  have hA' : lem5BoxUp i ^ witnessExponent ≤ (a : ℝ) / 10000 := by
+    calc
+      lem5BoxUp i ^ witnessExponent ≤ lem5BoxUp q ^ witnessExponent :=
+        Real.rpow_le_rpow hup0 hup_le hw
+      _ ≤ (a : ℝ) / 10000 := by
+        rw [lem5_up_eq]
+        exact lem5_rpow_bound hUp hA
+  have hlo_le : lem5BoxLo p ≤ lem5BoxLo i := by
+    unfold lem5BoxLo
+    rw [div_le_div_iff₀ (by norm_num) (by norm_num)]
+    have hcast : (p : ℝ) ≤ (i : ℝ) := by exact_mod_cast hpi
     linarith
-  have hEend : endpointEnergy 3 = 6 + 9 * Real.exp (-1) := by
+  have hmid0 : 0 ≤ 1 - lem5BoxLo i := by
+    rw [lem5_mid_eq i hi]
+    positivity
+  have hB' : (1 - lem5BoxLo i) ^ witnessExponent ≤ (b : ℝ) / 10000 := by
+    calc
+      (1 - lem5BoxLo i) ^ witnessExponent ≤
+          (1 - lem5BoxLo p) ^ witnessExponent :=
+        Real.rpow_le_rpow hmid0 (by linarith) hw
+      _ ≤ (b : ℝ) / 10000 := by
+        rw [lem5_mid_eq p hp]
+        exact lem5_rpow_bound hMid hB
+  have hgap0 : 0 ≤ 1 - 2 * lem5BoxLo i := by
+    rw [lem5_gap_eq i hi]
+    positivity
+  have hC' : (1 - 2 * lem5BoxLo i) ^ witnessExponent ≤ (c : ℝ) / 10000 := by
+    calc
+      (1 - 2 * lem5BoxLo i) ^ witnessExponent ≤
+          (1 - 2 * lem5BoxLo p) ^ witnessExponent :=
+        Real.rpow_le_rpow hgap0 (by linarith) hw
+      _ ≤ (c : ℝ) / 10000 := by
+        rw [lem5_gap_eq p hp]
+        exact lem5_rpow_bound hGap hC
+  have eA : Real.exp (-((a : ℝ) / 10000)) ≤
+      Real.exp (-((lem5BoxUp i) ^ witnessExponent)) :=
+    Real.exp_le_exp_of_le (neg_le_neg hA')
+  have eB : Real.exp (-((b : ℝ) / 10000)) ≤
+      Real.exp (-((1 - lem5BoxLo i) ^ witnessExponent)) :=
+    Real.exp_le_exp_of_le (neg_le_neg hB')
+  have eC : Real.exp (-((c : ℝ) / 10000)) ≤
+      Real.exp (-((1 - 2 * lem5BoxLo i) ^ witnessExponent)) :=
+    Real.exp_le_exp_of_le (neg_le_neg hC')
+  have lA := lem5_exp_lower a ha
+  have lB := lem5_exp_lower b hb
+  have lC := lem5_exp_lower c hc
+  have hpoly' :
+      146 / 25 ≤
+        (4 * ((lem5ExpLowerNum a : ℝ) + (lem5ExpLowerNum b : ℝ)) +
+          (lem5ExpLowerNum c : ℝ)) / (lem5ExpDen : ℝ) := by
+    have hp' :
+        (146 : ℝ) * (lem5ExpDen : ℝ) ≤
+          25 * (4 * ((lem5ExpLowerNum a : ℝ) + (lem5ExpLowerNum b : ℝ)) +
+            (lem5ExpLowerNum c : ℝ)) := by
+      exact_mod_cast hpoly
+    have hden : (0 : ℝ) < (lem5ExpDen : ℝ) := by
+      norm_num [lem5ExpDen]
+    rw [le_div_iff₀ hden]
+    linarith
+  have hpoly'' :
+      146 / 25 ≤
+        4 * ((lem5ExpLowerNum a : ℝ) / (lem5ExpDen : ℝ) +
+          (lem5ExpLowerNum b : ℝ) / (lem5ExpDen : ℝ)) +
+          (lem5ExpLowerNum c : ℝ) / (lem5ExpDen : ℝ) := by
+    have heq :
+        (4 * ((lem5ExpLowerNum a : ℝ) + (lem5ExpLowerNum b : ℝ)) +
+            (lem5ExpLowerNum c : ℝ)) / (lem5ExpDen : ℝ) =
+          4 * ((lem5ExpLowerNum a : ℝ) / (lem5ExpDen : ℝ) +
+            (lem5ExpLowerNum b : ℝ) / (lem5ExpDen : ℝ)) +
+            (lem5ExpLowerNum c : ℝ) / (lem5ExpDen : ℝ) := by
+      ring
+    linarith
+  have hsum :
+      146 / 25 ≤
+        4 * (Real.exp (-((a : ℝ) / 10000)) + Real.exp (-((b : ℝ) / 10000))) +
+          Real.exp (-((c : ℝ) / 10000)) := by
+    linarith
+  have hgrid :
+      146 / 25 ≤
+        4 * (Real.exp (-((lem5BoxUp i) ^ witnessExponent)) +
+          Real.exp (-((1 - lem5BoxLo i) ^ witnessExponent))) +
+          Real.exp (-((1 - 2 * lem5BoxLo i) ^ witnessExponent)) := by
+    linarith
+  have hendpoint : endpointEnergy 3 ≤ 2 + 4 * Real.exp (-1) + 146 / 25 := by
     unfold endpointEnergy
     norm_num
-  have hEbr :
-      branchEnergy 3 witnessExponent a =
-        2 + 4 * Real.exp (-1) +
-          (4 * Real.exp (-(a ^ witnessExponent)) +
-            4 * Real.exp (-((1 - a) ^ witnessExponent)) +
-            Real.exp (-((1 - 2 * a) ^ witnessExponent))) := by
-    unfold branchEnergy
-    norm_num
-    ring
-  rw [hEend, hEbr]
-  linarith [exp_neg_one_upper_bound]
+    linarith [lem5_exp_neg_one_upper]
+  linarith
 
-private lemma cert_list_sound :
-    ∀ (bs : List (ℕ × ℕ × ℕ × ℕ × ℕ)) (cur : ℕ),
-      certListOk bs cur = true →
-      ∀ a : ℝ, (cur : ℝ) / 10000 ≤ a → a ≤ 1 / 2 →
-        endpointEnergy 3 ≤ branchEnergy 3 witnessExponent a
-  | [], cur, hok, a, hl, hu => by
-      simp only [certListOk, decide_eq_true_eq] at hok
-      subst hok
-      have ha : a = 1 / 2 := by norm_num at hl; linarith
-      subst ha
-      unfold endpointEnergy branchEnergy
-      norm_num [witnessExponent]
-      have h1 : (1 / 2 : ℝ) ^ (29 / 25 : ℝ) ≤ (1 / 2 : ℝ) := by
-        have h := Real.rpow_le_rpow_of_exponent_ge (by norm_num : (0 : ℝ) < 1 / 2)
-          (by norm_num : (1 / 2 : ℝ) ≤ 1) (by norm_num : (1 : ℝ) ≤ 29 / 25)
-        simpa using h
-      have he : Real.exp (-(1 / 2 : ℝ)) ≤ Real.exp (-((1 / 2 : ℝ) ^ (29 / 25 : ℝ))) :=
-        Real.exp_le_exp.mpr (neg_le_neg h1)
-      have hehalf : (606 / 1000 : ℝ) ≤ Real.exp (-(1 / 2 : ℝ)) := by
-        have ht := exp_neg_ge_taylor7 (t := 1 / 2) (by norm_num)
-        norm_num at ht
-        linarith
-      have hge : (606 / 1000 : ℝ) ≤ Real.exp (-((1 / 2 : ℝ) ^ (29 / 25 : ℝ))) := le_trans hehalf he
-      linarith [hge, exp_neg_one_upper_bound]
-  | b :: bs, cur, hok, a, hl, hu => by
-      simp only [certListOk, Bool.and_eq_true, decide_eq_true_eq] at hok
-      rcases hok with ⟨⟨hcur, hbox⟩, hrest⟩
-      rcases le_total a ((b.2.1 : ℝ) / 10000) with hle | hge
-      · rw [← hcur] at hl
-        exact cert_box_sound b hbox hl hle hu
-      · exact cert_list_sound bs b.2.1 hrest a hge hu
-
-private lemma near_origin_aux_upper {a : ℝ} (ha0 : 0 < a) (ha1 : a ≤ 1 / 100) :
-    branchAux witnessExponent a ≤ 1 / 2 := by
-  have ha0' : 0 ≤ a := le_of_lt ha0
-  have hexp : Real.exp (-(a ^ witnessExponent)) ≤ 1 := by
-    rw [Real.exp_le_one_iff]
-    linarith [Real.rpow_nonneg ha0' witnessExponent]
-  have hpow : a ^ (witnessExponent - 1) ≤ 1 / 2 := by
-    have hmono : a ^ (witnessExponent - 1) ≤ ((1 / 100 : ℝ) ^ (witnessExponent - 1)) :=
-      Real.rpow_le_rpow ha0' ha1 (by norm_num [witnessExponent])
-    have h25 : (((1 / 100 : ℝ) ^ (witnessExponent - 1)) ^ 25) = (1 / 100 : ℝ) ^ 4 := by
-      rw [← Real.rpow_natCast _ 25, ← Real.rpow_mul (by norm_num : (0 : ℝ) ≤ 1 / 100),
-        show (witnessExponent - 1) * ((25 : ℕ) : ℝ) = ((4 : ℕ) : ℝ) by norm_num [witnessExponent],
-        Real.rpow_natCast]
-    have hle : ((1 / 100 : ℝ) ^ (witnessExponent - 1)) ≤ 1 / 2 := by
-      by_contra hlt
-      have hgt : (1 / 2 : ℝ) ^ 25 < (((1 / 100 : ℝ) ^ (witnessExponent - 1)) ^ 25) :=
-        pow_lt_pow_left₀ (lt_of_not_ge hlt) (by norm_num) (by norm_num)
-      rw [h25] at hgt
-      norm_num at hgt
-    exact le_trans hmono hle
-  unfold branchAux
-  have hnonneg : 0 ≤ a ^ (witnessExponent - 1) := Real.rpow_nonneg ha0' _
-  nlinarith
-
-private lemma near_one_aux_lower {t : ℝ} (ht0 : 98 / 100 ≤ t) (ht1 : t ≤ 1) :
-    7 / 20 ≤ branchAux witnessExponent t := by
-  have htpos : 0 < t := by linarith
-  have hpow : t ≤ t ^ (witnessExponent - 1) := by
-    have h := Real.rpow_le_rpow_of_exponent_ge htpos ht1
-      (by norm_num [witnessExponent] : witnessExponent - 1 ≤ 1)
-    simpa using h
-  have hpow1 : t ^ witnessExponent ≤ 1 := by
-    have h := Real.rpow_le_rpow (le_of_lt htpos) ht1
-      (by norm_num [witnessExponent] : (0 : ℝ) ≤ witnessExponent)
-    simpa using h
-  have hexp : (367 / 1000 : ℝ) ≤ Real.exp (-(t ^ witnessExponent)) :=
-    le_trans exp_neg_one_lower_bound (Real.exp_le_exp.mpr (neg_le_neg hpow1))
-  unfold branchAux
-  nlinarith
+private lemma lem_5_grid_covers {a : ℝ} (ha0 : 1 / 100 ≤ a) (ha1 : a ≤ 1 / 2) :
+    ∃ i : ℕ, i < 2048 ∧ lem5BoxLo i ≤ a ∧ a ≤ lem5BoxUp i := by
+  have ht0 : 0 ≤ (204800 * a - 2048) / 49 := by
+    rw [le_div_iff₀ (by norm_num)]
+    linarith
+  have ht1 : (204800 * a - 2048) / 49 ≤ 2048 := by
+    rw [div_le_iff₀ (by norm_num)]
+    linarith
+  let k : ℕ := ⌊(204800 * a - 2048) / 49⌋₊
+  have hk : (k : ℝ) ≤ (204800 * a - 2048) / 49 := Nat.floor_le ht0
+  have hk' : (204800 * a - 2048) / 49 < (k : ℝ) + 1 := Nat.lt_floor_add_one _
+  have hkL : (k : ℝ) * 49 ≤ 204800 * a - 2048 := by
+    have h := (le_div_iff₀ (by norm_num : (0 : ℝ) < 49)).mp hk
+    linarith
+  have hkU : 204800 * a - 2048 < ((k : ℝ) + 1) * 49 := by
+    have h := (div_lt_iff₀ (by norm_num : (0 : ℝ) < 49)).mp hk'
+    linarith
+  have hk2048 : k ≤ 2048 := by
+    have h : (k : ℝ) ≤ 2048 := le_trans hk ht1
+    exact_mod_cast h
+  by_cases hklt : k < 2048
+  · refine ⟨k, hklt, ?_, ?_⟩
+    · unfold lem5BoxLo
+      rw [div_le_iff₀ (by norm_num)]
+      linarith
+    · unfold lem5BoxUp
+      rw [le_div_iff₀ (by norm_num)]
+      linarith
+  · have hk_eq : k = 2048 := by omega
+    have hk2 : (k : ℝ) = 2048 := by exact_mod_cast hk_eq
+    have h2 : 204800 * a - 2048 ≤ 2048 * 49 := by
+      have h := (div_le_iff₀ (by norm_num : (0 : ℝ) < 49)).mp ht1
+      linarith
+    have ha : a = 1 / 2 := by linarith
+    refine ⟨2047, by omega, ?_, ?_⟩
+    · unfold lem5BoxLo
+      rw [ha]
+      norm_num
+    · unfold lem5BoxUp
+      rw [ha]
+      norm_num
 
 /-- The finite rational interval certificate for the symmetric branch at
 `m = 3`, `q = 29/25`, as executed in the source: the branch derivative is
@@ -564,18 +744,34 @@ theorem branch_interval_certificate :
           2 * witnessExponent * branchAux witnessExponent (1 - 2 * a)) ∧
     (∀ a : ℝ, 1 / 100 ≤ a → a ≤ 1 / 2 →
       endpointEnergy 3 ≤ branchEnergy 3 witnessExponent a) := by
-  constructor
+  refine ⟨?_, ?_⟩
   · intro a ha0 ha1
-    have h1 := near_one_aux_lower (t := 1 - a) (by linarith) (by linarith)
-    have h2 := near_one_aux_lower (t := 1 - 2 * a) (by linarith) (by linarith)
-    have h3 := near_origin_aux_upper ha0 ha1
-    unfold witnessExponent at h1 h2 h3 ⊢
-    linarith
+    exact lem_5_near_endpoint_derivative_pos ha0 ha1
   · intro a ha0 ha1
-    exact cert_list_sound certBoxes 100 cert_boxes_ok a (by norm_num; linarith) ha1
--- <</ITEM:lem_5>>
+    obtain ⟨i, hi, hlo, hup⟩ := lem_5_grid_covers ha0 ha1
+    have hlo0 : 0 ≤ lem5BoxLo i := by
+      unfold lem5BoxLo
+      have hi0 : (0 : ℝ) ≤ (i : ℝ) := Nat.cast_nonneg i
+      have hnum : (0 : ℝ) ≤ 2048 + 49 * (i : ℝ) := by linarith
+      exact div_nonneg hnum (by norm_num)
+    have hup1 : lem5BoxUp i ≤ 1 / 2 := by
+      unfold lem5BoxUp
+      have hi' : (i : ℝ) ≤ 2047 := by
+        have hnat : i ≤ 2047 := by omega
+        exact_mod_cast hnat
+      have hden : (0 : ℝ) < 204800 := by norm_num
+      rw [div_le_iff₀ hden]
+      linarith
+    have hbox :
+        2 + 4 * Real.exp (-1) +
+            4 * (Real.exp (-((lem5BoxUp i) ^ witnessExponent)) +
+              Real.exp (-((1 - lem5BoxLo i) ^ witnessExponent))) +
+            Real.exp (-((1 - 2 * lem5BoxLo i) ^ witnessExponent)) ≤
+          branchEnergy 3 witnessExponent a :=
+      lem_5_energy_box_lower (l := lem5BoxLo i) (u := lem5BoxUp i) (a := a)
+        hlo0 hup1 hlo hup
+    linarith [lem_5_energy_grid_certificate i hi]
 
--- <<ITEM:lem_6>>
 private lemma witnessExponent_pos : 0 < witnessExponent := by
   norm_num [witnessExponent]
 
@@ -628,9 +824,7 @@ theorem symmetric_branch_minimized_at_zero :
       rw [branch_at_zero_eq_endpoint 3 witnessExponent witnessExponent_pos] at hlt
       exact hlt.le
     · exact branch_interval_certificate.2 a (le_of_not_ge hsmall) ha1
--- <</ITEM:lem_6>>
 
--- <<ITEM:nonvacuity_witness>>
 /-- Non-vacuity: the range, exponent, symmetric-branch minimality and
 admissibility hypotheses occurring in the refuted claim are jointly satisfiable
 on a non-degenerate instance (`m = 3`, `q = 29/25`,
@@ -643,9 +837,7 @@ theorem nonvacuity_witness :
   refine ⟨3, witnessExponent, witnessConfig, by norm_num, by norm_num,
     by norm_num [witnessExponent], symmetric_branch_minimized_at_zero,
     asymmetric_witness_admissible⟩
--- <</ITEM:nonvacuity_witness>>
 
--- <<ITEM:lem_7>>
 private lemma witnessConfig_apply_zero : witnessConfig 0 = 0 := rfl
 
 private lemma witnessConfig_apply_one : witnessConfig 1 = 0 := rfl
@@ -674,9 +866,7 @@ theorem witness_energy_formula :
   repeat rw [Real.zero_rpow hq]
   simp only [neg_zero, Real.exp_zero]
   ring
--- <</ITEM:lem_7>>
 
--- <<ITEM:lem_8>>
 private lemma rpow_bounds_of_pow_bounds {x a b : ℝ}
     (hx : 0 ≤ x) (hb : 0 ≤ b)
     (hlo : a ^ 25 ≤ x ^ 29) (hhi : x ^ 29 ≤ b ^ 25) :
@@ -846,9 +1036,7 @@ theorem witness_power_exp_bounds :
     exact hmono.trans he1upper
   exact ⟨h3lower, hp3.2, hp1.1, hp1.2, h3exp_lower, h3exp_upper,
     h1exp_lower, h1exp_upper⟩
--- <</ITEM:lem_8>>
 
--- <<ITEM:lem_9>>
 /-- The explicit six-point witness has energy strictly below the balanced
 endpoint energy `6 + 9/e` at `q = 29/25`. -/
 theorem witness_beats_balanced_endpoint :
@@ -866,18 +1054,14 @@ theorem witness_beats_balanced_endpoint :
         simp only [Finset.sum_range_succ, Finset.sum_range_zero, Nat.factorial]
         norm_num)
   linarith
--- <</ITEM:lem_9>>
 
--- <<ITEM:lem_10>>
 theorem even_symmetric_branch_not_global :
     (∀ a : ℝ, 0 ≤ a → a ≤ 1 / 2 → endpointEnergy 3 ≤ branchEnergy 3 witnessExponent a) ∧
     (∃ X : Fin 6 → ℝ, IsOrderedConfig 6 X ∧
       configEnergy 6 witnessExponent X < endpointEnergy 3) := by
   refine ⟨symmetric_branch_minimized_at_zero, ?_⟩
   exact ⟨witnessConfig, asymmetric_witness_admissible, witness_beats_balanced_endpoint⟩
--- <</ITEM:lem_10>>
 
--- <<ITEM:lem_11>>
 /-- The implication from symmetric-branch endpoint minimality to global
 endpoint minimality is false for an even `k` in the paper's range. -/
 theorem not_even_branch_captures_global_transition :
@@ -888,6 +1072,5 @@ theorem not_even_branch_captures_global_transition :
     h 3 (by norm_num) (by norm_num) witnessExponent
       (by norm_num [witnessExponent]) hbranch X hX
   exact not_lt_of_ge hglobal hlt
--- <</ITEM:lem_11>>
 
 end Paper
