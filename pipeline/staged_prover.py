@@ -1033,9 +1033,10 @@ def run_staged_prover(
                 lib_name=lib_name,
             ),
             temperature=temperature,
-            max_tokens=32768,
+            max_tokens=24576 if decompose_after > 0 else 32768,
             reasoning_effort=_eff(client, "medium"),
             progress_label=f"{item_id}#1",
+            auto_escalate_on_truncation=(decompose_after <= 0),
         )
         item_tokens += int(gen_resp.get("call_tokens") or 0)
         last_finish_reason = str(gen_resp.get("finish_reason") or "")

@@ -234,6 +234,7 @@ class LLMClient:
         progress_label: str = "",
         heartbeat_sec: float = 20.0,
         bypass_budget: bool = False,
+        auto_escalate_on_truncation: bool = True,
     ) -> dict[str, Any]:
         used_tokens = self.total_prompt_tokens + self.total_completion_tokens
         if (
@@ -321,7 +322,7 @@ class LLMClient:
                     self.total_reasoning_tokens += rt
                     call_tokens = pt + ct
 
-                if not content.strip() and finish_reason == "length" and attempt < self.max_retries:
+                if auto_escalate_on_truncation and not content.strip() and finish_reason == "length" and attempt < self.max_retries:
                     cur_mt = int(kwargs.get("max_tokens") or 16384)
                     next_mt = min(cur_mt * 2, 65536)
                     if next_mt > cur_mt:

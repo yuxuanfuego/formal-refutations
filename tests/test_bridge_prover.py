@@ -576,5 +576,14 @@ class TestBridgeProverUnit(unittest.TestCase):
         self.assertTrue(any("↓reduceDIte" in h for h in hints))
 
 
+    def test_chat_auto_escalate_on_truncation_flag(self) -> None:
+        import inspect
+        from pipeline.llm_client import LLMClient
+
+        sig = inspect.signature(LLMClient.chat)
+        self.assertIn("auto_escalate_on_truncation", sig.parameters)
+        self.assertTrue(sig.parameters["auto_escalate_on_truncation"].default)
+
+
 if __name__ == "__main__":
     unittest.main()
