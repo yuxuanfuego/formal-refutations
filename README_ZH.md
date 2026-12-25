@@ -9,6 +9,8 @@
 [![Lean 4](https://img.shields.io/badge/Lean-4.36.0-FF4D00?style=flat-square)](templates/lean4-mathlib/lean-toolchain)
 [![Mathlib](https://img.shields.io/badge/Mathlib-Pure-141414?style=flat-square)](templates/lean4-mathlib/lakefile.toml)
 [![Python](https://img.shields.io/badge/Python-3.10%2B-141414?style=flat-square)](pyproject.toml)
+[![Refutations](https://img.shields.io/badge/Refutations-6%20Open%20Conjectures%20%2B%203%20Boundaries-FF4D00?style=flat-square)](papers/formal_papers_2026/open_conjectures/)
+[![Upstream PRs](https://img.shields.io/badge/formal--papers--2026-PR%20%2378%20%7C%20PR%20%2384-141414?style=flat-square)](https://github.com/google-deepmind/formal-papers-2026/pulls/yuxuanfuego)
 
 **[🇬🇧 English](README.md) | [🇨🇳 简体中文](README_ZH.md)**
 
@@ -29,15 +31,33 @@
 
 基于 `google-deepmind/formal-papers-2026` 公开的形式化基准，目前仓库已收录 **9 篇围绕未证开放猜想与字面形式化前提的机器验证反例研究**（全部纯 Mathlib、`0 sorry`、`0 native_decide`、仅标准三公理、15 项官方 Linter 0 问题，并附带编译器级逐字 `BridgeCheck.lean` 对齐证明），且**仍在持续扩充中**：
 
-- 💥 **6 篇未证开放猜想与相变分支反例** → 详见 [`papers/formal_papers_2026/open_conjectures/`](papers/formal_papers_2026/open_conjectures/)（`arXiv:2601.19775v1`、`arXiv:2602.24095v1`、`arXiv:2603.28179v2`、`arXiv:2610.08599v1`、`arXiv:2610.11596v1`、`arXiv:2610.33653v1`，持续更新）
-- 🔍 **3 篇字面前提与记号约定边界上的见证** → 详见 [`papers/formal_papers_2026/premise_and_errata/`](papers/formal_papers_2026/premise_and_errata/)（`arXiv:2606.16571v2`、`arXiv:2603.05809v1`、`arXiv:2609.06531v1`，持续更新）
+- 💥 **6 篇横跨 6 大数学领域的未证开放猜想与相变分支反例** → [`papers/formal_papers_2026/open_conjectures/`](papers/formal_papers_2026/open_conjectures/)
+- 🔍 **3 篇收紧至最小阶的字面前提与记号约定边界见证** → [`papers/formal_papers_2026/premise_and_errata/`](papers/formal_papers_2026/premise_and_errata/)（`arXiv:2606.16571v2`、`arXiv:2603.05809v1`、`arXiv:2609.06531v1`）
+- 🚀 **上游社区贡献**：[`google-deepmind/formal-papers-2026` PR #78](https://github.com/google-deepmind/formal-papers-2026/pull/78)（`2601.19775`）、[PR #84](https://github.com/google-deepmind/formal-papers-2026/pull/84)（`2610.33653`），以及向 `RSI-Labs/The-Last-Math-Competition` 提交的 6 个参考 PR（`#1354`–`#1359`）
+
+| 论文 | 数学领域 | 检验的开放命题 | 显式 Lean 4 反例见证 | 自动化程度 | 上游 PR |
+|---|---|---|---|---|---|
+| [`arXiv:2610.33653v1`](papers/formal_papers_2026/open_conjectures/arxiv_2610_33653/) | 实分析 / 不等式 | Conjecture 1.3（2006/2026：$N = N^*$） | $(a,b)=(\tfrac{17}{8},\tfrac{1}{8})$，$x_i=r_i^{16}$，$r=(10064,10000,9936)$（$N \le 2 < 3 = N^*$） | **100% 全自动** | [PR #84](https://github.com/google-deepmind/formal-papers-2026/pull/84) |
+| [`arXiv:2603.28179v2`](papers/formal_papers_2026/open_conjectures/arxiv_2603_28179/) | 能量最小化相变 | 偶 $k$ 对称分支阈值（$q_6 \approx 1.1556$） | $k=6, q=\tfrac{29}{25}=1.16$，非对称 $(0,0,0,\tfrac{3}{4},1,1)$ 击穿 $6+9/e$（107 盒纯内核 `Nat` 证书） | 10/11 + 全自动桥接 | 独立入库 + 逐字桥接 |
+| [`arXiv:2610.11596v1`](papers/formal_papers_2026/open_conjectures/arxiv_2610_11596/) | 度量几何 | Conjecture 4.1（$\lvert X\rvert \in \{1,2,4\}$） | 64 点 XOR 度量 $d(i,j)=100+(i\oplus j)$（$\lvert C(X)\rvert=64, CG_X=K_{64}$） | **100% 全自动** | 独立入库 + 逐字桥接 |
+| [`arXiv:2610.08599v1`](papers/formal_papers_2026/open_conjectures/arxiv_2610_08599/) | 谱图论 | Conjecture 5.5（$\operatorname{mult}_{D^Q} \le \nabla$） | 唯一极小 8 顶点 $C(1,\dots,1)$（$\theta=8$：$\operatorname{mult}\ge 2 > 1=\nabla$） | 12/14 + 极小唯一性 | 独立入库 + 逐字桥接 |
+| [`arXiv:2602.24095v1`](papers/formal_papers_2026/open_conjectures/arxiv_2602_24095/) | 热带几何 | Question 4.1（$\varepsilon$-加厚凸性） | 通用双点 `Fin 4` 族 $T=\{0, H+\tfrac{\varepsilon}{2}e_{02}\}$ 对全 $\varepsilon\in(0,1)$ 否定 Part 1 & 2 | **100% 全自动** | 独立入库 + 逐字桥接 |
+| [`arXiv:2601.19775v1`](papers/formal_papers_2026/open_conjectures/arxiv_2601_19775/) | 组合图论 | Section 4 猜想与 $\beta$-阈值 | 24 顶点连通图 `G24`（$\underline{f}=6, \gamma_P=3, \mathrm{MObs}(2)=3<4$，$C(\{0\})=2.8<3$） | 人机协同 | [PR #78](https://github.com/google-deepmind/formal-papers-2026/pull/78) |
 
 > [!IMPORTANT]
 > 💡 **定位说明与人机协同**：机器验证反例检验的是**字面形式化陈述及其尚未证实的上游前置假设**，并非对原论文整体工作的否定。有限反例往往指向某个尚未证明的开放猜想、隐含附加条件或沿用记号约定的边界差异——这些源头环节**更值得数学家人工复核与界定**，而不是仅交由计算机或 Lean 自动下结论。
 
-下面以其中一篇 **`arXiv:2601.19775v1`** 作为代表案例展开说明；其余案例（包括 `arXiv:2602.24095v1` 全流程 100% 自主完成的双点热带几何见证、`arXiv:2610.08599v1` 的 8 顶点极小唯一见证、`arXiv:2606.16571v2` 的 5 顶点最小阶见证）请直接查阅上方具体目录与下方 [已验证基准库](#-已验证基准库)。
+下面重点展示两篇代表案例（**`arXiv:2610.33653v1`** 与 **`arXiv:2601.19775v1`**）；全部 16 个已验证工程（9 篇反例研究 + 7 篇纯 Mathlib 正向形式化）请见下方 [已验证基准库](#-已验证基准库)。
 
-### 🎯 代表案例：`arXiv:2601.19775v1`（`G24` 反例）
+### 🎯 精选案例 1：`arXiv:2610.33653v1`（悬置 20 年的排列不等式猜想 — 100% 全自动 · [PR #84](https://github.com/google-deepmind/formal-papers-2026/pull/84)）
+
+在 Mohammad Javaheri 2006 年原论文的 2026 修订扩展版 *A new arrangement inequality*（[`arXiv:2610.33653v1`](https://arxiv.org/abs/2610.33653v1)）中，Conjecture 1.3 猜想循环不等式阈值 $N(a,b)$ 对所有 $a,b \ge 0$、$a+b \ne 1$ 恒等于二阶变分谱上界 $N^*(a,b)$。`google-deepmind/formal-papers-2026` 用 14,227 行形式化了全篇已证定理，将该猜想留为未证谓词 `ArrangementConjecture`。
+
+仅输入原始 arXiv LaTeX 源码（零接触 Google 仓库），**MiniMax-M4** 全自动完成发现、纯 Mathlib 证伪与逐字桥接（[`papers/formal_papers_2026/open_conjectures/arxiv_2610_33653/`](papers/formal_papers_2026/open_conjectures/arxiv_2610_33653/)，2 模块 · 565 行 · **0 行手写 Lean 证明**）：
+- 在 $(a, b) = (17/8, 1/8)$（$c = 13/8$）处，谱商 $(a+b-1)^2/(8ab) = 25/34 \in (1/2, 3/4]$，故 $N^*(17/8, 1/8) = 3$（常向量是严格局部极大值）。
+- 但取严格正整数 16 次幂元组 $x_i = r_i^{16}$、$(r_1, r_2, r_3) = (10064, 10000, 9936)$，所有实数幂精确化为自然数幂（$x_i^a = r_i^{34}$、$x_i^b = r_i^2$、$x_i^c = r_i^{26}$），严格打破 $n = 3$ 不等式（$\mathrm{LHS}/\mathrm{RHS} \approx 1.00002315 > 1$），从而机器证死 $N(17/8, 1/8) \le 2 < 3 = N^*(17/8, 1/8)$ 与 `¬ ArrangementConjecture`——并与上游全部 8 条定义逐字对齐，已提交为 [PR #84](https://github.com/google-deepmind/formal-papers-2026/pull/84)。
+
+### 🎯 精选案例 2：`arXiv:2601.19775v1`（`G24` 反例 · [PR #78](https://github.com/google-deepmind/formal-papers-2026/pull/78)）
 
 在 Bjorkman–English–Koch 论文 *Cost-Benefit Analysis for PMU Placement in Power Grids*（[`arXiv:2601.19775v1`](https://arxiv.org/abs/2601.19775v1)）Section 4 中，作者对 $\underline{f}(G) \ge 4$ 的图提出边际观测猜想并推导最小功率支配集的 $\beta$-最优阈值。`google-deepmind/formal-papers-2026`（`arxiv/2601.19775`）将该猜想声明为未证明假设 `LargeMinFortMarginalObsConjecture`，在其下条件证明了两条定理。
 
@@ -207,7 +227,7 @@ formal-refutations/
 │   └── standalone/              # Google 未收录的独立自选纯 Mathlib 正向论文
 ├── solutions/       # 通过 8 门禁验证的 TLMC 参考提交包
 ├── templates/       # 共享 Lean 4.36 + Mathlib 与 TLMC 模板
-└── tests/           # 64 项单元测试与真实 Lean 4 集成测试
+└── tests/           # 73 项单元测试与真实 Lean 4 集成测试
 ```
 
 ---

@@ -9,6 +9,8 @@
 [![Lean 4](https://img.shields.io/badge/Lean-4.36.0-FF4D00?style=flat-square)](templates/lean4-mathlib/lean-toolchain)
 [![Mathlib](https://img.shields.io/badge/Mathlib-Pure-141414?style=flat-square)](templates/lean4-mathlib/lakefile.toml)
 [![Python](https://img.shields.io/badge/Python-3.10%2B-141414?style=flat-square)](pyproject.toml)
+[![Refutations](https://img.shields.io/badge/Refutations-6%20Open%20Conjectures%20%2B%203%20Boundaries-FF4D00?style=flat-square)](papers/formal_papers_2026/open_conjectures/)
+[![Upstream PRs](https://img.shields.io/badge/formal--papers--2026-PR%20%2378%20%7C%20PR%20%2384-141414?style=flat-square)](https://github.com/google-deepmind/formal-papers-2026/pulls/yuxuanfuego)
 
 **[🇬🇧 English](README.md) | [🇨🇳 简体中文](README_ZH.md)**
 
@@ -29,15 +31,33 @@
 
 Building on the open formalizations in `google-deepmind/formal-papers-2026`, we currently host **9 machine-checked counterexample studies** examining unverified upstream conjectures and literal formal premises (all pure Mathlib, `0 sorry`, `0 native_decide`, standard 3 axioms, 15 official linters with `0` issues, and compiler-checked `BridgeCheck.lean` alignment) — and **we will keep adding more**:
 
-- 💥 **6 unproved open conjectures & branch-transition claims** → [`papers/formal_papers_2026/open_conjectures/`](papers/formal_papers_2026/open_conjectures/) (`arXiv:2601.19775v1`, `arXiv:2602.24095v1`, `arXiv:2603.28179v2`, `arXiv:2610.08599v1`, `arXiv:2610.11596v1`, `arXiv:2610.33653v1`, ...)
-- 🔍 **3 witnesses for literal hypothesis/convention boundaries** → [`papers/formal_papers_2026/premise_and_errata/`](papers/formal_papers_2026/premise_and_errata/) (`arXiv:2606.16571v2`, `arXiv:2603.05809v1`, `arXiv:2609.06531v1`, ...)
+- 💥 **6 unproved open conjectures & branch-transition claims across 6 distinct mathematical fields** → [`papers/formal_papers_2026/open_conjectures/`](papers/formal_papers_2026/open_conjectures/)
+- 🔍 **3 minimum-order witnesses for literal hypothesis/convention boundaries** → [`papers/formal_papers_2026/premise_and_errata/`](papers/formal_papers_2026/premise_and_errata/) (`arXiv:2606.16571v2`, `arXiv:2603.05809v1`, `arXiv:2609.06531v1`)
+- 🚀 **Upstream contributions**: [`google-deepmind/formal-papers-2026` PR #78](https://github.com/google-deepmind/formal-papers-2026/pull/78) (`2601.19775`), [PR #84](https://github.com/google-deepmind/formal-papers-2026/pull/84) (`2610.33653`), plus 6 reference submissions to `RSI-Labs/The-Last-Math-Competition` (`#1354`–`#1359`)
+
+| Paper | Field | Open Claim Tested | Explicit Lean 4 Witness | Automation | Upstream PR |
+|---|---|---|---|---|---|
+| [`arXiv:2610.33653v1`](papers/formal_papers_2026/open_conjectures/arxiv_2610_33653/) | Real Analysis | Conjecture 1.3 (2006/2026: $N = N^*$) | $(a,b)=(\tfrac{17}{8},\tfrac{1}{8})$, $x_i=r_i^{16}$, $r=(10064,10000,9936)$ ($N \le 2 < 3 = N^*$) | **100% Autonomous** | [PR #84](https://github.com/google-deepmind/formal-papers-2026/pull/84) |
+| [`arXiv:2603.28179v2`](papers/formal_papers_2026/open_conjectures/arxiv_2603_28179/) | Energy Minimization | Even-$k$ symmetric transition ($q_6 \approx 1.1556$) | $k=6, q=\tfrac{29}{25}=1.16$, asymmetric $(0,0,0,\tfrac{3}{4},1,1)$ beats $6+9/e$ (107-box `Nat` cert) | 10/11 + 100% Bridge | Standalone + Bridge |
+| [`arXiv:2610.11596v1`](papers/formal_papers_2026/open_conjectures/arxiv_2610_11596/) | Metric Geometry | Conjecture 4.1 ($\lvert X\rvert \in \{1,2,4\}$) | 64-point XOR metric $d(i,j)=100+(i\oplus j)$ ($\lvert C(X)\rvert=64$, $CG_X=K_{64}$) | **100% Autonomous** | Standalone + Bridge |
+| [`arXiv:2610.08599v1`](papers/formal_papers_2026/open_conjectures/arxiv_2610_08599/) | Spectral Graph Theory | Conjecture 5.5 ($\operatorname{mult}_{D^Q} \le \nabla$) | Unique minimal 8-vertex $C(1,\dots,1)$ ($\theta=8$: $\operatorname{mult}\ge 2 > 1=\nabla$) | 12/14 + Minimality | Standalone + Bridge |
+| [`arXiv:2602.24095v1`](papers/formal_papers_2026/open_conjectures/arxiv_2602_24095/) | Tropical Geometry | Question 4.1 ($\varepsilon$-thickening convexity) | Universal 2-point `Fin 4` family $T=\{0, H+\tfrac{\varepsilon}{2}e_{02}\}$ refuting Parts 1 & 2 $\forall \varepsilon \in (0,1)$ | **100% Autonomous** | Standalone + Bridge |
+| [`arXiv:2601.19775v1`](papers/formal_papers_2026/open_conjectures/arxiv_2601_19775/) | Combinatorics | Section 4 conjecture & $\beta$-threshold | 24-vertex connected `G24` ($\underline{f}=6, \gamma_P=3, \mathrm{MObs}(2)=3<4$, $C(\{0\})=2.8<3$) | Agent-assisted | [PR #78](https://github.com/google-deepmind/formal-papers-2026/pull/78) |
 
 > [!IMPORTANT]
 > 💡 **Scope & Human-in-the-Loop**: Each counterexample tests the **literal formalized statement and its unverified upstream assumptions**, not the broader value of a manuscript. Finite witnesses typically point to an unverified open conjecture, an unstated side condition, or a definitional convention mismatch — precisely the kind of upstream detail that merits **human mathematical review** rather than a purely automated machine judgment.
 
-Below we walk through one representative case study (**`arXiv:2601.19775v1`**). The remaining studies — including the 100% autonomous 2-point tropical witness for `arXiv:2602.24095v1`, the unique 8-vertex witness for `arXiv:2610.08599v1`, and the minimum-order 5-vertex witness for `arXiv:2606.16571v2` — live in the directories above and are summarized in [Verified Benchmarks](#-verified-benchmarks).
+Below we spotlight two representative case studies (**`arXiv:2610.33653v1`** and **`arXiv:2601.19775v1`**). All 16 verified projects (9 counterexample studies + 7 pure-Mathlib forward formalizations) are cataloged in [Verified Benchmarks](#-verified-benchmarks).
 
-### 🎯 Featured Case Study: `arXiv:2601.19775v1` (`G24`)
+### 🎯 Spotlight 1: `arXiv:2610.33653v1` (2006/2026 Arrangement Conjecture — 100% Autonomous · [PR #84](https://github.com/google-deepmind/formal-papers-2026/pull/84))
+
+In *A new arrangement inequality (revised and extended version)* ([`arXiv:2610.33653v1`](https://arxiv.org/abs/2610.33653v1), extending a 2006 paper), Mohammad Javaheri conjectures (Conjecture 1.3) that the cyclic inequality threshold $N(a,b)$ always equals the second-variation spectral bound $N^*(a,b)$ for all $a,b \ge 0$ with $a+b \ne 1$. In `google-deepmind/formal-papers-2026`, `ArrangementConjecture` is formalized across 14,227 lines as an unproved open predicate.
+
+Fed only the raw arXiv LaTeX source (zero access to `formal-papers-2026`), **MiniMax-M4** autonomously discovered and proved in pure Mathlib ([`papers/formal_papers_2026/open_conjectures/arxiv_2610_33653/`](papers/formal_papers_2026/open_conjectures/arxiv_2610_33653/), 2 modules · 565 lines · **0 hand-written Lean lines**):
+- At $(a, b) = (17/8, 1/8)$ ($c = 13/8$), the spectral quotient $(a+b-1)^2/(8ab) = 25/34 \in (1/2, 3/4]$ forces $N^*(17/8, 1/8) = 3$ (the constant vector is a strict local maximum).
+- Yet the strictly positive integer sixteenth-power tuple $x_i = r_i^{16}$ with $(r_1, r_2, r_3) = (10064, 10000, 9936)$ reduces all real powers to exact natural numbers ($x_i^a = r_i^{34}$, $x_i^b = r_i^2$, $x_i^c = r_i^{26}$) and violates the $n = 3$ inequality ($\mathrm{LHS}/\mathrm{RHS} \approx 1.00002315 > 1$), proving $N(17/8, 1/8) \le 2 < 3 = N^*(17/8, 1/8)$ and `¬ ArrangementConjecture` — verified verbatim against all 8 upstream definitions and submitted as [PR #84](https://github.com/google-deepmind/formal-papers-2026/pull/84).
+
+### 🎯 Spotlight 2: `arXiv:2601.19775v1` (`G24` — [PR #78](https://github.com/google-deepmind/formal-papers-2026/pull/78))
 
 In Section 4 of Bjorkman, English & Koch (*Cost-Benefit Analysis for PMU Placement in Power Grids*, [`arXiv:2601.19775v1`](https://arxiv.org/abs/2601.19775v1)), the authors conjecture a marginal observation lower bound for graphs with $\underline{f}(G) \ge 4$ and derive a $\beta$-best threshold for minimum power dominating sets. In `google-deepmind/formal-papers-2026` (`arxiv/2601.19775`), that conjecture is assumed as an unproved hypothesis `LargeMinFortMarginalObsConjecture` to prove two conditional theorems.
 
@@ -207,7 +227,7 @@ formal-refutations/
 │   └── standalone/              # Independent pure-Mathlib forward paper formalizations
 ├── solutions/       # Verified TLMC reference submission packages
 ├── templates/       # Shared Lean 4.36 + Mathlib & TLMC submission templates
-└── tests/           # 64 unit and real Lean 4 integration tests
+└── tests/           # 73 unit and real Lean 4 integration tests
 ```
 
 ---
