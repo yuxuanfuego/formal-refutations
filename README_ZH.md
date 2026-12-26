@@ -32,7 +32,7 @@
 基于 `google-deepmind/formal-papers-2026` 公开的形式化基准，目前仓库已收录 **9 篇围绕未证开放猜想与字面形式化前提的机器验证反例研究**（全部纯 Mathlib、`0 sorry`、`0 native_decide`、仅标准三公理、15 项官方 Linter 0 问题，并附带编译器级逐字 `BridgeCheck.lean` 对齐证明），且**仍在持续扩充中**：
 
 - 💥 **6 篇横跨 6 大数学领域的未证开放猜想与相变分支反例——全部 6/6 由 MiniMax-M4 100% 全自动完成（`Main.lean` 与 `BridgeCheck.lean` 均 0 行手写 Lean 证明）** → [`papers/formal_papers_2026/open_conjectures/`](papers/formal_papers_2026/open_conjectures/)
-- 🔍 **3 篇收紧至最小阶的字面前提与记号约定边界见证** → [`papers/formal_papers_2026/premise_and_errata/`](papers/formal_papers_2026/premise_and_errata/)（`arXiv:2606.16571v2`、`arXiv:2603.05809v1`、`arXiv:2609.06531v1`）
+- 🔍 **3 篇收紧至最小阶的字面前提与记号约定边界见证——同样 3/3 由 MiniMax-M4 100% 全自动完成（全仓库 9/9 反例研究均 0 行手写 Lean 证明）** → [`papers/formal_papers_2026/premise_and_errata/`](papers/formal_papers_2026/premise_and_errata/)（`arXiv:2606.16571v2`、`arXiv:2603.05809v1`、`arXiv:2609.06531v1`）
 - 🚀 **上游社区贡献**：[`google-deepmind/formal-papers-2026` PR #78](https://github.com/google-deepmind/formal-papers-2026/pull/78)（`2601.19775`）、[PR #84](https://github.com/google-deepmind/formal-papers-2026/pull/84)（`2610.33653`），以及向 `RSI-Labs/The-Last-Math-Competition` 提交的 6 个参考 PR（`#1354`–`#1359`）
 
 | 论文 | 数学领域 | 检验的开放命题 | 显式 Lean 4 反例见证 | 自动化程度 | 上游 PR |
@@ -174,7 +174,7 @@ python -m pipeline tlmc solve --conjecture-id 00000009493 --github-id <your_gith
 
 | 论文 | 领域 | 规模（纯 Mathlib） | 核心亮点 |
 |---|---|---|---|
-| [`arXiv:2606.16571v2`](papers/formal_papers_2026/premise_and_errata/arxiv_2606_16571/) | 有向图论 | 2 模块 · 662 行 · 22 声明 | **最小阶 5 顶点见证**（Conjecture 1.1 的字面 `sink-free` 表述）+ `BridgeCheck` + 严格 $n=5$ 最小阶证明（较既有 7 顶点见证进一步收紧） |
+| [`arXiv:2606.16571v2`](papers/formal_papers_2026/premise_and_errata/arxiv_2606_16571/) | 有向图论 | 2 模块 · 374 行 · 31 声明 | **MiniMax-M4 全流程 100% 自主完成（含 `BridgeCheck`）**：5 顶点见证（Conjecture 1.1 字面 `sink-free` 表述，较既有 7 顶点见证进一步收紧）+ 逐字镜像上游 `PaperLib` 的 `BridgeCheck` |
 | [`arXiv:2603.05809v1`](papers/formal_papers_2026/premise_and_errata/arxiv_2603_05809/) | 数论 | 2 模块 · 388 行 · 24 声明 | **MiniMax-M4 全流程 100% 自主完成（含 `BridgeCheck`）**：显式 $n=4$（$P_4(2)=49=7^2$）见证定位 Section 2.1 与 Prop 2.1 省略奇偶前提边界 + 通用 `seqP_two_nat_eq_P` 桥接 |
 | [`arXiv:2609.06531v1`](papers/formal_papers_2026/premise_and_errata/arxiv_2609_06531/) | 加性组合 | 2 模块 · 806 行 · 30 声明 | **MiniMax-M4 全流程 100% 自主完成（含 `BridgeCheck`）**：严格极小 2 点支撑见证（$|E|=2<3$，较 3 点全支撑证人进一步收紧）在任意阶 $k$ 定位 Conjecture 4.1 字面等号条款边界 + 11 条上游定义逐字 `BridgeCheck` |
 

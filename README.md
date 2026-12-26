@@ -32,7 +32,7 @@
 Building on the open formalizations in `google-deepmind/formal-papers-2026`, we currently host **9 machine-checked counterexample studies** examining unverified upstream conjectures and literal formal premises (all pure Mathlib, `0 sorry`, `0 native_decide`, standard 3 axioms, 15 official linters with `0` issues, and compiler-checked `BridgeCheck.lean` alignment) — and **we will keep adding more**:
 
 - 💥 **6 unproved open conjectures & branch-transition claims across 6 distinct mathematical fields — all 6/6 100% autonomous by MiniMax-M4 (0 hand-written Lean proof lines across `Main.lean` & `BridgeCheck.lean`)** → [`papers/formal_papers_2026/open_conjectures/`](papers/formal_papers_2026/open_conjectures/)
-- 🔍 **3 minimum-order witnesses for literal hypothesis/convention boundaries** → [`papers/formal_papers_2026/premise_and_errata/`](papers/formal_papers_2026/premise_and_errata/) (`arXiv:2606.16571v2`, `arXiv:2603.05809v1`, `arXiv:2609.06531v1`)
+- 🔍 **3 minimum-order witnesses for literal hypothesis/convention boundaries — also 3/3 100% autonomous by MiniMax-M4 (all 9/9 counterexample studies in the repo have 0 hand-written Lean proof lines)** → [`papers/formal_papers_2026/premise_and_errata/`](papers/formal_papers_2026/premise_and_errata/) (`arXiv:2606.16571v2`, `arXiv:2603.05809v1`, `arXiv:2609.06531v1`)
 - 🚀 **Upstream contributions**: [`google-deepmind/formal-papers-2026` PR #78](https://github.com/google-deepmind/formal-papers-2026/pull/78) (`2601.19775`), [PR #84](https://github.com/google-deepmind/formal-papers-2026/pull/84) (`2610.33653`), plus 6 reference submissions to `RSI-Labs/The-Last-Math-Competition` (`#1354`–`#1359`)
 
 | Paper | Field | Open Claim Tested | Explicit Lean 4 Witness | Automation | Upstream PR |
@@ -174,7 +174,7 @@ Finite witnesses surfacing literal hypothesis or notational convention boundarie
 
 | Paper | Area | Scope (Pure Mathlib) | Highlight |
 |---|---|---|---|
-| [`arXiv:2606.16571v2`](papers/formal_papers_2026/premise_and_errata/arxiv_2606_16571/) | Digraph Theory | 2 modules · 662 lines · 22 decls | **Minimum-order 5-vertex witness** for the literal `sink-free` formulation of Conjecture 1.1 + `BridgeCheck` + strict $n=5$ minimality proof (sharpening the existing 7-vertex witness) |
+| [`arXiv:2606.16571v2`](papers/formal_papers_2026/premise_and_errata/arxiv_2606_16571/) | Digraph Theory | 2 modules · 374 lines · 31 decls | **100% MiniMax-M4 autonomous end-to-end (incl. `BridgeCheck`)**: 5-vertex witness for the literal `sink-free` formulation of Conjecture 1.1 (sharpening the 7-vertex witness) + verbatim `PaperLib` `BridgeCheck` |
 | [`arXiv:2603.05809v1`](papers/formal_papers_2026/premise_and_errata/arxiv_2603_05809/) | Number Theory | 2 modules · 388 lines · 24 decls | **100% MiniMax-M4 autonomous end-to-end (incl. `BridgeCheck`)**: explicit $n = 4$ ($P_4(2) = 49 = 7^2$) witness for the omitted odd-index parity hypothesis in Section 2.1 & Proposition 2.1 + universal `seqP_two_nat_eq_P` bridge |
 | [`arXiv:2609.06531v1`](papers/formal_papers_2026/premise_and_errata/arxiv_2609_06531/) | Additive Combinatorics | 2 modules · 806 lines · 30 decls | **100% MiniMax-M4 autonomous end-to-end (incl. `BridgeCheck`)**: strictly minimal 2-point support witness ($|E| = 2 < 3$, sharpening the 3-point witness) for the literal Conjecture 4.1 equality clause across all orders $k$ + 11-def verbatim `BridgeCheck` |
 

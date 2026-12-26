@@ -2,7 +2,6 @@ module
 
 public import Mathlib.Data.Fintype.Card
 import Mathlib.Tactic.FinCases
-import Mathlib.Data.Finset.Card
 
 @[expose] public section
 
@@ -10,150 +9,182 @@ namespace Paper
 
 /-- A loopless digraph on a vertex type `V`, represented by its arc relation. -/
 structure Digraph (V : Type) where
-  /-- `Adj u v` holds when the digraph has an arc `u → v`. -/
-  Adj : V → V → Prop
-  /-- The digraph has no loops. -/
-  loopless : ∀ v : V, ¬ Adj v v
+  /-- The arc relation: `arc u v` means that `u → v` is an arc. -/
+  arc : V → V → Prop
+  /-- The digraph is loopless: no vertex has an arc to itself. -/
+  loopless : ∀ v : V, ¬ arc v v
 
-/-- A digraph is sink-free when every vertex has at least one out-neighbour. -/
-def Digraph.SinkFree {V : Type} (D : Digraph V) : Prop :=
-  ∀ v : V, ∃ w : V, D.Adj v w
+/-- A digraph is sink-free when every vertex has an out-neighbour. -/
+def IsSinkFree {V : Type} (D : Digraph V) : Prop :=
+  ∀ v : V, ∃ w : V, D.arc v w
 
-/-- A set of vertices is independent when no arc joins two distinct members of it,
-in either direction. -/
-def Digraph.Independent {V : Type} (D : Digraph V) (Q : Finset V) : Prop :=
-  ∀ u ∈ Q, ∀ v ∈ Q, u ≠ v → ¬ D.Adj u v ∧ ¬ D.Adj v u
+/-- A set `Q` is independent when there is no arc in either direction between
+any two distinct members of `Q`. -/
+def IsIndependent {V : Type} (D : Digraph V) (Q : Finset V) : Prop :=
+  ∀ ⦃u : V⦄, u ∈ Q → ∀ ⦃v : V⦄, v ∈ Q → u ≠ v → ¬ D.arc u v ∧ ¬ D.arc v u
 
-/-- `ReachWithin2 q v` holds when `v` is reachable from `q` by a directed path of
-length at most `2` (length `0` is allowed, so `q` reaches itself). -/
-def Digraph.ReachWithin2 {V : Type} (D : Digraph V) (q v : V) : Prop :=
-  q = v ∨ D.Adj q v ∨ ∃ w : V, D.Adj q w ∧ D.Adj w v
+/-- `v` is reachable from `u` by a directed path of length at most two. -/
+def ReachWithinTwo {V : Type} (D : Digraph V) (u v : V) : Prop :=
+  u = v ∨ D.arc u v ∨ ∃ w : V, D.arc u w ∧ D.arc w v
 
-/-- A quasi-kernel is an independent set from which every vertex is reachable by a
-directed path of length at most `2`. -/
-def Digraph.IsQuasiKernel {V : Type} (D : Digraph V) (Q : Finset V) : Prop :=
-  D.Independent Q ∧ ∀ v : V, ∃ q ∈ Q, D.ReachWithin2 q v
+/-- `Q` is a quasi-kernel when it is independent and every vertex is reachable
+from some member of `Q` by a directed path of length at most two. -/
+def IsQuasiKernel {V : Type} (D : Digraph V) (Q : Finset V) : Prop :=
+  IsIndependent D Q ∧ ∀ v : V, ∃ q ∈ Q, ReachWithinTwo D q v
 
-/-- The arc relation of the five-vertex witness digraph on `Fin 5`, whose arcs are
-`0 → 1`, `1 → 0`, `2 → 0`, `3 → 0` and `4 → 0`. -/
-inductive WitnessArc : Fin 5 → Fin 5 → Prop where
+/-- The refuted Small Quasi-kernel Conjecture: every finite sink-free digraph has
+a quasi-kernel `Q` with `2·|Q| ≤ |V|`. -/
+def smallQuasiKernelClaim : Prop :=
+  ∀ (V : Type) [Fintype V] (D : Digraph V), IsSinkFree D →
+    ∃ Q : Finset V, IsQuasiKernel D Q ∧ 2 * Q.card ≤ Fintype.card V
+
+/-- The arc relation of the five-vertex counterexample witness. -/
+inductive witnessArc : Fin 5 → Fin 5 → Prop
   /-- The arc `0 → 1`. -/
-  | a01 : WitnessArc 0 1
+  | zeroOne : witnessArc 0 1
   /-- The arc `1 → 0`. -/
-  | a10 : WitnessArc 1 0
+  | oneZero : witnessArc 1 0
   /-- The arc `2 → 0`. -/
-  | a20 : WitnessArc 2 0
+  | twoZero : witnessArc 2 0
   /-- The arc `3 → 0`. -/
-  | a30 : WitnessArc 3 0
+  | threeZero : witnessArc 3 0
   /-- The arc `4 → 0`. -/
-  | a40 : WitnessArc 4 0
+  | fourZero : witnessArc 4 0
 
-/-- Every witness arc joins two distinct vertices, so the witness relation is
-irreflexive. -/
-theorem witnessArc_ne {u v : Fin 5} (h : WitnessArc u v) : u ≠ v := by
+/-- Every witness arc joins two distinct vertices. -/
+theorem witnessArc_ne {u v : Fin 5} (h : witnessArc u v) : u ≠ v := by
   cases h <;> decide
 
-/-- The Small Quasi-kernel Conjecture: every finite loopless sink-free digraph has a
-quasi-kernel `Q` with `2·|Q| ≤ |V(D)|`. -/
-def smallQuasiKernelClaim : Prop :=
-  ∀ (V : Type) [Fintype V] (D : Digraph V), D.SinkFree →
-    ∃ Q : Finset V, D.IsQuasiKernel Q ∧ 2 * Q.card ≤ Fintype.card V
-
-/-- The concrete five-vertex loopless digraph with arcs `0 → 1`, `1 → 0`, `2 → 0`,
-`3 → 0` and `4 → 0`. -/
+/-- The verified five-vertex counterexample digraph with arcs `0→1`, `1→0`,
+`2→0`, `3→0`, `4→0`. -/
 def witnessDigraph : Digraph (Fin 5) where
-  Adj := WitnessArc
-  loopless _ h := witnessArc_ne h rfl
+  arc := witnessArc
+  loopless := fun _ h => witnessArc_ne h rfl
 
-/-- The five-vertex witness digraph is sink-free: every vertex has an out-neighbour. -/
-theorem witness_sink_free : witnessDigraph.SinkFree := by
+/-- The verified quasi-kernel `{2, 3, 4}` of the witness digraph. -/
+def witnessSet : Finset (Fin 5) := {2, 3, 4}
+
+/-- The joint hypotheses of the refuted claim are satisfiable on a
+non-degenerate instance. -/
+theorem nonvacuity_witness :
+    ∃ (V : Type) (_ : Fintype V) (D : Digraph V), IsSinkFree D := by
+  refine ⟨Fin 2, inferInstance, ⟨fun u v => u ≠ v, fun _ h => h rfl⟩, ?_⟩
   intro v
   fin_cases v
-  · exact ⟨1, WitnessArc.a01⟩
-  · exact ⟨0, WitnessArc.a10⟩
-  · exact ⟨0, WitnessArc.a20⟩
-  · exact ⟨0, WitnessArc.a30⟩
-  · exact ⟨0, WitnessArc.a40⟩
+  · exact ⟨1, by decide⟩
+  · exact ⟨0, by decide⟩
+
+theorem small_quasi_kernel_claim_iff :
+    smallQuasiKernelClaim ↔
+      ∀ (V : Type) [Fintype V] (D : Digraph V), IsSinkFree D →
+        ∃ Q : Finset V, IsQuasiKernel D Q ∧ 2 * Q.card ≤ Fintype.card V := by
+  rfl
+
+theorem witness_digraph_arcs (u v : Fin 5) :
+    witnessDigraph.arc u v ↔
+      (u = 0 ∧ v = 1) ∨ (u = 1 ∧ v = 0) ∨ (u = 2 ∧ v = 0) ∨
+        (u = 3 ∧ v = 0) ∨ (u = 4 ∧ v = 0) := by
+  constructor
+  · intro h
+    change witnessArc u v at h
+    cases h <;> simp
+  · rintro (⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩)
+    · exact witnessArc.zeroOne
+    · exact witnessArc.oneZero
+    · exact witnessArc.twoZero
+    · exact witnessArc.threeZero
+    · exact witnessArc.fourZero
+
+/-- The five-vertex witness digraph is sink-free. -/
+theorem witness_sink_free : IsSinkFree witnessDigraph := by
+  intro v
+  fin_cases v
+  · exact ⟨1, witnessArc.zeroOne⟩
+  · exact ⟨0, witnessArc.oneZero⟩
+  · exact ⟨0, witnessArc.twoZero⟩
+  · exact ⟨0, witnessArc.threeZero⟩
+  · exact ⟨0, witnessArc.fourZero⟩
+
+private lemma mem_witnessSet_iff {a : Fin 5} :
+    a ∈ witnessSet ↔ a = 2 ∨ a = 3 ∨ a = 4 := by
+  unfold witnessSet
+  rw [Finset.mem_insert, Finset.mem_insert, Finset.mem_singleton]
 
 /-- The set `{2, 3, 4}` is an independent quasi-kernel of the witness digraph. -/
-theorem witness_quasi_kernel :
-    witnessDigraph.IsQuasiKernel ({2, 3, 4} : Finset (Fin 5)) := by
+theorem witness_quasi_kernel : IsQuasiKernel witnessDigraph witnessSet := by
   refine ⟨?_, ?_⟩
-  · intro u hu v hv huv
-    simp only [Finset.mem_insert, Finset.mem_singleton] at hu hv
-    rcases hu with rfl | rfl | rfl <;> rcases hv with rfl | rfl | rfl
-    all_goals
-      first
-      | exact absurd rfl huv
-      | constructor <;> intro h <;> cases h
+  · intro u hu v hv _
+    rcases mem_witnessSet_iff.mp hu with rfl | rfl | rfl <;>
+      rcases mem_witnessSet_iff.mp hv with rfl | rfl | rfl <;>
+      simp only [witness_digraph_arcs] <;> decide
   · intro v
     fin_cases v
-    · exact ⟨2, by simp, Or.inr (Or.inl WitnessArc.a20)⟩
-    · exact ⟨2, by simp, Or.inr (Or.inr ⟨0, WitnessArc.a20, WitnessArc.a01⟩)⟩
-    · exact ⟨2, by simp, Or.inl rfl⟩
-    · exact ⟨3, by simp, Or.inl rfl⟩
-    · exact ⟨4, by simp, Or.inl rfl⟩
+    · exact ⟨2, mem_witnessSet_iff.mpr (Or.inl rfl), Or.inr (Or.inl witnessArc.twoZero)⟩
+    · exact ⟨2, mem_witnessSet_iff.mpr (Or.inl rfl),
+        Or.inr (Or.inr ⟨0, witnessArc.twoZero, witnessArc.zeroOne⟩)⟩
+    · exact ⟨2, mem_witnessSet_iff.mpr (Or.inl rfl), Or.inl rfl⟩
+    · exact ⟨3, mem_witnessSet_iff.mpr (Or.inr (Or.inl rfl)), Or.inl rfl⟩
+    · exact ⟨4, mem_witnessSet_iff.mpr (Or.inr (Or.inr rfl)), Or.inl rfl⟩
 
-/-- No witness arc enters any of the vertices `2`, `3` or `4`. -/
+/-- No witness arc enters any of the vertices `2`, `3`, or `4`. -/
 theorem witness_forced_vertices_have_no_incoming_arcs :
-    (∀ u : Fin 5, ¬ witnessDigraph.Adj u 2) ∧
-      (∀ u : Fin 5, ¬ witnessDigraph.Adj u 3) ∧
-      (∀ u : Fin 5, ¬ witnessDigraph.Adj u 4) := by
+    (∀ u : Fin 5, ¬ witnessDigraph.arc u 2) ∧
+      (∀ u : Fin 5, ¬ witnessDigraph.arc u 3) ∧
+      (∀ u : Fin 5, ¬ witnessDigraph.arc u 4) := by
   refine ⟨fun u h => ?_, fun u h => ?_, fun u h => ?_⟩
-  · change WitnessArc u 2 at h
-    cases h
-  · change WitnessArc u 3 at h
-    cases h
-  · change WitnessArc u 4 at h
-    cases h
+  · rw [witness_digraph_arcs] at h
+    rcases h with ⟨_, h⟩ | ⟨_, h⟩ | ⟨_, h⟩ | ⟨_, h⟩ | ⟨_, h⟩ <;>
+      exact absurd h (by decide)
+  · rw [witness_digraph_arcs] at h
+    rcases h with ⟨_, h⟩ | ⟨_, h⟩ | ⟨_, h⟩ | ⟨_, h⟩ | ⟨_, h⟩ <;>
+      exact absurd h (by decide)
+  · rw [witness_digraph_arcs] at h
+    rcases h with ⟨_, h⟩ | ⟨_, h⟩ | ⟨_, h⟩ | ⟨_, h⟩ | ⟨_, h⟩ <;>
+      exact absurd h (by decide)
 
-/-- Every vertex with no incoming arcs must belong to every quasi-kernel. -/
+/-- A vertex with no incoming arc belongs to every quasi-kernel. -/
 theorem quasi_kernel_contains_forced_vertex {V : Type} (D : Digraph V) (Q : Finset V)
-    (hQ : D.IsQuasiKernel Q) {v : V} (hv : ∀ u : V, ¬ D.Adj u v) : v ∈ Q := by
-  obtain ⟨q, hq, hr⟩ := hQ.2 v
-  rcases hr with h | h | ⟨w, _, hwv⟩
-  · rw [h] at hq
+    (hQ : IsQuasiKernel D Q) (v : V) (hv : ∀ u : V, ¬ D.arc u v) : v ∈ Q := by
+  rcases hQ.2 v with ⟨q, hq, h | h | ⟨w, _, hw⟩⟩
+  · subst h
     exact hq
-  · exact False.elim (hv q h)
-  · exact False.elim (hv w hwv)
+  · exact absurd h (hv q)
+  · exact absurd hw (hv w)
 
-/-- Every quasi-kernel of the witness digraph contains `2`, `3` and `4`, and hence has
-cardinality at least `3`. -/
+/-- Every quasi-kernel of the witness contains `2`, `3`, and `4`, and hence has
+cardinality at least three. -/
 theorem witness_quasi_kernel_contains_forced_vertices (Q : Finset (Fin 5))
-    (hQ : witnessDigraph.IsQuasiKernel Q) :
+    (hQ : IsQuasiKernel witnessDigraph Q) :
     2 ∈ Q ∧ 3 ∈ Q ∧ 4 ∈ Q ∧ 3 ≤ Q.card := by
+  obtain ⟨hno2, hno3, hno4⟩ := witness_forced_vertices_have_no_incoming_arcs
   have h2 : 2 ∈ Q :=
-    quasi_kernel_contains_forced_vertex witnessDigraph Q hQ
-      witness_forced_vertices_have_no_incoming_arcs.1
+    quasi_kernel_contains_forced_vertex witnessDigraph Q hQ 2 hno2
   have h3 : 3 ∈ Q :=
-    quasi_kernel_contains_forced_vertex witnessDigraph Q hQ
-      witness_forced_vertices_have_no_incoming_arcs.2.1
+    quasi_kernel_contains_forced_vertex witnessDigraph Q hQ 3 hno3
   have h4 : 4 ∈ Q :=
-    quasi_kernel_contains_forced_vertex witnessDigraph Q hQ
-      witness_forced_vertices_have_no_incoming_arcs.2.2
+    quasi_kernel_contains_forced_vertex witnessDigraph Q hQ 4 hno4
   refine ⟨h2, h3, h4, ?_⟩
-  have hsub : ({2, 3, 4} : Finset (Fin 5)) ⊆ Q := by
-    intro x hx
-    simp only [Finset.mem_insert, Finset.mem_singleton] at hx
-    rcases hx with rfl | rfl | rfl
+  have hsub : witnessSet ⊆ Q := by
+    intro a ha
+    rw [mem_witnessSet_iff] at ha
+    rcases ha with rfl | rfl | rfl
     · exact h2
     · exact h3
     · exact h4
-  have hcard : ({2, 3, 4} : Finset (Fin 5)).card = 3 := by decide
-  have hle : ({2, 3, 4} : Finset (Fin 5)).card ≤ Q.card := Finset.card_le_card hsub
-  omega
+  have hcard : witnessSet.card = 3 := by decide
+  calc
+    3 = witnessSet.card := hcard.symm
+    _ ≤ Q.card := Finset.card_le_card hsub
 
-/-- No quasi-kernel `Q` of the five-vertex witness satisfies `2·|Q| ≤ |V(D)| = 5`. -/
+/-- No quasi-kernel of the five-vertex witness satisfies `2·|Q| ≤ 5`. -/
 theorem witness_has_no_half_size_quasi_kernel (Q : Finset (Fin 5))
-    (hQ : witnessDigraph.IsQuasiKernel Q) :
+    (hQ : IsQuasiKernel witnessDigraph Q) :
     ¬ (2 * Q.card ≤ Fintype.card (Fin 5)) := by
-  intro h
-  have hcard : 3 ≤ Q.card :=
-    (witness_quasi_kernel_contains_forced_vertices Q hQ).2.2.2
-  rw [Fintype.card_fin] at h
+  obtain ⟨_, _, _, hcard⟩ := witness_quasi_kernel_contains_forced_vertices Q hQ
+  rw [Fintype.card_fin]
   omega
 
-/-- The literal sink-free Small Quasi-kernel Conjecture under outgoing reachability is false. -/
+/-- The Small Quasi-kernel Conjecture is false under the stated definitions. -/
 theorem small_quasi_kernel_conjecture_false : ¬ smallQuasiKernelClaim := by
   intro h
   obtain ⟨Q, hQ, hcard⟩ := h (Fin 5) witnessDigraph witness_sink_free
