@@ -708,6 +708,7 @@ class TestBridgeProverUnit(unittest.TestCase):
 
 
     def test_nat_lattice_auto_import_and_hint_for_sinf_ssup(self) -> None:
+        import tempfile
         from types import SimpleNamespace
         from pipeline.mathlib_search import collect_v436_migration_hints, infer_missing_safe_imports
 
@@ -718,7 +719,11 @@ class TestBridgeProverUnit(unittest.TestCase):
             diagnostics=[SimpleNamespace(message=msg, line=1, col=1)],
             combined_output=msg,
         )
-        mods = infer_missing_safe_imports(chk, "def f : ℕ := sSup ∅\n")
+        with tempfile.TemporaryDirectory() as td:
+            fake_ml = Path(td)
+            (fake_ml / "Mathlib" / "Order" / "Lattice").mkdir(parents=True)
+            (fake_ml / "Mathlib" / "Order" / "Lattice" / "Nat.lean").write_text("", encoding="utf-8")
+            mods = infer_missing_safe_imports(chk, "def f : ℕ := sSup ∅\n", mathlib_dir=fake_ml / "Mathlib")
         self.assertIn("Mathlib.Order.Lattice.Nat", mods)
 
 
