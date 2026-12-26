@@ -251,6 +251,13 @@ MATHLIB_V436_MIGRATION_RULES: list[tuple[str, str]] = [
         "cardinality bound directly from `maxObs` / smaller already-proved lemmas without unfolding `Finset.univ`.",
     ),
     (
+        r"definition is not exposed|not unfolded because their definition is not exposed",
+        "Lean 4 `module` visibility: imported `def`s without `@[expose]` CANNOT be unfolded by `rfl`, "
+        "`unfold`, `change`, or bare `simp`! Rewrite them using their exported `*_def`, `*_apply`, "
+        "or `*_iff` equation lemmas from the upstream module instead (e.g. `rw [foo_def]`, `rw [foo_apply]`, "
+        "`rw [mem_foo_iff]`).",
+    ),
+    (
         r"InfSet\s+(?:ℕ|Nat)|SupSet\s+(?:ℕ|Nat)|ConditionallyCompleteLinearOrderBot\s+(?:ℕ|Nat)",
         "Mathlib v4.36.0 `sInf` / `sSup` on `ℕ`: `InfSet ℕ` and `SupSet ℕ` live in `Mathlib.Order.Lattice.Nat` "
         "(and `Set.ncard` lives in `Mathlib.Data.Set.Card`). ALWAYS `public import Mathlib.Order.Lattice.Nat` "
