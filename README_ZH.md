@@ -31,18 +31,18 @@
 
 基于 `google-deepmind/formal-papers-2026` 公开的形式化基准，目前仓库已收录 **9 篇围绕未证开放猜想与字面形式化前提的机器验证反例研究**（全部纯 Mathlib、`0 sorry`、`0 native_decide`、仅标准三公理、15 项官方 Linter 0 问题，并附带编译器级逐字 `BridgeCheck.lean` 对齐证明），且**仍在持续扩充中**：
 
-- 💥 **6 篇横跨 6 大数学领域的未证开放猜想与相变分支反例** → [`papers/formal_papers_2026/open_conjectures/`](papers/formal_papers_2026/open_conjectures/)
+- 💥 **6 篇横跨 6 大数学领域的未证开放猜想与相变分支反例——全部 6/6 由 MiniMax-M4 100% 全自动完成（`Main.lean` 与 `BridgeCheck.lean` 均 0 行手写 Lean 证明）** → [`papers/formal_papers_2026/open_conjectures/`](papers/formal_papers_2026/open_conjectures/)
 - 🔍 **3 篇收紧至最小阶的字面前提与记号约定边界见证** → [`papers/formal_papers_2026/premise_and_errata/`](papers/formal_papers_2026/premise_and_errata/)（`arXiv:2606.16571v2`、`arXiv:2603.05809v1`、`arXiv:2609.06531v1`）
 - 🚀 **上游社区贡献**：[`google-deepmind/formal-papers-2026` PR #78](https://github.com/google-deepmind/formal-papers-2026/pull/78)（`2601.19775`）、[PR #84](https://github.com/google-deepmind/formal-papers-2026/pull/84)（`2610.33653`），以及向 `RSI-Labs/The-Last-Math-Competition` 提交的 6 个参考 PR（`#1354`–`#1359`）
 
 | 论文 | 数学领域 | 检验的开放命题 | 显式 Lean 4 反例见证 | 自动化程度 | 上游 PR |
 |---|---|---|---|---|---|
 | [`arXiv:2610.33653v1`](papers/formal_papers_2026/open_conjectures/arxiv_2610_33653/) | 实分析 / 不等式 | Conjecture 1.3（2006/2026：$N = N^*$） | $(a,b)=(\tfrac{17}{8},\tfrac{1}{8})$，$x_i=r_i^{16}$，$r=(10064,10000,9936)$（$N \le 2 < 3 = N^*$） | **100% 全自动** | [PR #84](https://github.com/google-deepmind/formal-papers-2026/pull/84) |
-| [`arXiv:2603.28179v2`](papers/formal_papers_2026/open_conjectures/arxiv_2603_28179/) | 能量最小化相变 | 偶 $k$ 对称分支阈值（$q_6 \approx 1.1556$） | $k=6, q=\tfrac{29}{25}=1.16$，非对称 $(0,0,0,\tfrac{3}{4},1,1)$ 击穿 $6+9/e$（107 盒纯内核 `Nat` 证书） | 10/11 + 全自动桥接 | 独立入库 + 逐字桥接 |
+| [`arXiv:2603.28179v2`](papers/formal_papers_2026/open_conjectures/arxiv_2603_28179/) | 能量最小化相变 | 偶 $k$ 对称分支阈值（$q_6 \approx 1.1556$） | $k=6, q=\tfrac{29}{25}=1.16$，非对称 $(0,0,0,\tfrac{3}{4},1,1)$ 击穿 $6+9/e$（2,048 盒 `Nat`/`Int` 二叉树证书） | **100% 全自动** | 独立入库 + 逐字桥接 |
 | [`arXiv:2610.11596v1`](papers/formal_papers_2026/open_conjectures/arxiv_2610_11596/) | 度量几何 | Conjecture 4.1（$\lvert X\rvert \in \{1,2,4\}$） | 64 点 XOR 度量 $d(i,j)=100+(i\oplus j)$（$\lvert C(X)\rvert=64, CG_X=K_{64}$） | **100% 全自动** | 独立入库 + 逐字桥接 |
-| [`arXiv:2610.08599v1`](papers/formal_papers_2026/open_conjectures/arxiv_2610_08599/) | 谱图论 | Conjecture 5.5（$\mathrm{mult}_{D^Q} \le \nabla$） | 唯一极小 8 顶点 $C(1,\dots,1)$（$\theta=8$：$\mathrm{mult}\ge 2 > 1=\nabla$） | 12/14 + 极小唯一性 | 独立入库 + 逐字桥接 |
+| [`arXiv:2610.08599v1`](papers/formal_papers_2026/open_conjectures/arxiv_2610_08599/) | 谱图论 | Conjecture 5.5（$\mathrm{mult}_{D^Q} \le \nabla$） | 8 顶点阈值 $\mathcal{C}$-图 $C(1,\dots,1)$（$\theta=8$：$\mathrm{mult}\ge 2 > 1=\nabla$） | **100% 全自动** | 独立入库 + 逐字桥接 |
 | [`arXiv:2602.24095v1`](papers/formal_papers_2026/open_conjectures/arxiv_2602_24095/) | 热带几何 | Question 4.1（$\varepsilon$-加厚凸性） | 通用双点 `Fin 4` 族 $T=\{0, H+\tfrac{\varepsilon}{2}e_{02}\}$ 对全 $\varepsilon\in(0,1)$ 否定 Part 1 & 2 | **100% 全自动** | 独立入库 + 逐字桥接 |
-| [`arXiv:2601.19775v1`](papers/formal_papers_2026/open_conjectures/arxiv_2601_19775/) | 组合图论 | Section 4 猜想与 $\beta$-阈值 | 24 顶点连通图 `G24`（$\underline{f}=6, \gamma_P=3, \mathrm{MObs}(2)=3<4$，$C(\{0\})=2.8<3$） | 人机协同 | [PR #78](https://github.com/google-deepmind/formal-papers-2026/pull/78) |
+| [`arXiv:2601.19775v1`](papers/formal_papers_2026/open_conjectures/arxiv_2601_19775/) | 组合图论 | Section 4 猜想（`LargeMinFortMarginalObsConjecture`） | 28 顶点连通图 `G28`（$\underline{f}=4, \gamma_P=3, \mathrm{maxObs}=[0,19,22,28], \mathrm{MObs}(2)=3<4$） | **100% 全自动** | [PR #78](https://github.com/google-deepmind/formal-papers-2026/pull/78) |
 
 > [!IMPORTANT]
 > 💡 **定位说明与人机协同**：机器验证反例检验的是**字面形式化陈述及其尚未证实的上游前置假设**，并非对原论文整体工作的否定。有限反例往往指向某个尚未证明的开放猜想、隐含附加条件或沿用记号约定的边界差异——这些源头环节**更值得数学家人工复核与界定**，而不是仅交由计算机或 Lean 自动下结论。
@@ -57,22 +57,21 @@
 - 在 $(a, b) = (17/8, 1/8)$（$c = 13/8$）处，谱商 $(a+b-1)^2/(8ab) = 25/34 \in (1/2, 3/4]$，故 $N^*(17/8, 1/8) = 3$（常向量是严格局部极大值）。
 - 但取严格正整数 16 次幂元组 $x_i = r_i^{16}$、$(r_1, r_2, r_3) = (10064, 10000, 9936)$，所有实数幂精确化为自然数幂（$x_i^a = r_i^{34}$、$x_i^b = r_i^2$、$x_i^c = r_i^{26}$），严格打破 $n = 3$ 不等式（$\mathrm{LHS}/\mathrm{RHS} \approx 1.00002315 > 1$），从而机器证死 $N(17/8, 1/8) \le 2 < 3 = N^*(17/8, 1/8)$ 与 `¬ ArrangementConjecture`——并与上游全部 8 条定义逐字对齐，已提交为 [PR #84](https://github.com/google-deepmind/formal-papers-2026/pull/84)。
 
-### 🎯 精选案例 2：`arXiv:2601.19775v1`（`G24` 反例 · [PR #78](https://github.com/google-deepmind/formal-papers-2026/pull/78)）
+### 🎯 精选案例 2：`arXiv:2601.19775v1`（`G28` — 100% 全自动 · 配套 [PR #78](https://github.com/google-deepmind/formal-papers-2026/pull/78)）
 
-在 Bjorkman–English–Koch 论文 *Cost-Benefit Analysis for PMU Placement in Power Grids*（[`arXiv:2601.19775v1`](https://arxiv.org/abs/2601.19775v1)）Section 4 中，作者对 $\underline{f}(G) \ge 4$ 的图提出边际观测猜想并推导最小功率支配集的 $\beta$-最优阈值。`google-deepmind/formal-papers-2026`（`arxiv/2601.19775`）将该猜想声明为未证明假设 `LargeMinFortMarginalObsConjecture`，在其下条件证明了两条定理。
+在 Bjorkman–English–Koch 论文 *Cost-Benefit Analysis for PMU Placement in Power Grids*（[`arXiv:2601.19775v1`](https://arxiv.org/abs/2601.19775v1)）Section 4 中，作者对 $\underline{f}(G) \ge 4$ 的图提出边际观测下界猜想（对 $1 \le i \le \gamma_P(G)$ 恒有 $\mathrm{MObs}(G; i) \ge 4$）并由此推导条件 $\beta$-最优阈值。`google-deepmind/formal-papers-2026`（`arxiv/2601.19775`）将该猜想声明为未证明假设 `LargeMinFortMarginalObsConjecture`，在其下条件证明了两条定理。
 
-我们在 [`papers/formal_papers_2026/open_conjectures/arxiv_2601_19775/`](papers/formal_papers_2026/open_conjectures/arxiv_2601_19775/) 中构造出 **24 顶点连通图 `G24`**（`Hub + AG(2, 3) + 2 个平行类守卫顶点`，56 条边，$\delta(G_{24}) = 4$），在纯 Mathlib 中完成三项机器证明（`0 sorry`、`0 native_decide`、`0 bv_decide`、标准三公理、15 项官方 Linter 0 问题）：
+仅输入原始 arXiv PDF（零接触 Google 仓库），**MiniMax-M4** 盲测自主构造出 **28 顶点、42 条边的连通简单图 `G28`**（细分 $K_{3,3}$ 加枢纽 `0` 与 6 条长为 3 的并行弧），并在 [`papers/formal_papers_2026/open_conjectures/arxiv_2601_19775/`](papers/formal_papers_2026/open_conjectures/arxiv_2601_19775/) 中 100% 全自动完成主证伪与逐字桥接（2 模块 · 2,108 行 · **0 行手写 Lean 证明**，`0 sorry`、`0 native_decide`、标准三公理、15 项官方 Linter 0 问题）：
 
-- 💥 **未证前置猜想的反例见证**（`not_largeMinFortMarginalObsConjecture`）：`G24` 满足 $\underline{f} = 6 \ge 4$、$\gamma_P = 3 \ge 2$，精确观测序列 $\mathrm{maxObs} = [0, 15, 18, 24]$，给出 $\mathrm{MObs}(2) = 3 < 4$。
-- 🌉 **与上游条件声明的逐字对齐**（[`BridgeCheck.lean`](papers/formal_papers_2026/open_conjectures/arxiv_2601_19775/Paper/BridgeCheck.lean)）：12 条 `rfl` / `Iff.rfl` 桥接确认与 `formal-papers-2026` 定义逐字符一致，表明条件假设 `hconj` 在不加额外结构限制的一般图上并不成立。
-- 🎯 **下游 $\beta$-最优阈值的边界见证**（`not_section_4_beta_threshold_unconditional`）：在 `G24` 上取 $\beta = 1/5$（乃至整个 $[1/5, 2/9)$），单 PMU 枢纽 $\{0\}$ 的代价为 $2.8 < 3$，提示仅靠字面给出的图参数下界尚不足以保证该阈值成立，适用条件值得进一步人工核查。
+- 💥 **全自动盲测未证前置猜想反例**（`premise1_counterexample`）：`G28` 满足 $\underline{f}(G_{28}) = 4$（显式矩形堡垒 `{13, 14, 16, 17}` + 纯内核 `Nat` 位掩码穷举证明无 $\le 3$ 阶堡垒）、$\gamma_P(G_{28}) = 3$，精确观测序列 $\mathrm{maxObs} = [0, 19, 22, 28]$，在严格内部步 $i = 2$ 处给出 $\mathrm{MObs}(G_{28}; 2) = 3 < 4$。
+- 🌉 **全自动与上游条件声明逐字对齐**（[`BridgeCheck.lean`](papers/formal_papers_2026/open_conjectures/arxiv_2601_19775/Paper/BridgeCheck.lean)）：逐字符镜像 `PaperLib` 与 `arxiv/2601.19775` 全部 13 条上游定义，在 Lean 4 内核证死 `google_large_min_fort_marginal_obs_conjecture_false : ¬ GoogleVerbatim.LargeMinFortMarginalObsConjecture`，确认两条条件 Section 4 定理的前置假设为 `False`。*（上游 [PR #78](https://github.com/google-deepmind/formal-papers-2026/pull/78) 同步附带了我们早先构造的 $\underline{f}=6$ 配套 24 顶点图 `G24` 及显式 $\beta=1/5$ 代价见证。）*
 
 | 维度 | `formal-papers-2026`（`arxiv/2601.19775`） | `formal-refutations`（[`papers/formal_papers_2026/open_conjectures/arxiv_2601_19775/`](papers/formal_papers_2026/open_conjectures/arxiv_2601_19775/)） |
 |---|---|---|
-| Section 4 猜想 | 声明为条件假设 `hconj` | **24 顶点有限见证 `G24`**，表明无附加限制下该猜想不成立 |
-| 下游 $\beta$-最优阈值 | 在假设 `hconj` 下条件证明 | **边界见证**（$\beta = 1/5$ 时 $C(\{0\}) = 2.8 < 3$），提示需补充适用条件 |
-| 体量与外部依赖 | 42 文件 · 24,504 行（`PaperLib` + `TauCeti`） | **4 模块 · 2,129 行纯 Mathlib** + `BridgeCheck.lean` |
-| 内核与 Linter 审计 | `0 sorry`，标准公理 | `0 sorry`，`0 native_decide`，59 声明 `KernelCheck=OK`，15 项 Linter 0 问题 |
+| Section 4 猜想 | 声明为条件假设 `hconj` | **100% 全自动 28 顶点有限见证 `G28`**，直接证伪 `LargeMinFortMarginalObsConjecture` |
+| 逐字上游桥接 | 条件定理（`hconj → ...`） | **13 条上游定义逐字 `BridgeCheck.lean`**，在内核确认 `hconj` 为 `False` |
+| 体量与外部依赖 | 42 文件 · 24,504 行（`PaperLib` + `TauCeti`） | **2 模块 · 2,108 行纯 Mathlib**（0 行手写 Lean 证明） |
+| 内核与 Linter 审计 | `0 sorry`，标准公理 | `0 sorry`，`0 native_decide`，36 声明 `KernelCheck=OK`，15 项 Linter 0 问题 |
 
 🧪 本地一键复现：
 
@@ -162,11 +161,11 @@ python -m pipeline tlmc solve --conjecture-id 00000009493 --github-id <your_gith
 
 | 论文 | 领域 | 规模（纯 Mathlib） | 见证亮点 |
 |---|---|---|---|
-| [`arXiv:2601.19775v1`](papers/formal_papers_2026/open_conjectures/arxiv_2601_19775/) | 组合图论 | 4 模块 · 2,129 行 · 59 声明 | **24 顶点见证 `G24`**（Section 4 猜想及 $\beta$-最优阈值边界）+ 12 条 `rfl` `BridgeCheck` 对齐 |
-| [`arXiv:2602.24095v1`](papers/formal_papers_2026/open_conjectures/arxiv_2602_24095/) | 热带几何 / 系统发育树 | 3 模块 · 1,994 行 · 53 声明 | **MiniMax-M4 全流程 100% 自主完成（含 `BridgeCheck`）**：字面 $\varepsilon$-超度量平移非不变性 + 对任意 $\varepsilon \in (0, 1)$ 同步反驳 `EpsBergmanThickeningQuestion (Fin 4)` Part 1 & 2 的通用双点见证 + $|X| \le 2$ 正向定理 |
-| [`arXiv:2603.28179v2`](papers/formal_papers_2026/open_conjectures/arxiv_2603_28179/) | 数值分析 / 能量最小化相变 | 2 模块 · 1,252 行 · 32 声明 | **$k=6, q=29/25$ 非对称单内点见证 $(0, 0, 0, 3/4, 1, 1)$** 能量严格低于平衡端点 $6 + 9/e$ 且同步证死 `evenBranchDiff 3 (29/25) = 0`（107 盒纯内核 `Nat` 证书）+ **MiniMax-M4 100% 自主** 10 条上游逐字 `BridgeCheck` 证死 `(29/25) ∉ endpointOptimalExponents 6` |
-| [`arXiv:2610.08599v1`](papers/formal_papers_2026/open_conjectures/arxiv_2610_08599/) | 谱图论 | 3 模块 · 2,592 行 · 62 声明 | **8 顶点见证 `C(1,...,1)`**（Conjecture 5.5 `ConjDQDilworth`）+ `BridgeCheck` + 纯内核证明 **$n \le 7$ 极小性（63 图）与 $n \le 8$ 唯一性（127 图）** |
-| [`arXiv:2610.11596v1`](papers/formal_papers_2026/open_conjectures/arxiv_2610_11596/) | 度量几何 / 图论 | 2 模块 · 585 行 · 33 声明 | **MiniMax-M4 全流程 100% 自主完成（含 `BridgeCheck`）**：64 点 XOR 度量见证 $D(i, j) = 100 + (i \oplus j)$ 证伪 Conjecture 4.1（`CompleteSelfCentralConjecture`）+ 逐字镜像 6 条上游定义构造 Mathlib `MetricSpace (Fin 64)` 的 `BridgeCheck` |
+| [`arXiv:2601.19775v1`](papers/formal_papers_2026/open_conjectures/arxiv_2601_19775/) | 组合图论 | 2 模块 · 2,108 行 · 36 声明 | **MiniMax-M4 全流程 100% 自主完成（含 `BridgeCheck`）**：盲测自主发现 28 顶点连通图 `G28`（$\underline{f}=4, \gamma_P=3, \mathrm{maxObs}=[0,19,22,28], \mathrm{MObs}(2)=3<4$）+ 13 条上游定义逐字 `BridgeCheck` 证死 `¬ LargeMinFortMarginalObsConjecture` |
+| [`arXiv:2602.24095v1`](papers/formal_papers_2026/open_conjectures/arxiv_2602_24095/) | 热带几何 / 系统发育树 | 3 模块 · 1,989 行 · 53 声明 | **MiniMax-M4 全流程 100% 自主完成（含 `BridgeCheck`）**：字面 $\varepsilon$-超度量平移非不变性 + 对任意 $\varepsilon \in (0, 1)$ 同步反驳 `EpsBergmanThickeningQuestion (Fin 4)` Part 1 & 2 的通用双点见证 + $|X| \le 2$ 正向定理 |
+| [`arXiv:2603.28179v2`](papers/formal_papers_2026/open_conjectures/arxiv_2603_28179/) | 数值分析 / 能量最小化相变 | 2 模块 · 1,435 行 · 32 声明 | **MiniMax-M4 全流程 100% 自主完成（含 `BridgeCheck`）**：$k=6, q=29/25$ 非对称单内点见证 $(0, 0, 0, 3/4, 1, 1)$ 能量严格低于 $6 + 9/e$ 且通过 6 子引理自动拆解 + 2,048 盒纯内核 `Nat`/`Int` 二叉树区间证书证死 `evenBranchDiff 3 (29/25) = 0` + 10 条上游定义逐字 `BridgeCheck` 证死 `(29/25) ∉ endpointOptimalExponents 6` |
+| [`arXiv:2610.08599v1`](papers/formal_papers_2026/open_conjectures/arxiv_2610_08599/) | 谱图论 | 2 模块 · 1,159 行 · 48 声明 | **MiniMax-M4 全流程 100% 自主完成（含 `BridgeCheck`）**：8 顶点阈值 $\mathcal{C}$-图见证 `C(1,...,1)` 证伪 Conjecture 5.5（`ConjDQDilworth`）+ 14/14 自主 `Main.lean` 与逐字镜像上游 `PaperLib` 的 `BridgeCheck` |
+| [`arXiv:2610.11596v1`](papers/formal_papers_2026/open_conjectures/arxiv_2610_11596/) | 度量几何 / 图论 | 2 模块 · 581 行 · 33 声明 | **MiniMax-M4 全流程 100% 自主完成（含 `BridgeCheck`）**：64 点 XOR 度量见证 $D(i, j) = 100 + (i \oplus j)$ 证伪 Conjecture 4.1（`CompleteSelfCentralConjecture`）+ 逐字镜像 6 条上游定义构造 Mathlib `MetricSpace (Fin 64)` 的 `BridgeCheck` |
 | [`arXiv:2610.33653v1`](papers/formal_papers_2026/open_conjectures/arxiv_2610_33653/) | 实分析 / 不等式 | 2 模块 · 565 行 · 22 声明 | **MiniMax-M4 全流程 100% 自主完成（含 `BridgeCheck`）**：精确正整数见证 $x_i = r_i^{16}$、$r = (10064, 10000, 9936)$ 在 $(a, b) = (17/8, 1/8)$ 处证明 $N(17/8, 1/8) \ne 3 = N^*(17/8, 1/8)$，证伪 Conjecture 1.3（`ArrangementConjecture`）+ 逐字镜像 8 条上游定义的 `BridgeCheck` |
 
 #### 🔍 字面前提与记号约定边界的见证（`papers/formal_papers_2026/premise_and_errata/` — 3 篇）
@@ -227,7 +226,7 @@ formal-refutations/
 │   └── standalone/              # Google 未收录的独立自选纯 Mathlib 正向论文
 ├── solutions/       # 通过 8 门禁验证的 TLMC 参考提交包
 ├── templates/       # 共享 Lean 4.36 + Mathlib 与 TLMC 模板
-└── tests/           # 73 项单元测试与真实 Lean 4 集成测试
+└── tests/           # 90 项单元测试与真实 Lean 4 集成测试
 ```
 
 ---

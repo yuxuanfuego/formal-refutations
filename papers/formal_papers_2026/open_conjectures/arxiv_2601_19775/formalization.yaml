@@ -1,11 +1,11 @@
-# Machine-stamped formalization metadata (v0.4 schema, aligned with formal-papers)
+# Machine-stamped formalization metadata (inspired by formal-papers formalization.yaml v0.4)
 version: "v0.4"
 
 project:
   name: "arxiv_2601_19775"
   library: "Paper"
   toolchain: "leanprover/lean4:v4.36.0"
-  description: "Pure-Mathlib v4.36.0 formal refutation of the Section 4 conjecture (LargeMinFortMarginalObsConjecture) and downstream Section 4 beta-best threshold in Bjorkman, English, and Koch (arXiv:2601.19775v1) via a brand-new 24-vertex connected simple graph counterexample G24 (minDegree=4, minFortNumber=6, powerDomNumber=3, maxObs=[0,15,18,24], MObs(G24;2)=3<4, beta=1/5 < 2/9). Includes Paper/BridgeCheck.lean proving exact definitional equality (rfl) with Google DeepMind's PaperLib and formal-papers-2026/arxiv/2601.19775, establishing in Lean 4's kernel that both of Google's conditional Section 4 theorems are vacuous (False -> ...) and that dropping the unproved premise yields a provably false beta-best threshold."
+  description: "100% autonomous dual-track formal refutation of the Section 4 conjecture (LargeMinFortMarginalObsConjecture) in Bjorkman, English, and Koch (arXiv:2601.19775v1) via a blindly discovered 28-vertex, 42-edge connected simple graph counterexample G28 (subdivided K_{3,3} with hub 0 and six length-3 parallel arcs: minFortNumber = 4, powerDomNumber = 3, maxObs = [0, 19, 22, 28], strictly interior MObs(G28; 2) = 3 < 4). Includes Paper/BridgeCheck.lean autonomously mirroring all 13 upstream definitions from Google DeepMind's PaperLib and formal-papers-2026/arxiv/2601.19775 verbatim and proving ¬ GoogleVerbatim.LargeMinFortMarginalObsConjecture in the Lean 4 kernel."
 
 sources:
   - title: "Cost-Benefit Analysis for PMU Placement in Power Grids"
@@ -19,18 +19,21 @@ sources:
       - "Johnathan Koch"
 
 automation:
-  pipeline: "lean4-math-agent/scripts/audit_lean.py"
-  mode: "first-principles-refutation"
-  timestamp_utc: "2026-12-16T01:40:00Z"
+  pipeline: "formal-refutations/pipeline/verify_paper.py"
+  mode: "staged_refutation"
+  timestamp_utc: "2026-12-26T06:25:00Z"
   methods:
-    - method: "agent-assisted"
+    - method: "autonomous"
       models:
-        - "Antigravity"
+        - "MiniMax-M4"
+      notes: "100% autonomous end-to-end by MiniMax-M4 (0 hand-written Lean proof lines): blind Round-7 discovery of the 28-vertex counterexample G28, all 14/14 staged theorems in Paper/Main.lean (using pure-Nat bitmask reflection for exhaustive 2-sensor observance and fort non-existence up to size 3), and 100% of Paper/BridgeCheck.lean (mirroring all 13 upstream Google/PaperLib definitions verbatim)."
 
 status:
   audit_passed: true
   sorry_count: 0
-  checked_declarations: 59
+  checked_declarations: 36
+  staged_items_proved: 14
+  staged_items_total: 14
   axioms:
     - "Classical.choice"
     - "Quot.sound"
@@ -38,7 +41,7 @@ status:
 
 fidelity:
   overall_verdict: "aligned"
-  summary: "Every definition (setClosedNeighborSet, ZeroForces, zeroForcingStep, zeroForcingClosure, powerDomStep, powerDomClosure, IsPowerDominatingSet, powerDomNumber, IsFort, minFortNumber, powerDomMaxObs, marginalObs, pmuCost, IsBetaBest, LargeMinFortMarginalObsConjecture) is proved definitionally equal (rfl / Iff.rfl) to Google DeepMind's PaperLib and Papers.arxiv_2601_19775 in Paper/BridgeCheck.lean. All 59 checked declarations pass 5-stage KernelCheck (hygiene=OK, standard axioms only, zero native_decide/bv_decide) and 15 official Lean/Batteries linters with 0 issues."
+  summary: "All 13 upstream definitions (setClosedNeighborSet, ZeroForces, zeroForcingStep, zeroForcingClosure, powerDomStep, powerDomClosure, IsPowerDominatingSet, powerDomNumber, powerDomMaxObs, IsFort, minFortNumber, marginalObs, LargeMinFortMarginalObsConjecture) are mirrored verbatim from Google DeepMind's PaperLib and formal-papers-2026/arxiv/2601.19775 in Paper/BridgeCheck.lean, which proves google_large_min_fort_marginal_obs_conjecture_false : ¬ GoogleVerbatim.LargeMinFortMarginalObsConjecture. All 36 checked declarations pass 5-stage KernelCheck (hygiene=OK, standard axioms only, zero native_decide/bv_decide) and 15 official Lean/Batteries linters across 337 declarations with 0 issues."
 
 review:
   status: "agent-reviewed"
