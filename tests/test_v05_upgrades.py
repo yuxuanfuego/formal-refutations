@@ -748,5 +748,42 @@ class TestV05OfficialLinterAndBlindBackTranslation(unittest.TestCase):
         self.assertNotIn("[DecidableEq V]", updated)
 
 
+    def test_replace_deprecated_imports_and_ode_card_filter_hints(self) -> None:
+        from types import SimpleNamespace
+        from pipeline.staged_prover import replace_deprecated_imports
+        from pipeline.mathlib_search import SAFE_SYMBOL_IMPORTS, collect_v436_migration_hints
+
+        code = (
+            "module\n"
+            "public import Mathlib.Data.Real.Archimedean\n"
+            "import Mathlib.Data.Real.Basic\n"
+        )
+        chk = SimpleNamespace(
+            combined_output=(
+                "'Mathlib.Data.Real.Archimedean' has been deprecated: "
+                "please replace this import by\n\nimport Mathlib.Algebra.Order.Archimedean.Real.Basic\n"
+            ),
+            diagnostics=[],
+        )
+        updated, replaced = replace_deprecated_imports(code, chk)
+        self.assertEqual(
+            replaced,
+            [("Mathlib.Data.Real.Archimedean", "Mathlib.Algebra.Order.Archimedean.Real.Basic")],
+        )
+        self.assertIn("public import Mathlib.Algebra.Order.Archimedean.Real.Basic", updated)
+        self.assertNotIn("Mathlib.Data.Real.Archimedean", updated)
+
+        self.assertEqual(
+            SAFE_SYMBOL_IMPORTS["Finset.card_filter"],
+            "Mathlib.Algebra.BigOperators.Group.Finset.Piecewise",
+        )
+        self.assertEqual(
+            SAFE_SYMBOL_IMPORTS["exists_eq_forall_mem_Icc_hasDerivWithinAt"],
+            "Mathlib.Analysis.ODE.ExistUnique",
+        )
+        hints = "\n".join(collect_v436_migration_hints("Unknown identifier `exists_forall_hasDerivAt` and `Finset.card_filter`"))
+        self.assertIn("Mathlib.Analysis.ODE.ExistUnique", hints)
+        self.assertIn("Mathlib.Algebra.BigOperators.Group.Finset.Piecewise", hints)
+
 if __name__ == "__main__":
     unittest.main()

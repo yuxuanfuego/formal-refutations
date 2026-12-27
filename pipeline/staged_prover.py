@@ -94,6 +94,39 @@ def _count_missing_import_diags(chk: Any) -> int:
     return cnt
 
 
+_DEPRECATED_IMPORT_RE = re.compile(
+    r"'([A-Za-z0-9_.]+)'\s+has been deprecated:\s*please replace this import by\s+import\s+([A-Za-z0-9_.]+)"
+)
+
+
+def replace_deprecated_imports(code: str, chk: Any) -> tuple[str, list[tuple[str, str]]]:
+    """Rewrite deprecated Mathlib imports using Lean's own replacement suggestion."""
+    text = getattr(chk, "combined_output", "") or ""
+    if not text and getattr(chk, "diagnostics", None):
+        text = "\n".join(getattr(d, "message", "") or "" for d in chk.diagnostics)
+    matches = _DEPRECATED_IMPORT_RE.findall(text)
+    if not matches:
+        return code, []
+    existing = set(re.findall(r"^\s*(?:public\s+)?import\s+([A-Za-z0-9_.]+)", code, re.M))
+    updated = code
+    replaced: list[tuple[str, str]] = []
+    seen_old: set[str] = set()
+    for old_mod, new_mod in matches:
+        if old_mod in seen_old or old_mod == new_mod:
+            continue
+        seen_old.add(old_mod)
+        pat = re.compile(rf"^(\s*(?:public\s+)?)import\s+{re.escape(old_mod)}(\s*)$", re.M)
+        if not pat.search(updated):
+            continue
+        if new_mod in existing:
+            updated = pat.sub("", updated)
+        else:
+            updated = pat.sub(rf"\1import {new_mod}\2", updated)
+            existing.add(new_mod)
+        replaced.append((old_mod, new_mod))
+    return updated, replaced
+
+
 def _run_auto_import_recovery(
     *,
     project_dir: Path,
@@ -106,6 +139,21 @@ def _run_auto_import_recovery(
     """Run up to 3 chained rounds of safe private auto-import recovery (0 LLM tokens)."""
     main_lean_path = project_dir / rel_file
     all_added: list[str] = []
+    # First rewrite any deprecated imports suggested directly by Lean so warnings don't pollute diagnostics.
+    spliced_dep, dep_replaced = replace_deprecated_imports(spliced, chk)
+    if dep_replaced:
+        main_lean_path.write_text(spliced_dep, encoding="utf-8")
+        chk_dep = run_lean_check_file(project_dir, rel_file, allow_sorry=True)
+        if chk_dep.ok or len(chk_dep.diagnostics) <= len(chk.diagnostics):
+            spliced = spliced_dep
+            chk = chk_dep
+            print(
+                f"{log_prefix} Auto-replaced deprecated imports {dep_replaced} "
+                f"(diags -> {len(chk_dep.diagnostics)}, {chk_dep.duration_sec}s)",
+                flush=True,
+            )
+        else:
+            main_lean_path.write_text(spliced, encoding="utf-8")
     for _ in range(3):
         if chk.ok:
             break
@@ -1288,11 +1336,19 @@ def run_staged_prover(
             decl_hits, mod_suggs = resolve_compiler_unknowns(chk.combined_output)
             mig_hints = collect_v436_migration_hints(chk.combined_output)
             extra_ctx = format_grounding_context(decl_hits, mod_suggs, migration_notes=mig_hints)
-            n_diags = max(len(chk.diagnostics), 1)
+            error_diags = [
+                d for d in chk.diagnostics
+                if str(getattr(d, "severity", "error")).lower() == "error"
+            ]
+            n_diags = max(len(error_diags) if error_diags else len(chk.diagnostics), 1)
             last_err = (
-                chk.diagnostics[0].message[:300]
-                if chk.diagnostics
-                else chk.combined_output[:300]
+                error_diags[0].message[:300]
+                if error_diags
+                else (
+                    chk.diagnostics[0].message[:300]
+                    if chk.diagnostics
+                    else chk.combined_output[:300]
+                )
             )
             error_history.append(f"Attempt {att} ({n_diags} diags): {last_err}")
 

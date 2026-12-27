@@ -86,6 +86,12 @@ SAFE_SYMBOL_IMPORTS: dict[str, str] = {
     "starProjection_eq_self_iff": "Mathlib.Analysis.InnerProductSpace.Projection.Basic",
     "starProjection_norm_le": "Mathlib.Analysis.InnerProductSpace.Projection.Basic",
     "orthogonalProjectionOnto": "Mathlib.Analysis.InnerProductSpace.Projection.Basic",
+    "Finset.card_filter": "Mathlib.Algebra.BigOperators.Group.Finset.Piecewise",
+    "exists_eq_forall_mem_Icc_hasDerivWithinAt": "Mathlib.Analysis.ODE.ExistUnique",
+    "exists_forall_mem_closedBall_exists_eq_forall_mem_Ioo_hasDerivAt": "Mathlib.Analysis.ODE.ExistUnique",
+    "ODE_solution_unique_univ": "Mathlib.Analysis.ODE.ExistUnique",
+    "ODE_solution_unique_of_mem_Icc": "Mathlib.Analysis.ODE.ExistUnique",
+    "IsPicardLindelof": "Mathlib.Analysis.ODE.PicardLindelof",
 }
 
 # Forbidden umbrella or compiler-internal imports that auto-import must NEVER touch.
@@ -263,6 +269,20 @@ MATHLIB_V436_MIGRATION_RULES: list[tuple[str, str]] = [
         "(and `Set.ncard` lives in `Mathlib.Data.Set.Card`). ALWAYS `public import Mathlib.Order.Lattice.Nat` "
         "so `sInf`/`sSup` work verbatim with `Nat.sInf_le`, `Nat.sInf_mem`, `csSup_le`, `le_csSup` — NEVER "
         "hand-craft custom `@InfSet.sInf ℕ ⟨...⟩` or `@SupSet.sSup ℕ ⟨...⟩` instances!",
+    ),
+    (
+        r"exists_forall_hasDerivAt|IsPicardLindelof|ODE_solution",
+        "Mathlib v4.36.0 ODE existence & uniqueness: `exists_forall_hasDerivAt` does NOT exist. "
+        "Import `Mathlib.Analysis.ODE.ExistUnique` (and `Mathlib.Analysis.ODE.PicardLindelof`): "
+        "local/interval existence is `IsPicardLindelof.exists_eq_forall_mem_Icc_hasDerivWithinAt` and "
+        "`exists_forall_mem_closedBall_exists_eq_forall_mem_Ioo_hasDerivAt`; uniqueness is "
+        "`ODE_solution_unique_of_mem_Icc` / `ODE_solution_unique_univ`. For a globally Lipschitz ODE with "
+        "linear growth or bounded vector field, construct solutions on `[-T, T]` for every `T` (or stitch "
+        "step-by-step on fixed radius `a` via `ODE_solution_unique_of_mem_Icc`) to obtain a global solution on `ℝ`.",
+    ),
+    (
+        r"Finset\.card_filter",
+        "`Finset.card_filter` lives in `Mathlib.Algebra.BigOperators.Group.Finset.Piecewise` (not `Mathlib.Data.Finset.Card`).",
     ),
 ]
 
