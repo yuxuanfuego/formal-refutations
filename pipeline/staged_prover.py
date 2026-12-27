@@ -94,6 +94,23 @@ def _count_missing_import_diags(chk: Any) -> int:
     return cnt
 
 
+_KERNEL_TIMEOUT_RE = re.compile(
+    r"maximum number of heartbeats|maximum recursion depth|\(deterministic\) timeout",
+    re.IGNORECASE,
+)
+
+
+def is_kernel_timeout_diagnostic(chk: Any) -> bool:
+    """Return True when a Lean check failed due to kernel heartbeat/recursion-depth exhaustion."""
+    text = getattr(chk, "combined_output", "") or ""
+    if _KERNEL_TIMEOUT_RE.search(text):
+        return True
+    for d in getattr(chk, "diagnostics", None) or []:
+        if _KERNEL_TIMEOUT_RE.search(str(getattr(d, "message", "") or "")):
+            return True
+    return False
+
+
 _DEPRECATED_IMPORT_RE = re.compile(
     r"'([A-Za-z0-9_.]+)'\s+has been deprecated:\s*please replace this import by\s+import\s+([A-Za-z0-9_.]+)"
 )
@@ -289,7 +306,7 @@ def _try_sublemma_decomposition(
 
     # Phase D1: Verify decomposed sub-skeleton typechecks & preserves locked_decl signature
     working_file: str | None = None
-    for d_att in range(1, 3):
+    for d_att in range(1, 4):
         spliced, splice_issues, _ = splice_item_proof(
             baseline_code,
             item_id,
@@ -321,7 +338,7 @@ def _try_sublemma_decomposition(
             diag_txt = "\n".join(f"- {m}" for m in splice_issues)
             fix_ctx = extra_ctx
 
-        if d_att == 2:
+        if d_att == 3:
             break
         fix_resp = client.chat(
             build_item_decompose_messages(
@@ -331,14 +348,19 @@ def _try_sublemma_decomposition(
                 item_id,
                 locked_decl,
                 locked_block,
-                f"Previous decomposition skeleton failed typechecking:\n{diag_txt[:2500]}",
+                (
+                    f"Previous decomposition skeleton (attempt {d_att}) failed typechecking. "
+                    f"Fix ONLY the reported errors below while preserving the clean sub-lemma decomposition:\n\n"
+                    f"### Previous Decomposition Skeleton\n```lean\n{decomp_snippet[:8000]}\n```\n\n"
+                    f"### Compiler Diagnostics\n{diag_txt[:2500]}"
+                ),
                 fix_ctx or extra_ctx,
                 lib_name=lib_name,
             ),
             temperature=temperature,
             max_tokens=32768,
             reasoning_effort=_eff(client, "medium"),
-            progress_label=f"{item_id}#decomp_fix",
+            progress_label=f"{item_id}#decomp_fix{d_att}",
         )
         used_tokens += int(fix_resp.get("call_tokens") or 0)
         cand2 = ensure_sub_markers(extract_code_block(fix_resp["content"], lang="lean"))
@@ -1340,7 +1362,11 @@ def run_staged_prover(
                 d for d in chk.diagnostics
                 if str(getattr(d, "severity", "error")).lower() == "error"
             ]
-            n_diags = max(len(error_diags) if error_diags else len(chk.diagnostics), 1)
+            raw_n_diags = max(len(error_diags) if error_diags else len(chk.diagnostics), 1)
+            kernel_timed_out = is_kernel_timeout_diagnostic(chk)
+            # Never let a 1-diag kernel timeout (`by decide` heartbeat/recursion dead-end)
+            # beat a real structural proof in Regression Guard or block decomposition/reset.
+            n_diags = 10_000 if kernel_timed_out else raw_n_diags
             last_err = (
                 error_diags[0].message[:300]
                 if error_diags

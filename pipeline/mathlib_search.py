@@ -284,6 +284,26 @@ MATHLIB_V436_MIGRATION_RULES: list[tuple[str, str]] = [
         r"Finset\.card_filter",
         "`Finset.card_filter` lives in `Mathlib.Algebra.BigOperators.Group.Finset.Piecewise` (not `Mathlib.Data.Finset.Card`).",
     ),
+    (
+        r"LE\s+Type|OfNat\s+Type\s+0",
+        "Notation pitfall (`LE Type` / `OfNat Type 0`): `ℝ≥0` requires `open scoped NNReal`; without it Lean parses `ℝ ≥ 0`. "
+        "ALWAYS write `NNReal` explicitly (imported from `Mathlib.Basic.NNReal.Basic` or `Mathlib.Data.NNReal.Defs`) instead of `ℝ≥0`.",
+    ),
+    (
+        r"HasFDerivAtFilter\.(?:fst|snd)",
+        "Mathlib v4.36.0 product-valued `HasDerivAt`: `h.fst` / `h.snd` on `h : HasDerivAt u (a, b) t` "
+        "resolve to `HasFDerivAtFilter.fst/snd` (producing `HasFDerivAt`, NOT `HasDerivAt`). "
+        "To extract component `HasDerivAt`s, use `(ContinuousLinearMap.fst ℝ ℝ ℝ).hasFDerivAt.comp_hasDerivAt t h` "
+        "and `(ContinuousLinearMap.snd ℝ ℝ ℝ).hasFDerivAt.comp_hasDerivAt t h` (which have types "
+        "`HasDerivAt (fun s => (u s).1) a t` and `HasDerivAt (fun s => (u s).2) b t`).",
+    ),
+    (
+        r"maximum number of heartbeats|maximum recursion depth|\(deterministic\) timeout",
+        "Kernel reduction timeout (`maxHeartbeats` / `maxRecDepth`): do NOT retry bare `decide` on `Finset.powersetCard` "
+        "or `List.sublistsLen` (quadratic/deep recursion in the kernel). Instead, reflect the finite set onto pure `Nat` "
+        "bitmasks / tail-recursive `Nat` accumulators or nested `Fin` loops, prove soundness once, and run `decide` ONLY "
+        "on the fast pure-`Nat` boolean/counter expression.",
+    ),
 ]
 
 # Stop-words excluded from dynamic token indexing so queries stay sharp and fast.

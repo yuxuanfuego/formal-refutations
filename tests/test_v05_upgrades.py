@@ -785,5 +785,35 @@ class TestV05OfficialLinterAndBlindBackTranslation(unittest.TestCase):
         self.assertIn("Mathlib.Analysis.ODE.ExistUnique", hints)
         self.assertIn("Mathlib.Algebra.BigOperators.Group.Finset.Piecewise", hints)
 
+    def test_kernel_timeout_detection_and_v436_nnreal_prod_hints(self) -> None:
+        from types import SimpleNamespace
+        from pipeline.staged_prover import is_kernel_timeout_diagnostic
+        from pipeline.mathlib_search import collect_v436_migration_hints
+
+        chk_hb = SimpleNamespace(
+            combined_output="(deterministic) timeout at `whnf`, maximum number of heartbeats (200000) has been reached",
+            diagnostics=[],
+        )
+        chk_rec = SimpleNamespace(
+            combined_output="",
+            diagnostics=[SimpleNamespace(message="maximum recursion depth has been reached")],
+        )
+        chk_ok = SimpleNamespace(
+            combined_output="Type mismatch: expected Nat",
+            diagnostics=[SimpleNamespace(message="Type mismatch")],
+        )
+        self.assertTrue(is_kernel_timeout_diagnostic(chk_hb))
+        self.assertTrue(is_kernel_timeout_diagnostic(chk_rec))
+        self.assertFalse(is_kernel_timeout_diagnostic(chk_ok))
+
+        hints = "\n".join(
+            collect_v436_migration_hints(
+                "failed to synthesize instance LE Type; HasFDerivAtFilter.fst; maximum number of heartbeats"
+            )
+        )
+        self.assertIn("NNReal", hints)
+        self.assertIn("ContinuousLinearMap.fst", hints)
+        self.assertIn("bitmasks", hints)
+
 if __name__ == "__main__":
     unittest.main()

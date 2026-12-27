@@ -630,7 +630,8 @@ Instead, DECOMPOSE `{decl_name}` into **2 to 6 small, clean, independent `privat
    ```
    Make sure helper names are prefixed with `{item_id}_` to avoid colliding with earlier `private lemma`s!
 4. Follow the helpers with the EXACT locked `{decl_name}` declaration. Either prove `{decl_name}` concisely using those helpers (preferred!) OR wrap `{decl_name}` in `-- <<SUB:sub_main>> ... := by sorry ... -- <</SUB:sub_main>>` so it is proved immediately after the helpers.
-5. Every helper statement MUST be mathematically TRUE, strictly weaker/simpler than `{decl_name}`, and typecheck cleanly in Lean 4 v4.36.0 with `-Dwarn.sorry=false -DwarningAsError=true`."""
+5. Every helper statement MUST be mathematically TRUE, strictly weaker/simpler than `{decl_name}`, and typecheck cleanly in Lean 4 v4.36.0 with `-Dwarn.sorry=false -DwarningAsError=true`.
+6. Keep the skeleton lightweight and instantaneous to typecheck: NEVER place heavy `by decide` computations directly in the skeleton (wrap any computational evaluation lemma in `-- <<SUB:...>> ... := by sorry -- <</SUB:...>>`), and write `NNReal` explicitly instead of `ℝ≥0`."""
     return [
         {"role": "system", "content": LEAN4_V436_SYSTEM_RULES},
         {"role": "user", "content": user_prompt},
