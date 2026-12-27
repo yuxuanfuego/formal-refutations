@@ -804,6 +804,8 @@ class TestV05OfficialLinterAndBlindBackTranslation(unittest.TestCase):
         )
         self.assertTrue(is_kernel_timeout_diagnostic(chk_hb))
         self.assertTrue(is_kernel_timeout_diagnostic(chk_rec))
+        chk_rc124 = SimpleNamespace(returncode=124, combined_output="", diagnostics=[])
+        self.assertTrue(is_kernel_timeout_diagnostic(chk_rc124))
         self.assertFalse(is_kernel_timeout_diagnostic(chk_ok))
 
         hints = "\n".join(

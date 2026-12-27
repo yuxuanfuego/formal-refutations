@@ -101,12 +101,15 @@ _KERNEL_TIMEOUT_RE = re.compile(
 
 
 def is_kernel_timeout_diagnostic(chk: Any) -> bool:
-    """Return True when a Lean check failed due to kernel heartbeat/recursion-depth exhaustion."""
+    """Return True when a Lean check failed due to kernel heartbeat/recursion-depth or wall-clock timeout."""
+    if getattr(chk, "returncode", 0) == 124:
+        return True
     text = getattr(chk, "combined_output", "") or ""
-    if _KERNEL_TIMEOUT_RE.search(text):
+    if _KERNEL_TIMEOUT_RE.search(text) or "timed out" in text.lower():
         return True
     for d in getattr(chk, "diagnostics", None) or []:
-        if _KERNEL_TIMEOUT_RE.search(str(getattr(d, "message", "") or "")):
+        msg = str(getattr(d, "message", "") or "")
+        if _KERNEL_TIMEOUT_RE.search(msg) or "timed out" in msg.lower():
             return True
     return False
 

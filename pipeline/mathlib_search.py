@@ -272,13 +272,18 @@ MATHLIB_V436_MIGRATION_RULES: list[tuple[str, str]] = [
     ),
     (
         r"exists_forall_hasDerivAt|IsPicardLindelof|ODE_solution",
-        "Mathlib v4.36.0 ODE existence & uniqueness: `exists_forall_hasDerivAt` does NOT exist. "
-        "Import `Mathlib.Analysis.ODE.ExistUnique` (and `Mathlib.Analysis.ODE.PicardLindelof`): "
-        "local/interval existence is `IsPicardLindelof.exists_eq_forall_mem_Icc_hasDerivWithinAt` and "
-        "`exists_forall_mem_closedBall_exists_eq_forall_mem_Ioo_hasDerivAt`; uniqueness is "
-        "`ODE_solution_unique_of_mem_Icc` / `ODE_solution_unique_univ`. For a globally Lipschitz ODE with "
-        "linear growth or bounded vector field, construct solutions on `[-T, T]` for every `T` (or stitch "
-        "step-by-step on fixed radius `a` via `ODE_solution_unique_of_mem_Icc`) to obtain a global solution on `ℝ`.",
+        "Mathlib v4.36.0 ODE existence & uniqueness: `exists_forall_hasDerivAt` / `exists_forall_hasDerivAt_eq_and_norm_le` "
+        "do NOT exist in Mathlib v4.36.0 (Mathlib has only local `IsPicardLindelof.exists_eq_forall_mem_Icc_hasDerivWithinAt` "
+        "in `Mathlib.Analysis.ODE.ExistUnique`). For a globally `L`-Lipschitz autonomous ODE `y' = F(y)` on a finite-dimensional "
+        "Banach space `E` (such as `ℝ × ℝ`), the cleanest self-contained global proof on all of `ℝ` has TWO reliable options: "
+        "(A) **Uniform-step `IsPicardLindelof` stitching**: set fixed step `h = 1 / (4 * (L + 1))` (independent of `y₀`), "
+        "radius `r(y₀) = 2 * h * ‖F y₀‖ + 1`, bound `K(y₀) = ‖F y₀‖ + L * r(y₀)` (so `K * h ≤ r`), apply "
+        "`IsPicardLindelof.exists_eq_forall_mem_Icc_hasDerivWithinAt₀` inductively forward/backward by `Nat.rec` on overlapping "
+        "intervals of width `2h` and glue with `ODE_solution_unique_of_mem_Icc`; OR "
+        "(B) **Global Bielecki contraction** on `BoundedContinuousFunction ℝ E` via `ContractingWith.fixedPoint` "
+        "(`Mathlib.Topology.MetricSpace.Contracting`) with exponential weight `exp (-λ * |t|)` (`λ = 2 * L + 1`), "
+        "solving `y(t) = y₀ + ∫ s in 0..t, F (y s)` globally on `ℝ` in one fixed-point call without interval stitching! "
+        "Remember to `open Set Metric` when using `Icc`, `Ioo`, `closedBall`, `EqOn`.",
     ),
     (
         r"Finset\.card_filter",
@@ -303,6 +308,12 @@ MATHLIB_V436_MIGRATION_RULES: list[tuple[str, str]] = [
         "or `List.sublistsLen` (quadratic/deep recursion in the kernel). Instead, reflect the finite set onto pure `Nat` "
         "bitmasks / tail-recursive `Nat` accumulators or nested `Fin` loops, prove soundness once, and run `decide` ONLY "
         "on the fast pure-`Nat` boolean/counter expression.",
+    ),
+    (
+        r"Classical\.decEq|DecidableEq",
+        "`DecidableEq` instance diamond: when a predicate (like pointwise `Finset` `(A * A).card`) uses `Classical.decEq` "
+        "while a lemma uses a `[DecidableEq G]` parameter, `A * A` terms are NOT definitionally equal; either preserve "
+        "`[DecidableEq G]` in the definition signature or bridge via `convert ... using 2` / `Subsingleton.elim`.",
     ),
 ]
 
