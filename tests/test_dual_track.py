@@ -1590,5 +1590,24 @@ class TestDualTrackEndToEndLean(unittest.TestCase):
         )
         self.assertIn("strictly interior steps", msgs[1]["content"])
 
+    def test_scan_prompt_marks_explicit_analytic_inequalities_high_and_guards_definitions(self) -> None:
+        from types import SimpleNamespace
+        from pipeline.explorer import build_premise_scan_messages
+
+        paper = SimpleNamespace(
+            paper_id="test_analytic",
+            title="Polygamma Inequality",
+            source_type="tex",
+            raw_text="Conjecture 1. For all x, y > 0, K(x, y) > -1/2.",
+            outline_markdown="- Conjecture 1",
+            source_dir=None,
+            main_tex_path=None,
+        )
+        msgs = build_premise_scan_messages(paper, conjectures_only=True)
+        body = msgs[1]["content"]
+        self.assertIn("VERBATIM DEFINITION FIDELITY", body)
+        self.assertIn("special-function inequality", body)
+        self.assertIn("polygamma", body)
+
 if __name__ == "__main__":
     unittest.main()
