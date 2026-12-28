@@ -1,0 +1,46 @@
+# Machine-stamped formalization metadata (inspired by formal-papers formalization.yaml v0.4)
+version: "v0.4"
+
+project:
+  name: "arxiv_2605_01695"
+  library: "Paper"
+  toolchain: "leanprover/lean4:v4.36.0"
+  description: "Dual-track formal refutation (unproved_premise): disproved `Section 7, Conjecture labeled conj:weak`. The paper states the target as a positive conjecture, so an initial-data/parameter family exhibiting nonconvergence has the correct refuting polarity. The concrete exact witness has κ=1, m=1/11, N=23, all initial angles equal to π, one forcing 1/11, and one initial velocity 1/22; its three normalized quantities are respectively 1/11, 1/11, and 1/22, while the active oscillator has a strictly positive velocity lower bound. The finite rational grid alone would not disprove an existential choice of constants, but the printed universal reduction is valid: for arbitrary positive a,b,c, choose a positive rational δ<min(a,b,c), take κ=1, m=δ, active forcing δ, active initial velocity δ/2, and choose N>2/δ. The exact verifier was tested on both positive and negative baselines, and the construction uses m>0 and κ>0, so it does not exploit an omitted standing restriction; smooth globally Lipschitz ODE theory supplies a global solution, and the certificate applies to every solution with those data."
+
+sources:
+  - title: "Relaxation dynamics of the Inertial Winfree model"
+    type: "arxiv"
+    ref: "https://arxiv.org/abs/2605.01695v1"
+    arxiv_id: "2605.01695"
+    arxiv_version: "v1"
+    authors:
+      - "Caiman Moreno-Earle"
+      - "Seung-Yeon Ryoo"
+      - "Grace To"
+
+automation:
+  pipeline: "formal-refutations/pipeline/verify_paper.py"
+  mode: "staged_refutation"
+  timestamp_utc: "2026-12-28T07:12:12Z"
+  methods:
+    - method: "autonomous"
+      models:
+        - "MiniMax-M4"
+
+status:
+  audit_passed: true
+  sorry_count: 0
+  checked_declarations: 40
+  staged_items_proved: 9
+  staged_items_total: 9
+  axioms:
+    - "Classical.choice"
+    - "Quot.sound"
+    - "propext"
+
+fidelity:
+  overall_verdict: "minor_notes"
+  summary: "The Lean formalization captures the paper’s central refutation: uniform positive thresholds are negated by a positive-mass, positive-coupling dilution construction with frozen π-oscillators and an active angle tending to +∞. The main caveat is that IsGlobalSolution requires a C² trajectory on all of ℝ rather than explicitly merely a forward solution; this is a syntactic strengthening, although the paper’s globally Lipschitz ODE setting and the constructed witness make it mathematically harmless here. Lean’s totalized division by zero appears in auxiliary definitions, but it is excluded from the main construction by NeZero N and δ > 0."
+
+review:
+  status: "agent-reviewed"
