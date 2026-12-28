@@ -1705,6 +1705,89 @@ def run_bridge_prover(
             "last_diagnostics": last_diag_text,
         }
 
+    # Verify `lake build <out_module>` so lakefile.toml linters (longLine, flexible, warningAsError)
+    # are enforced and repaired automatically even when `lake env lean` passed.
+    if client_override is None:
+        for lb_round in range(1, max(2, max_lint_iters) + 2):
+            b_mod = run_lake_build_target(project_dir, out_module)
+            if b_mod.ok:
+                break
+            b_diags = [
+                d for d in (b_mod.diagnostics or [])
+                if str(getattr(d, "severity", "error")).lower() == "error"
+            ] or (b_mod.diagnostics or [])
+            if lb_round > max(2, max_lint_iters) or not b_diags:
+                return {
+                    "passed": False,
+                    "compiled": False,
+                    "module": out_module,
+                    "bridge_file": str(out_path),
+                    "attempts": attempts_used,
+                    "duration_sec": round(time.monotonic() - t0, 2),
+                    "usage": client.usage_summary(),
+                    "error": f"`lake build {out_module}` failed lakefile linter/strict check.",
+                    "last_diagnostics": format_diagnostics_for_llm(b_mod, current_code),
+                }
+            target_line = getattr(b_diags[0], "line", 1) or 1
+            decls_now = parse_top_level_decls(current_code)
+            enclosing = next(
+                (d for d in decls_now if d.start_line <= target_line <= d.end_line),
+                None,
+            )
+            if enclosing is None:
+                return {
+                    "passed": False,
+                    "compiled": False,
+                    "module": out_module,
+                    "bridge_file": str(out_path),
+                    "attempts": attempts_used,
+                    "duration_sec": round(time.monotonic() - t0, 2),
+                    "usage": client.usage_summary(),
+                    "error": f"`lake build {out_module}` failed outside a top-level declaration.",
+                    "last_diagnostics": format_diagnostics_for_llm(b_mod, current_code),
+                }
+            decl_name = enclosing.name
+            decl_lines = current_code.splitlines()
+            decl_snippet = "\n".join(decl_lines[enclosing.start_line - 1 : enclosing.end_line])
+            print(
+                f"      [Bridge LakeBuild Lint {lb_round}/{max(2, max_lint_iters)}] Repairing `{decl_name}` "
+                f"(L{enclosing.start_line}..{enclosing.end_line}, {len(b_diags)} diag(s)) ...",
+                flush=True,
+            )
+            diag_txt = format_diagnostics_for_llm(b_mod, current_code)
+            attempts_used += 1
+            rep = client.chat(
+                build_bridge_theorem_repair_messages(
+                    out_module=out_module,
+                    full_code=current_code,
+                    decl_name=decl_name,
+                    decl_snippet=decl_snippet,
+                    decl_start_line=enclosing.start_line,
+                    decl_end_line=enclosing.end_line,
+                    diagnostics_text=diag_txt,
+                    extra_mathlib_context=(
+                        "Fix ONLY the reported lakefile.toml linter/build error(s) "
+                        "(e.g. wrap lines >100 chars cleanly, replace non-terminal `simp` with `simp only`, "
+                        "remove unused vars) while keeping the declaration signature and proof valid."
+                    ),
+                    attempt=lb_round,
+                ),
+                temperature=temperature,
+                max_tokens=16384,
+                reasoning_effort="low",
+                progress_label=f"bridge#lakelint#{decl_name}#r{lb_round}",
+            )
+            cand_snip = extract_code_block(rep["content"], lang="lean").strip()
+            if cand_snip:
+                new_lines = (
+                    decl_lines[: enclosing.start_line - 1]
+                    + cand_snip.splitlines()
+                    + decl_lines[enclosing.end_line :]
+                )
+                current_code = "\n".join(new_lines).rstrip() + "\n"
+                best_code = current_code
+                out_path.write_text(current_code, encoding="utf-8")
+
     # Register in umbrella Paper.lean and run full build + 5-layer audit (with linter polish loop)
     if umbrella_path.exists() or not skip_audit:
         print(f"[Bridge 2/3] Registering `{out_module}` in `{umbrella_path.name}` and running strict build ...", flush=True)
