@@ -1,0 +1,45 @@
+# Machine-stamped formalization metadata (inspired by formal-papers formalization.yaml v0.4)
+version: "v0.4"
+
+project:
+  name: "arxiv_2602_09073"
+  library: "Paper"
+  toolchain: "leanprover/lean4:v4.36.0"
+  description: "Dual-track formal refutation (unproved_premise): disproved `Section 6, Concluding remarks and future research, second unnumbered Question`. The script faithfully encodes the normal forms a^i and a^i b, including the multiplication rule (a^i b)(a^j b)=a^{i-j+n} and the inverse (a^i b)^{-1}=a^{i+n}b. For n=3 it completely enumerated all C(12,4)=495 four-subsets, and the independent tuple-based implementation also returned 126 MSTD subsets. Since 126 is not divisible by 4n=12, this is a genuine counterexample to the target claim. It also refutes the paper's stated divisibility-by-4 question at fixed m=4, because n=3 satisfies 4≤2n and 4 does not divide 126; thus the paper-polarity condition is satisfied rather than merely exposing a paraphrase mismatch."
+
+sources:
+  - title: "Exact and Asymptotic Counts of MSTD, MDTS, and Balanced Sets in Dicyclic Groups"
+    type: "arxiv"
+    ref: "https://arxiv.org/abs/2602.09073v1"
+    arxiv_id: "2602.09073"
+    arxiv_version: "v1"
+    authors:
+      - "Sagar Mandal"
+      - "Neetu"
+
+automation:
+  pipeline: "formal-refutations/pipeline/verify_paper.py"
+  mode: "staged_refutation"
+  timestamp_utc: "2026-12-27T19:29:11Z"
+  methods:
+    - method: "autonomous"
+      models:
+        - "MiniMax-M4"
+
+status:
+  audit_passed: true
+  sorry_count: 0
+  checked_declarations: 28
+  staged_items_proved: 9
+  staged_items_total: 9
+  axioms:
+    - "Classical.choice"
+    - "Quot.sound"
+    - "propext"
+
+fidelity:
+  overall_verdict: "minor_notes"
+  summary: "The Lean formalization faithfully captures the paper's dicyclic normal forms, product and inverse formulas, MSTD definition, counting function, finite reduction of the infinite gcd, and both refutations using the unconditional count S_Dic12(4)=126. The only notable coverage limitation is that the custom group laws are formally checked only for n=3 rather than for every positive n; this does not weaken or invalidate either counterexample."
+
+review:
+  status: "agent-reviewed"
