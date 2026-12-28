@@ -1334,6 +1334,7 @@ def run_bridge_prover(
     target_decls: list[str] | None = None,
     lib_name: str = "Paper",
     out_module: str = "Paper.BridgeCheck",
+    local_module_filter: list[str] | None = None,
     extra_instructions: str = "",
     max_iters: int = 8,
     max_theorem_iters: int = 5,
@@ -1355,6 +1356,9 @@ def run_bridge_prover(
 
     # Enforce strict post-hoc discipline: local main module(s) must already exist
     local_modules = _collect_local_paper_modules(project_dir, lib_name, exclude_rel=rel_file)
+    if local_module_filter:
+        allowed = set(local_module_filter)
+        local_modules = [m for m in local_modules if m[0] in allowed]
     if not local_modules:
         raise RuntimeError(
             f"Refusing to run post-hoc bridge prover: no existing proved modules found under {project_dir / lib_name}"
@@ -1702,8 +1706,9 @@ def run_bridge_prover(
         }
 
     # Register in umbrella Paper.lean and run full build + 5-layer audit (with linter polish loop)
-    print(f"[Bridge 2/3] Registering `{out_module}` in `{umbrella_path.name}` and running strict build ...", flush=True)
-    ensure_umbrella_import(umbrella_path, out_module)
+    if umbrella_path.exists() or not skip_audit:
+        print(f"[Bridge 2/3] Registering `{out_module}` in `{umbrella_path.name}` and running strict build ...", flush=True)
+        ensure_umbrella_import(umbrella_path, out_module)
 
     audit: dict[str, Any] = {"passed": True, "skipped": True}
     if not skip_audit:
@@ -1804,6 +1809,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("--lib-name", default="Paper", help="Lean library root name (default: Paper)")
     parser.add_argument("--out-module", default="Paper.BridgeCheck", help="Output bridge module (default: Paper.BridgeCheck)")
+    parser.add_argument("--local-module", action="append", default=[], help="Restrict local proved modules loaded into context/built (repeatable)")
     parser.add_argument("--instructions", default="", help="Optional extra mathematical bridge instructions")
     parser.add_argument("--max-iters", type=int, default=8, help="Max monolithic fallback repair attempts (default: 8)")
     parser.add_argument("--max-theorem-iters", type=int, default=5, help="Max repair attempts per failing theorem in staged mode (default: 5)")
@@ -1823,6 +1829,7 @@ def main(argv: list[str] | None = None) -> int:
         target_decls=args.target_decl,
         lib_name=args.lib_name,
         out_module=args.out_module,
+        local_module_filter=args.local_module or None,
         extra_instructions=args.instructions,
         max_iters=args.max_iters,
         max_theorem_iters=args.max_theorem_iters,
