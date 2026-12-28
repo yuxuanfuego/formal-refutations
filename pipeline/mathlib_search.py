@@ -315,6 +315,12 @@ MATHLIB_V436_MIGRATION_RULES: list[tuple[str, str]] = [
         "while a lemma uses a `[DecidableEq G]` parameter, `A * A` terms are NOT definitionally equal; either preserve "
         "`[DecidableEq G]` in the definition signature or bridge via `convert ... using 2` / `Subsingleton.elim`.",
     ),
+    (
+        r"(?:HMul|HDiv|Mul|Div)\s+\(?Finset|Pointwise",
+        "Pointwise `Finset` multiplication/division (`A * A`, `A / A`) lives in "
+        "`Mathlib.Algebra.Group.Pointwise.Finset.Basic` (NOT `Mathlib.Algebra.Group.Finset.Basic`) "
+        "and requires `open scoped Pointwise`.",
+    ),
 ]
 
 # Stop-words excluded from dynamic token indexing so queries stay sharp and fast.

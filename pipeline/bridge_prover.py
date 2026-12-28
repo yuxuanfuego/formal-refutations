@@ -105,7 +105,33 @@ def extract_lean_declaration_context(
                 selected_blocks.append((start, end, blk))
 
         if selected_blocks:
-            joined = "\n\n".join(b for _, _, b in selected_blocks)
+            # Preserve upstream Mathlib imports, `open` directives, and active `variable` binders
+            # so verbatim definitions never lose required typeclass parameters or scoped notations.
+            mathlib_imps = [
+                ln.strip()
+                for ln in raw.splitlines()
+                if re.match(r"^\s*(?:public\s+)?import\s+Mathlib\.", ln)
+            ]
+            first_start = selected_blocks[0][0]
+            pre_hdr = raw[:first_start]
+            open_lines = [
+                ln.strip()
+                for ln in pre_hdr.splitlines()
+                if re.match(r"^\s*open\s+", ln)
+            ][:8]
+            var_lines = [
+                ln.strip()
+                for ln in pre_hdr.splitlines()
+                if re.match(r"^\s*variable\s+", ln)
+            ][-6:]
+            preamble_parts = []
+            if mathlib_imps:
+                preamble_parts.append("-- Upstream Mathlib imports:\n" + "\n".join(mathlib_imps[:20]))
+            if open_lines:
+                preamble_parts.append("-- Upstream open/scoped directives:\n" + "\n".join(open_lines))
+            if var_lines:
+                preamble_parts.append("-- Upstream section variables in scope:\n" + "\n".join(var_lines))
+            joined = "\n\n".join(preamble_parts + [b for _, _, b in selected_blocks])
             body = _truncate_text(joined, max(800, remaining - 80))
             chunk = f"### Upstream Reference: `{label}` (matched declarations)\n```lean\n{body}\n```"
             sections.append(chunk)

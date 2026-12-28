@@ -820,5 +820,28 @@ class TestBridgeProverUnit(unittest.TestCase):
         self.assertTrue(outcome.compiled_ok)
         self.assertEqual(outcome.fixed_names, ["hanging_thm", "earlier_broken"])
 
+    def test_extract_lean_declaration_context_preserves_mathlib_imports_open_and_variables(self) -> None:
+        import tempfile
+        from pathlib import Path
+        from pipeline.bridge_prover import extract_lean_declaration_context
+
+        with tempfile.TemporaryDirectory() as td:
+            f = Path(td) / "Upstream.lean"
+            f.write_text(
+                "module\n"
+                "public import Mathlib.Algebra.Group.Pointwise.Finset.Basic\n"
+                "public import PaperLib.Foo\n"
+                "open scoped Finset Pointwise\n"
+                "variable {G : Type*} [Group G] [DecidableEq G]\n"
+                "def IsMulDominant (A : Finset G) : Prop := #(A / A) < #(A * A)\n",
+                encoding="utf-8",
+            )
+            out = extract_lean_declaration_context([f], ["IsMulDominant"])
+            self.assertIn("Mathlib.Algebra.Group.Pointwise.Finset.Basic", out)
+            self.assertNotIn("PaperLib.Foo", out)
+            self.assertIn("open scoped Finset Pointwise", out)
+            self.assertIn("variable {G : Type*} [Group G] [DecidableEq G]", out)
+            self.assertIn("def IsMulDominant", out)
+
 if __name__ == "__main__":
     unittest.main()
