@@ -817,5 +817,222 @@ class TestV05OfficialLinterAndBlindBackTranslation(unittest.TestCase):
         self.assertIn("ContinuousLinearMap.fst", hints)
         self.assertIn("bitmasks", hints)
 
+    def test_expand_sub_slot_flattening_and_signature_lock(self) -> None:
+        from pipeline.skeleton import expand_sub_slot, parse_sub_slots
+
+        item_block = (
+            "-- <<SUB:s1>>\n"
+            "private lemma sib_ok (a : Nat) : a = a := by\n"
+            "  rfl\n"
+            "-- <</SUB:s1>>\n\n"
+            "-- <<SUB:s2>>\n"
+            "private lemma hard_sub (a b c : Nat) : (a + b) + c = c + (b + a) := by\n"
+            "  sorry\n"
+            "-- <</SUB:s2>>\n\n"
+            "theorem main_t (a b c : Nat) : (a + b) + c = c + (b + a) := by\n"
+            "  exact hard_sub a b c"
+        )
+        # Signature lock violation must be rejected
+        bad_decomp = (
+            "-- <<SUB:c1>>\n"
+            "private lemma hard_sub_c1 (a b : Nat) : a + b = b + a := by sorry\n"
+            "-- <</SUB:c1>>\n"
+            "private lemma hard_sub (a b c : Nat) : a = a := by rfl"
+        )
+        blk_bad, _, issues_bad, _, cids_bad = expand_sub_slot(item_block, "s2", bad_decomp)
+        self.assertIsNone(blk_bad)
+        self.assertTrue(issues_bad)
+        self.assertEqual(cids_bad, [])
+
+        # Valid depth-2 expansion namespaces child IDs (even if colliding with `s1`) and preserves proved `s1`
+        good_decomp = (
+            "import Mathlib.Tactic.Ring\n\n"
+            "-- <<SUB:s1>>\n"
+            "private lemma hard_sub_step1 (a b : Nat) : a + b = b + a := by\n"
+            "  sorry\n"
+            "-- <</SUB:s1>>\n\n"
+            "-- <<SUB:c2>>\n"
+            "private lemma hard_sub_step2 (a b c : Nat) : (a + b) + c = c + (a + b) := by\n"
+            "  sorry\n"
+            "-- <</SUB:c2>>\n\n"
+            "private lemma hard_sub (a b c : Nat) : (a + b) + c = c + (b + a) := by\n"
+            "  rw [hard_sub_step2, hard_sub_step1 a b]"
+        )
+        blk_ok, imps, issues_ok, _, cids_ok = expand_sub_slot(item_block, "s2", good_decomp)
+        self.assertEqual(issues_ok, [])
+        self.assertIsNotNone(blk_ok)
+        self.assertEqual(imps, ["Mathlib.Tactic.Ring"])
+        self.assertEqual(cids_ok, ["s2__s1", "s2__c2"])
+        assert blk_ok is not None
+        self.assertIn("-- <<SUB:s1>>", blk_ok)
+        self.assertNotIn("-- <<SUB:s2>>", blk_ok)
+        slots_after = parse_sub_slots(blk_ok)
+        self.assertEqual([s.item_id for s in slots_after], ["s1", "s2__s1", "s2__c2"])
+
+    def test_ode_exists_solution_and_nnreal_hints(self) -> None:
+        from pipeline.mathlib_search import SAFE_SYMBOL_IMPORTS, collect_v436_migration_hints
+
+        self.assertEqual(
+            SAFE_SYMBOL_IMPORTS["contDiff_one_iff_deriv"],
+            "Mathlib.Analysis.Calculus.ContDiff.Deriv",
+        )
+        self.assertEqual(
+            SAFE_SYMBOL_IMPORTS["exists_eq_forall_mem_Icc_hasDerivWithinAt₀"],
+            "Mathlib.Analysis.ODE.ExistUnique",
+        )
+        ode_hints = "\n".join(
+            collect_v436_migration_hints("Unknown constant `ODE.exists_solution`")
+        )
+        self.assertIn("ODE.exists_solution", ode_hints)
+        self.assertIn("exists_eq_forall_mem_Icc_hasDerivWithinAt₀", ode_hints)
+        self.assertIn("contDiff_one_iff_deriv", ode_hints)
+
+        nn_hints = "\n".join(collect_v436_migration_hints("failed to synthesize LE Type"))
+        self.assertIn("Mathlib.Data.NNReal.Defs", nn_hints)
+        self.assertNotIn("Mathlib.Basic.NNReal.Basic", nn_hints)
+
+    def test_depth2_recursive_sublemma_decomposition_real_lean(self) -> None:
+        """Real Lean 4 test: depth-1 sub-lemma `s1` passes, `s2` stalls -> triggers depth-2
+        recursive decomposition (`expand_sub_slot`), proves both depth-2 children while keeping
+        proved `s1` intact, strips all markers, and passes full audit."""
+        with tempfile.TemporaryDirectory(prefix="test_depth2_decomp_") as tmp:
+            pdir = Path(tmp) / "depth2_paper"
+            src_dir = pdir / ".source"
+            src_dir.mkdir(parents=True, exist_ok=True)
+            paper = IngestedPaper(
+                paper_id="depth2_paper",
+                title="Depth-2 Decomposition Test Paper",
+                authors=["Test"],
+                source_type="text",
+                source_ref="depth2.txt",
+                arxiv_id=None,
+                arxiv_version=None,
+                source_dir=src_dir,
+                source_files=["depth2.txt"],
+                raw_text="Theorem: For all natural numbers a, b, c, (a + b) + c = c + (b + a).",
+                outline_items=[],
+                outline_markdown="",
+            )
+            plan = {
+                "paper_title": "Depth-2 Decomposition Test Paper",
+                "mathlib_queries": [],
+                "items": [{"id": "t1", "kind": "theorem", "lean_name": "depth2_demo", "depends_on": []}],
+            }
+            skeleton_lean = (
+                "```lean\n"
+                "module\n\n@[expose] public section\n\nnamespace Paper\n\n"
+                "-- <<ITEM:t1>>\n"
+                "theorem depth2_demo (a b c : Nat) : (a + b) + c = c + (b + a) := by\n"
+                "  sorry\n"
+                "-- <</ITEM:t1>>\n\n"
+                "end Paper\n```"
+            )
+            truncated_att1 = (
+                "```lean\n"
+                "theorem depth2_demo (a b c : Nat) : (a + b) + c = c + (b + a) := by\n"
+                "  have h := by",
+                "length",
+            )
+            d1_decomp = (
+                "```lean\n"
+                "-- <<SUB:s1>>\n"
+                "private theorem t1_trivial (a : Nat) : a + 0 = a := by\n"
+                "  sorry\n"
+                "-- <</SUB:s1>>\n\n"
+                "-- <<SUB:s2>>\n"
+                "private theorem t1_hard (a b c : Nat) : (a + b) + c = c + (b + a) := by\n"
+                "  sorry\n"
+                "-- <</SUB:s2>>\n\n"
+                "theorem depth2_demo (a b c : Nat) : (a + b) + c = c + (b + a) := by\n"
+                "  have _ := t1_trivial a\n"
+                "  exact t1_hard a b c\n"
+                "```"
+            )
+            s1_proof = (
+                "```lean\n"
+                "private theorem t1_trivial (a : Nat) : a + 0 = a := by\n"
+                "  omega\n"
+                "```"
+            )
+            # s2 fails twice (max_sub_iters=2) -> triggers depth-2 decomposition!
+            s2_fail = (
+                "```lean\n"
+                "private theorem t1_hard (a b c : Nat) : (a + b) + c = c + (b + a) := by\n"
+                "  exact rfl\n"
+                "```"
+            )
+            d2_decomp = (
+                "```lean\n"
+                "-- <<SUB:c1>>\n"
+                "private theorem t1_hard_step1 (a b : Nat) : a + b = b + a := by\n"
+                "  sorry\n"
+                "-- <</SUB:c1>>\n\n"
+                "-- <<SUB:c2>>\n"
+                "private theorem t1_hard_step2 (a b c : Nat) : (a + b) + c = c + (a + b) := by\n"
+                "  sorry\n"
+                "-- <</SUB:c2>>\n\n"
+                "private theorem t1_hard (a b c : Nat) : (a + b) + c = c + (b + a) := by\n"
+                "  rw [t1_hard_step2, t1_hard_step1 a b]\n"
+                "```"
+            )
+            c1_proof = (
+                "```lean\n"
+                "private theorem t1_hard_step1 (a b : Nat) : a + b = b + a := by\n"
+                "  omega\n"
+                "```"
+            )
+            c2_proof = (
+                "```lean\n"
+                "private theorem t1_hard_step2 (a b c : Nat) : (a + b) + c = c + (a + b) := by\n"
+                "  omega\n"
+                "```"
+            )
+
+            client = _ScriptedMockClient([
+                skeleton_lean,
+                truncated_att1,
+                d1_decomp,
+                s1_proof,
+                s2_fail,
+                s2_fail,
+                d2_decomp,
+                c1_proof,
+                c2_proof,
+            ])
+            ckpt = CheckpointManager(src_dir / "checkpoint.json")
+            ckpt.init_new(
+                paper_id="depth2_paper",
+                mode="staged",
+                model=client.model,
+                lib_name="Paper",
+                source_meta={},
+            )
+
+            _, final_code, audit, items, _ = run_staged_prover(
+                paper=paper,
+                project_dir=pdir,
+                lib_name="Paper",
+                client=client,
+                ckpt=ckpt,
+                resume=False,
+                force=True,
+                max_skeleton_iters=2,
+                max_item_iters=4,
+                reset_after=3,
+                decompose_after=2,
+                max_sub_iters=2,
+                skip_skeleton_audit=True,
+                precomputed_plan=plan,
+            )
+
+            self.assertTrue(audit["passed"], f"Audit failed after depth-2 decomposition: {audit}")
+            self.assertEqual(items[0]["status"], "proved")
+            self.assertNotIn("<<SUB:", final_code)
+            self.assertIn("private theorem t1_trivial", final_code)
+            self.assertIn("private theorem t1_hard_step1", final_code)
+            self.assertIn("private theorem t1_hard_step2", final_code)
+            labels = [c["progress_label"] for c in client.calls]
+            self.assertIn("t1#s2#decomp_d2", labels, f"Expected depth-2 decompose call; got {labels}")
+
 if __name__ == "__main__":
     unittest.main()

@@ -92,6 +92,8 @@ SAFE_SYMBOL_IMPORTS: dict[str, str] = {
     "ODE_solution_unique_univ": "Mathlib.Analysis.ODE.ExistUnique",
     "ODE_solution_unique_of_mem_Icc": "Mathlib.Analysis.ODE.ExistUnique",
     "IsPicardLindelof": "Mathlib.Analysis.ODE.PicardLindelof",
+    "exists_eq_forall_mem_Icc_hasDerivWithinAt₀": "Mathlib.Analysis.ODE.ExistUnique",
+    "contDiff_one_iff_deriv": "Mathlib.Analysis.Calculus.ContDiff.Deriv",
 }
 
 # Forbidden umbrella or compiler-internal imports that auto-import must NEVER touch.
@@ -271,19 +273,19 @@ MATHLIB_V436_MIGRATION_RULES: list[tuple[str, str]] = [
         "hand-craft custom `@InfSet.sInf ℕ ⟨...⟩` or `@SupSet.sSup ℕ ⟨...⟩` instances!",
     ),
     (
-        r"exists_forall_hasDerivAt|IsPicardLindelof|ODE_solution",
-        "Mathlib v4.36.0 ODE existence & uniqueness: `exists_forall_hasDerivAt` / `exists_forall_hasDerivAt_eq_and_norm_le` "
-        "do NOT exist in Mathlib v4.36.0 (Mathlib has only local `IsPicardLindelof.exists_eq_forall_mem_Icc_hasDerivWithinAt` "
-        "in `Mathlib.Analysis.ODE.ExistUnique`). For a globally `L`-Lipschitz autonomous ODE `y' = F(y)` on a finite-dimensional "
-        "Banach space `E` (such as `ℝ × ℝ`), the cleanest self-contained global proof on all of `ℝ` has TWO reliable options: "
-        "(A) **Uniform-step `IsPicardLindelof` stitching**: set fixed step `h = 1 / (4 * (L + 1))` (independent of `y₀`), "
-        "radius `r(y₀) = 2 * h * ‖F y₀‖ + 1`, bound `K(y₀) = ‖F y₀‖ + L * r(y₀)` (so `K * h ≤ r`), apply "
-        "`IsPicardLindelof.exists_eq_forall_mem_Icc_hasDerivWithinAt₀` inductively forward/backward by `Nat.rec` on overlapping "
-        "intervals of width `2h` and glue with `ODE_solution_unique_of_mem_Icc`; OR "
-        "(B) **Global Bielecki contraction** on `BoundedContinuousFunction ℝ E` via `ContractingWith.fixedPoint` "
-        "(`Mathlib.Topology.MetricSpace.Contracting`) with exponential weight `exp (-λ * |t|)` (`λ = 2 * L + 1`), "
-        "solving `y(t) = y₀ + ∫ s in 0..t, F (y s)` globally on `ℝ` in one fixed-point call without interval stitching! "
-        "Remember to `open Set Metric` when using `Icc`, `Ioo`, `closedBall`, `EqOn`.",
+        r"exists_forall_hasDerivAt|ODE\.exists_solution|IsPicardLindelof|ODE_solution|PicardLindelof",
+        "Mathlib v4.36.0 ODE existence & uniqueness: `ODE.exists_solution`, `exists_forall_hasDerivAt`, and "
+        "`exists_forall_hasDerivAt_eq_and_norm_le` do NOT exist in Mathlib v4.36.0! Mathlib only provides local "
+        "`IsPicardLindelof.exists_eq_forall_mem_Icc_hasDerivWithinAt₀` (in `Mathlib.Analysis.ODE.ExistUnique`) where "
+        "`structure IsPicardLindelof (f : ℝ → E → E) {tmin tmax : ℝ} (t₀ : Set.Icc tmin tmax) (x₀ : E) (a r L K : NNReal)` "
+        "has fields `lipschitzOnWith`, `continuousOn`, `norm_le`, `mul_max_le` (`L * max (tmax - t₀) (t₀ - tmin) ≤ a - r`). "
+        "For a globally `K`-Lipschitz autonomous ODE `y' = F(y)` on a Banach space `E` (such as `ℝ × ℝ`), split the global proof "
+        "into tiny modular helpers: (1) uniform-step local existence with fixed `h = 1 / (4 * (K + 1))`, radius `a(y₀) = 2 * h * ‖F y₀‖ + 1`, "
+        "bound `L(y₀) = ‖F y₀‖ + K * a(y₀)` (so `L * h ≤ a - 0`), giving `α` on `Icc (t₀ - h) (t₀ + h)` via `exists_eq_forall_mem_Icc_hasDerivWithinAt₀`; "
+        "(2) glue two adjacent `Icc` solutions matching at the boundary point using `hasDerivAt_iff_hasDerivWithinAt` (or `ODE_solution_unique_of_mem_Icc` on overlaps); "
+        "(3) inductively build a nested sequence `α_n` on `Icc (-(n*h)) (n*h)` with `α_{n+1} = α_n` on `Icc (-(n*h)) (n*h)` by `Nat.rec` (extending one step left and one step right); "
+        "(4) define global `X t := α_(Nat.ceil (|t| / h) + 1) t`, get `HasDerivAt X (F (X t)) t` from an open `Ioo` neighborhood, and lift to `ContDiff ℝ 1 X` via `contDiff_one_iff_deriv` "
+        "(`Mathlib.Analysis.Calculus.ContDiff.Deriv`). Remember to `open Set Metric` when using `Icc`, `Ioo`, `closedBall`, `EqOn`.",
     ),
     (
         r"Finset\.card_filter",
@@ -292,7 +294,7 @@ MATHLIB_V436_MIGRATION_RULES: list[tuple[str, str]] = [
     (
         r"LE\s+Type|OfNat\s+Type\s+0",
         "Notation pitfall (`LE Type` / `OfNat Type 0`): `ℝ≥0` requires `open scoped NNReal`; without it Lean parses `ℝ ≥ 0`. "
-        "ALWAYS write `NNReal` explicitly (imported from `Mathlib.Basic.NNReal.Basic` or `Mathlib.Data.NNReal.Defs`) instead of `ℝ≥0`.",
+        "ALWAYS write `NNReal` explicitly (imported from `Mathlib.Data.NNReal.Defs` or `Mathlib.Data.NNReal.Basic`) instead of `ℝ≥0`.",
     ),
     (
         r"HasFDerivAtFilter\.(?:fst|snd)",

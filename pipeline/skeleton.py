@@ -699,7 +699,7 @@ def splice_sub_proof(
     in_header = True
     for line in sub_candidate.splitlines():
         s = line.strip()
-        if in_header and (not s or s.startswith("--") or IMPORT_LINE_RE.match(line)):
+        if in_header and not SUB_START_RE.match(line) and (not s or s.startswith("--") or IMPORT_LINE_RE.match(line)):
             if IMPORT_LINE_RE.match(line):
                 m = re.match(r"^(?:public\s+|private\s+)?import\s+([A-Za-z0-9_.']+)\b", s)
                 if m:
@@ -741,3 +741,117 @@ def splice_sub_proof(
         + lines[target.end_line - 1 :]
     )
     return "\n".join(new_lines), extracted_mods, [], {}
+
+
+def expand_sub_slot(
+    item_block: str,
+    sub_id: str,
+    sub_decomp_snippet: str,
+    *,
+    locked_decl_name: str | None = None,
+    locked_signature_norm: str | None = None,
+) -> tuple[str | None, list[str], list[str], dict[str, list[str]], list[str]]:
+    """Expand a stalled `-- <<SUB:sub_id>> ... -- <</SUB:sub_id>>` slot in-place into
+    flattened, uniquely namespaced child `-- <<SUB:...>>` slots (depth-2 decomposition).
+
+    Returns `(updated_item_block_or_None, extracted_import_modules, issues, bad_import_suggestions, child_sub_ids)`.
+    """
+    if not sub_decomp_snippet.strip():
+        return None, [], ["LLM returned an empty sub-lemma decomposition snippet."], {}, []
+
+    issues, bad_imp_map = static_preflight_check(
+        sub_decomp_snippet, allow_sorry=True, require_module=False
+    )
+
+    extracted_mods: list[str] = []
+    body_lines: list[str] = []
+    in_header = True
+    for line in sub_decomp_snippet.splitlines():
+        s = line.strip()
+        if in_header and not SUB_START_RE.match(line) and (not s or s.startswith("--") or IMPORT_LINE_RE.match(line)):
+            if IMPORT_LINE_RE.match(line):
+                m = re.match(r"^(?:public\s+|private\s+)?import\s+([A-Za-z0-9_.']+)\b", s)
+                if m:
+                    extracted_mods.append(m.group(1))
+            elif body_lines:
+                body_lines.append(line)
+        else:
+            in_header = False
+            body_lines.append(line)
+    clean_body = "\n".join(body_lines).strip()
+
+    slots = parse_sub_slots(item_block)
+    target = next((s for s in slots if s.item_id == sub_id), None)
+    if target is None:
+        issues.append(f"Internal error: sub-lemma marker `-- <<SUB:{sub_id}>>` not found.")
+        return None, extracted_mods, issues, bad_imp_map, []
+
+    expected_name = locked_decl_name or target.decl_name
+    expected_norm = locked_signature_norm or target.signature_norm
+    cand_name, _, cand_norm = extract_any_primary_signature(clean_body)
+    if expected_name and cand_name != expected_name:
+        issues.append(
+            f"Sub-lemma decomposition signature lock violation for `{sub_id}`: expected `{expected_name}`, "
+            f"found `{cand_name or '(none)'}`."
+        )
+    elif expected_norm and cand_norm != expected_norm:
+        issues.append(
+            f"Sub-lemma decomposition signature lock violation for `{sub_id}` (`{expected_name}`): "
+            f"signature was altered.\nExpected: `{expected_norm}`\nFound:    `{cand_norm}`"
+        )
+
+    if issues:
+        return None, extracted_mods, issues, bad_imp_map, []
+
+    marked_body = ensure_sub_markers(clean_body)
+    existing_ids = {s.item_id for s in slots if s.item_id != sub_id}
+
+    # Namespace all child SUB markers under `{sub_id}__` to guarantee uniqueness inside `item_block`.
+    id_remap: dict[str, str] = {}
+    used_ids = set(existing_ids)
+    namespaced_lines: list[str] = []
+    for line in marked_body.splitlines():
+        ms = SUB_START_RE.match(line)
+        if ms:
+            raw_cid = ms.group(1)
+            base_cid = raw_cid if raw_cid.startswith(f"{sub_id}__") else f"{sub_id}__{raw_cid}"
+            cid = base_cid
+            k = 2
+            while cid in used_ids:
+                cid = f"{base_cid}_{k}"
+                k += 1
+            used_ids.add(cid)
+            id_remap[raw_cid] = cid
+            namespaced_lines.append(f"-- <<SUB:{cid}>>")
+            continue
+        me = SUB_END_RE.match(line)
+        if me:
+            raw_cid = me.group(1)
+            cid = id_remap.get(raw_cid, f"{sub_id}__{raw_cid}")
+            namespaced_lines.append(f"-- <</SUB:{cid}>>")
+            continue
+        namespaced_lines.append(line)
+
+    namespaced_body = "\n".join(namespaced_lines).strip()
+    child_slots = [s for s in parse_sub_slots(namespaced_body) if s.has_sorry]
+
+    # Reject trivial no-op decompositions that did not extract any helper lemma (unless 0 sorry!)
+    if child_slots:
+        has_helper = any(s.decl_name != expected_name for s in child_slots)
+        if not has_helper and len(child_slots) < 2:
+            return (
+                None,
+                extracted_mods,
+                [f"Sub-lemma decomposition for `{expected_name}` extracted no helper sub-lemmas."],
+                bad_imp_map,
+                [],
+            )
+
+    lines = item_block.splitlines()
+    # Replace the entire `-- <<SUB:sub_id>> ... -- <</SUB:sub_id>>` span with flattened child slots.
+    new_lines = (
+        lines[: target.start_line - 1]
+        + namespaced_body.splitlines()
+        + lines[target.end_line :]
+    )
+    return "\n".join(new_lines), extracted_mods, [], {}, [s.item_id for s in child_slots]

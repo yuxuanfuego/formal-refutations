@@ -638,6 +638,61 @@ Instead, DECOMPOSE `{decl_name}` into **2 to 6 small, clean, independent `privat
     ]
 
 
+def build_sublemma_decompose_messages(
+    paper: IngestedPaper,
+    file_code_with_decomp: str,
+    item_id: str,
+    sub_id: str,
+    sub_decl_name: str,
+    sub_block: str,
+    failed_attempts_summary: str,
+    extra_mathlib_context: str,
+    lib_name: str = "Paper",
+) -> list[dict[str, str]]:
+    """Decompose a stalled/long `-- <<SUB:...>>` sub-lemma into 2-5 tiny independent child
+    `private lemma` helpers (depth-2 recursive decomposition) while preserving sibling proofs."""
+    compact_ctx = compact_context_before_slot(file_code_with_decomp, item_id)
+    user_prompt = f"""DEPTH-2 SUB-LEMMA DECOMPOSITION for stalled/long sub-lemma `-- <<SUB:{sub_id}>>` (`{sub_decl_name}`) inside item `{item_id}` of `{lib_name}/Main.lean` (`{paper.paper_id}`).
+
+Direct proof attempts for `{sub_decl_name}` stalled or became too long (>150 lines / truncated). Do NOT write another giant monolithic proof!
+Instead, DECOMPOSE `{sub_decl_name}` into **2 to 5 tiny, self-contained `private lemma` helper subgoals** (each targetable in 15-50 lines) placed directly above `{sub_decl_name}`, plus any small `private def` / `private noncomputable def` definitions needed (camelCase, NO underscores), followed by a SHORT proof of `{sub_decl_name}` combining those helpers.
+
+### Locked Target Sub-Lemma (DO NOT MODIFY ITS NAME OR SIGNATURE!)
+```lean
+{sub_block}
+```
+
+### Why Direct Attempts on `{sub_decl_name}` Stalled / Truncated
+{failed_attempts_summary}
+
+### Local Mathlib v4.36.0 Hints (Dynamic Index)
+{extra_mathlib_context or "(Use only verified Mathlib v4.36.0 declarations.)"}
+
+### Current File & Already-Proved Sibling Context
+```lean
+{compact_ctx}
+```
+
+### Output Requirements (CRITICAL)
+1. Return ONLY a single fenced ```lean ... ``` snippet replacing `-- <<SUB:{sub_id}>>` (NO `module`, NO `namespace`, NO `-- <<ITEM:...>>` markers).
+2. Optional `import Mathlib....` lines may appear at the top (auto-hoisted as private imports).
+3. Wrap EACH child `private lemma` helper stub in explicit sub-markers:
+   ```lean
+   -- <<SUB:c1>>
+   private lemma {sub_decl_name}_step1 ... : ... := by
+     sorry
+   -- <</SUB:c1>>
+   ```
+   Prefix EVERY helper name with `{sub_decl_name}_` to avoid colliding with sibling helpers!
+4. End the snippet with the EXACT locked `{sub_decl_name}` declaration. Either prove `{sub_decl_name}` concisely from the helpers (preferred) OR wrap `{sub_decl_name}` in `-- <<SUB:main>> ... := by sorry -- <</SUB:main>>` so it is proved right after the helpers.
+5. Every helper statement MUST be mathematically TRUE, strictly simpler than `{sub_decl_name}`, and typecheck cleanly in Lean 4 v4.36.0 with `-Dwarn.sorry=false -DwarningAsError=true`.
+6. Keep the skeleton lightweight and instantaneous to typecheck (no heavy `by decide` in the skeleton; write `NNReal` explicitly instead of `ℝ≥0`)."""
+    return [
+        {"role": "system", "content": LEAN4_V436_SYSTEM_RULES},
+        {"role": "user", "content": user_prompt},
+    ]
+
+
 def build_sublemma_prove_messages(
     paper: IngestedPaper,
     file_code_with_decomp: str,
