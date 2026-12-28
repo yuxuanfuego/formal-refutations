@@ -843,5 +843,90 @@ class TestBridgeProverUnit(unittest.TestCase):
             self.assertIn("variable {G : Type*} [Group G] [DecidableEq G]", out)
             self.assertIn("def IsMulDominant", out)
 
+    def test_run_bridge_prover_repairs_lake_build_linter_warning(self) -> None:
+        import tempfile
+        from pathlib import Path
+        from unittest.mock import patch
+        from pipeline.bridge_prover import run_bridge_prover
+        from pipeline.lean_runner import BuildResult, LeanDiagnostic
+
+        long_line = "  -- " + ("a" * 105)
+        initial_code = f"""module
+
+public import Paper.Defs
+
+public section
+
+/-- Docstring for foo. -/
+theorem foo : True := by
+{long_line}
+  trivial
+"""
+        fixed_decl = """/-- Docstring for foo. -/
+theorem foo : True := by
+  -- short line
+  trivial"""
+
+        class FakeClient:
+            def __init__(self) -> None:
+                self.model = "mock-minimax-m4"
+                self.calls = 0
+
+            def chat(self, messages, **kwargs):
+                self.calls += 1
+                return {"content": f"```lean\n{fixed_decl}\n```"}
+
+            def usage_summary(self):
+                return {"total_tokens": 100}
+
+        with tempfile.TemporaryDirectory() as td:
+            pdir = Path(td)
+            (pdir / "Paper").mkdir()
+            (pdir / "Paper" / "Defs.lean").write_text("import Mathlib\n", encoding="utf-8")
+            out_path = pdir / "Paper" / "BridgeCheck.lean"
+            out_path.write_text(initial_code, encoding="utf-8")
+            google_ref = pdir / "GoogleRef.lean"
+            google_ref.write_text("theorem bar : True := trivial\n", encoding="utf-8")
+
+            def fake_lake_target(project_dir, target, **kwargs):
+                if target == "Paper.BridgeCheck":
+                    txt = out_path.read_text(encoding="utf-8")
+                    if any(len(l) > 100 for l in txt.splitlines()):
+                        return BuildResult(
+                            ok=False,
+                            returncode=1,
+                            diagnostics=[
+                                LeanDiagnostic(
+                                    file="Paper/BridgeCheck.lean",
+                                    line=9,
+                                    col=1,
+                                    severity="error",
+                                    message="This line exceeds the 100 character limit",
+                                )
+                            ],
+                            stdout="",
+                            stderr="",
+                            duration_sec=0.1,
+                        )
+                return BuildResult(ok=True, returncode=0, diagnostics=[], stdout="", stderr="", duration_sec=0.1)
+
+            fake_client = FakeClient()
+            with (
+                patch("pipeline.bridge_prover.MiniMaxClient", return_value=fake_client),
+                patch("pipeline.bridge_prover.run_lean_check_file", return_value=BuildResult(ok=True, returncode=0, diagnostics=[], stdout="", stderr="", duration_sec=0.1)),
+                patch("pipeline.bridge_prover.run_lake_build_target", side_effect=fake_lake_target),
+            ):
+                res = run_bridge_prover(
+                    project_dir=pdir,
+                    google_files=[google_ref],
+                    out_module="Paper.BridgeCheck",
+                    resume=True,
+                    skip_audit=True,
+                )
+
+            self.assertTrue(res["passed"])
+            self.assertEqual(fake_client.calls, 1)
+            self.assertIn("-- short line", out_path.read_text(encoding="utf-8"))
+
 if __name__ == "__main__":
     unittest.main()

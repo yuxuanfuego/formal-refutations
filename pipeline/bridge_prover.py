@@ -1708,7 +1708,8 @@ def run_bridge_prover(
     # Verify `lake build <out_module>` so lakefile.toml linters (longLine, flexible, warningAsError)
     # are enforced and repaired automatically even when `lake env lean` passed.
     if client_override is None:
-        for lb_round in range(1, max(2, max_lint_iters) + 2):
+        max_lb_rounds = max(5, max_lint_iters * 2)
+        for lb_round in range(1, max_lb_rounds + 2):
             b_mod = run_lake_build_target(project_dir, out_module)
             if b_mod.ok:
                 break
@@ -1716,7 +1717,7 @@ def run_bridge_prover(
                 d for d in (b_mod.diagnostics or [])
                 if str(getattr(d, "severity", "error")).lower() == "error"
             ] or (b_mod.diagnostics or [])
-            if lb_round > max(2, max_lint_iters) or not b_diags:
+            if lb_round > max_lb_rounds or not b_diags:
                 return {
                     "passed": False,
                     "compiled": False,
@@ -1748,9 +1749,9 @@ def run_bridge_prover(
                 }
             decl_name = enclosing.name
             decl_lines = current_code.splitlines()
-            decl_snippet = "\n".join(decl_lines[enclosing.start_line - 1 : enclosing.end_line])
+            prefix_code = "\n".join(decl_lines[: enclosing.start_line - 1])
             print(
-                f"      [Bridge LakeBuild Lint {lb_round}/{max(2, max_lint_iters)}] Repairing `{decl_name}` "
+                f"      [Bridge LakeBuild Lint {lb_round}/{max_lb_rounds}] Repairing `{decl_name}` "
                 f"(L{enclosing.start_line}..{enclosing.end_line}, {len(b_diags)} diag(s)) ...",
                 flush=True,
             )
@@ -1758,18 +1759,15 @@ def run_bridge_prover(
             attempts_used += 1
             rep = client.chat(
                 build_bridge_theorem_repair_messages(
-                    out_module=out_module,
-                    full_code=current_code,
-                    decl_name=decl_name,
-                    decl_snippet=decl_snippet,
-                    decl_start_line=enclosing.start_line,
-                    decl_end_line=enclosing.end_line,
+                    prefix_code=prefix_code,
+                    target_span=enclosing,
                     diagnostics_text=diag_txt,
-                    extra_mathlib_context=(
+                    mathlib_hints=(
                         "Fix ONLY the reported lakefile.toml linter/build error(s) "
                         "(e.g. wrap lines >100 chars cleanly, replace non-terminal `simp` with `simp only`, "
                         "remove unused vars) while keeping the declaration signature and proof valid."
                     ),
+                    out_module=out_module,
                     attempt=lb_round,
                 ),
                 temperature=temperature,
