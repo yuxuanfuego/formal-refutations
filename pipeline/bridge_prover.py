@@ -664,9 +664,15 @@ def build_bridge_theorem_repair_messages(
     attempt: int,
     local_context: str = "",
     upstream_context: str = "",
+    extra_instructions: str = "",
     fresh_reset: bool = False,
 ) -> list[dict[str, str]]:
     """Build focused per-theorem repair prompt for a single failing theorem in `BridgeCheck.lean`."""
+    extra_block = (
+        f"\n### Additional User / Caller Hints & API Guidance\n{extra_instructions.strip()}\n"
+        if extra_instructions.strip()
+        else ""
+    )
     hints_block = (
         f"\n### Live Local Mathlib v4.36.0 Symbol & Migration Hints\n{mathlib_hints}\n"
         if mathlib_hints.strip()
@@ -724,7 +730,7 @@ Fix ONLY `{target_span.name}` below (you may add small `private` helpers immedia
 ```text
 {_truncate_text(diagnostics_text, 4500)}
 ```
-{hints_block}
+{extra_block}{hints_block}
 {decl_section}
 {upstream_block}{local_block}
 ### Context Above `{target_span.name}` in `{out_module}` (for reference only — DO NOT repeat)
@@ -813,6 +819,7 @@ def _repair_bridge_per_theorem(
     reasoning_effort: str | None,
     local_context: str = "",
     upstream_context: str = "",
+    extra_instructions: str = "",
     max_theorem_iters: int = 5,
     max_theorems_to_fix: int = 30,
     target_only_names: set[str] | None = None,
@@ -1070,6 +1077,7 @@ def _repair_bridge_per_theorem(
                     attempt=att,
                     local_context=local_context,
                     upstream_context=upstream_context,
+                    extra_instructions=extra_instructions,
                     fresh_reset=do_fresh_reset,
                 )
                 resp = client.chat(
@@ -1538,7 +1546,7 @@ def run_bridge_prover(
                 local_context=local_context,
 
                 upstream_context=upstream_context,
-
+                extra_instructions=extra_instructions,
                 max_theorem_iters=max_theorem_iters,
             )
             current_code = st1.code
@@ -1574,7 +1582,7 @@ def run_bridge_prover(
                     local_context=local_context,
 
                     upstream_context=upstream_context,
-
+                    extra_instructions=extra_instructions,
                     max_theorem_iters=max_theorem_iters,
                     target_only_names=set(st1.stalled_names),
                     force_fresh_reset=True,

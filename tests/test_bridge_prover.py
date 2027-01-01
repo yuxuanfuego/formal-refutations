@@ -928,5 +928,27 @@ theorem foo : True := by
             self.assertEqual(fake_client.calls, 1)
             self.assertIn("-- short line", out_path.read_text(encoding="utf-8"))
 
+    def test_extra_instructions_passed_to_theorem_repair_messages(self) -> None:
+        from pipeline.bridge_prover import DeclSpan, build_bridge_theorem_repair_messages
+
+        span = DeclSpan(
+            name="foo",
+            kind="theorem",
+            start_line=1,
+            end_line=2,
+            text="theorem foo : True := by\n  sorry",
+        )
+        msgs = build_bridge_theorem_repair_messages(
+            prefix_code="",
+            target_span=span,
+            diagnostics_text="error",
+            mathlib_hints="",
+            out_module="Paper.BridgeCheck",
+            attempt=1,
+            extra_instructions="Use isMaxTropConvex_tropConvexHull directly.",
+        )
+        joined = "\n".join(m["content"] for m in msgs)
+        self.assertIn("isMaxTropConvex_tropConvexHull", joined)
+
 if __name__ == "__main__":
     unittest.main()
