@@ -1,0 +1,32 @@
+=== Paper Verification Report: arxiv_2601_10757 ===
+Title: Rank Duality of Circulant Matrices from Primitive Roots
+Mode: staged_refutation
+Model: MiniMax-M4
+Attempts: 15
+LLM Usage: {"calls": 22, "prompt_tokens": 175463, "completion_tokens": 193646, "reasoning_tokens": 169763, "total_tokens": 369109}
+Toolchain: leanprover/lean4:v4.36.0
+
+=== Compliance Audit: PASS ===
+[1/5] Config & Toolchain : OK
+[2/5] Forbidden Tokens   : OK (0 violations)
+[3/5] lake build         : OK
+[4/5] Kernel Axiom Audit : OK (checked 10 declarations)
+[5/5] Official Linter    : OK (15 linters, 0 issues)
+      - Paper.expected_witness_diagonal_rank_mod_three: ['propext', 'Classical.choice', 'Quot.sound']
+      - Paper.five_is_primitive_root_mod_twenty_three: ['propext', 'Classical.choice', 'Quot.sound']
+      - Paper.instFactPrimeOfNatNat_paper: ['propext', 'Classical.choice', 'Quot.sound']
+      - Paper.primitive_root_circulant_snf_conjecture_false: ['propext', 'Classical.choice', 'Quot.sound']
+      - Paper.twenty_three_is_odd: ['propext']
+      - Paper.twenty_three_is_prime: ['propext', 'Classical.choice', 'Quot.sound']
+      - Paper.unimodular_smith_equivalence_preserves_mod_rank: ['propext', 'Classical.choice', 'Quot.sound']
+      - Paper.witness_circulant_kernel_certificate: ['propext', 'Classical.choice', 'Quot.sound']
+      - Paper.witness_not_smith_equivalent_to_conjectured_diagonal: ['propext', 'Classical.choice', 'Quot.sound']
+      - Paper.witness_row_matches_residue_representatives: ['propext', 'Classical.choice', 'Quot.sound']
+
+=== SHA-256 Checksums ===
+69b85606e1ed936f309d141f887db1eaf9aeea8407905ee164073fa1f9a3ae2d  README.md
+600da692ff9316a76cea16e65f32e3c35686403fed5b96ce502c6ca528f2cfab  formalization.yaml
+582a63f8f9c5128067b688778c1051cf1464c3ca9d57b9325025c051c29b774a  lean-toolchain
+aa2f511ede51f6243783ed45072f9d79fa145a78cf8ca0baf645b4d06fa9151e  lakefile.toml
+3a70cb28303a116fc9fd24bbef17669941fd76c802d3a774c379b65f52d01a8e  Paper.lean
+45b4d51060c96e21c24cd71ba77ab830060b4e91716cd406daebcf739d69ff20  Paper/Main.lean

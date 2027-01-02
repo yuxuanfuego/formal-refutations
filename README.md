@@ -9,8 +9,8 @@
 [![Lean 4](https://img.shields.io/badge/Lean-4.36.0-FF4D00?style=flat-square)](templates/lean4-mathlib/lean-toolchain)
 [![Mathlib](https://img.shields.io/badge/Mathlib-Pure-141414?style=flat-square)](templates/lean4-mathlib/lakefile.toml)
 [![Python](https://img.shields.io/badge/Python-3.10%2B-141414?style=flat-square)](pyproject.toml)
-[![Refutations](https://img.shields.io/badge/Refutations-8%20Open%20Conjectures%20%2B%203%20Boundaries-FF4D00?style=flat-square)](papers/formal_papers_2026/open_conjectures/)
-[![Upstream PRs](https://img.shields.io/badge/formal--papers--2026-PR%20%2378%20%7C%20PR%20%2384-141414?style=flat-square)](https://github.com/google-deepmind/formal-papers-2026/pulls/yuxuanfuego)
+[![Refutations](https://img.shields.io/badge/Refutations-9%20Open%20Conjectures%20%2B%203%20Boundaries-FF4D00?style=flat-square)](papers/formal_papers_2026/open_conjectures/)
+[![Upstream PRs](https://img.shields.io/badge/formal--papers--2026-8%20Live%20PRs-141414?style=flat-square)](https://github.com/google-deepmind/formal-papers-2026/pulls/yuxuanfuego)
 
 **[🇬🇧 English](README.md) | [🇨🇳 简体中文](README_ZH.md)**
 
@@ -29,27 +29,29 @@
 
 ## 🔥 Key Results: Premise & Open-Conjecture Audits (`formal-papers-2026`)
 
-Building on the open formalizations in `google-deepmind/formal-papers-2026`, we currently host **11 machine-checked counterexample studies** examining unverified upstream conjectures and literal formal premises (all pure Mathlib, `0 sorry`, `0 native_decide`, standard 3 axioms, 15 official linters with `0` issues, and compiler-checked `BridgeCheck.lean` alignment) — and **we will keep adding more**:
+Building on the open formalizations in `google-deepmind/formal-papers-2026`, we currently host **12 machine-checked counterexample studies** examining unverified upstream conjectures and literal formal premises (all pure Mathlib, `0 sorry`, `0 native_decide`, standard 3 axioms, 15 official linters with `0` issues, and compiler-checked `BridgeCheck.lean` alignment) — and **we will keep adding more**:
 
-- 💥 **8 unproved open conjectures & branch-transition claims across 8 distinct mathematical fields — all 8/8 100% autonomous by MiniMax-M4 (0 hand-written Lean proof lines across `Main.lean` & `BridgeCheck.lean`)** → [`papers/formal_papers_2026/open_conjectures/`](papers/formal_papers_2026/open_conjectures/)
-- 🔍 **3 minimum-order witnesses for literal hypothesis/convention boundaries — also 3/3 100% autonomous by MiniMax-M4 (all 11/11 counterexample studies in the repo have 0 hand-written Lean proof lines)** → [`papers/formal_papers_2026/premise_and_errata/`](papers/formal_papers_2026/premise_and_errata/) (`arXiv:2606.16571v2`, `arXiv:2603.05809v1`, `arXiv:2609.06531v1`)
-- 🚀 **Upstream contributions**: [`google-deepmind/formal-papers-2026` PR #78](https://github.com/google-deepmind/formal-papers-2026/pull/78) (`2601.19775`), [PR #84](https://github.com/google-deepmind/formal-papers-2026/pull/84) (`2610.33653`), plus 6 reference submissions to `RSI-Labs/The-Last-Math-Competition` (`#1354`–`#1359`)
+- 💥 **9 unproved open conjectures & branch-transition claims across 9 distinct mathematical fields — all 9/9 100% autonomous by MiniMax-M4 (0 hand-written Lean proof lines across `Main.lean` & `BridgeCheck.lean`)** → [`papers/formal_papers_2026/open_conjectures/`](papers/formal_papers_2026/open_conjectures/)
+- 🔍 **3 minimum-order witnesses for literal hypothesis/convention boundaries — also 3/3 100% autonomous by MiniMax-M4 (all 12/12 counterexample studies in the repo have 0 hand-written Lean proof lines)** → [`papers/formal_papers_2026/premise_and_errata/`](papers/formal_papers_2026/premise_and_errata/) (`arXiv:2606.16571v2`, `arXiv:2603.05809v1`, `arXiv:2609.06531v1`)
+- 🚀 **Upstream contributions**: 8 live CI-green [`google-deepmind/formal-papers-2026`](https://github.com/google-deepmind/formal-papers-2026/pulls/yuxuanfuego) PRs ([PR #78](https://github.com/google-deepmind/formal-papers-2026/pull/78), [PR #84](https://github.com/google-deepmind/formal-papers-2026/pull/84), [PR #97](https://github.com/google-deepmind/formal-papers-2026/pull/97)–[#100](https://github.com/google-deepmind/formal-papers-2026/pull/100), [PR #117](https://github.com/google-deepmind/formal-papers-2026/pull/117), [PR #118](https://github.com/google-deepmind/formal-papers-2026/pull/118)), plus 6 reference submissions to `RSI-Labs/The-Last-Math-Competition` (`#1354`–`#1359`)
 
 | Paper | Field | Open Claim Tested | Explicit Lean 4 Witness | Automation | Upstream PR |
 |---|---|---|---|---|---|
+| [`arXiv:2601.10757v1`](papers/formal_papers_2026/open_conjectures/arxiv_2601_10757/) | Number Theory / Linear Algebra | Section 7 SNF Conjecture (`smithNormalFormConjecture`) | Minimal prime $p=23, g=5$ ($h^-(\mathbb{Q}(\zeta_{23}))=3$): $\operatorname{rank}_{\mathbb{F}_3}(T_{23})\le 11 < 12$ (SNF factor $69=3\cdot 23$) | **100% Autonomous** | Standalone + Bridge |
 | [`arXiv:2610.33653v1`](papers/formal_papers_2026/open_conjectures/arxiv_2610_33653/) | Real Analysis | Conjecture 1.3 (2006/2026: $N = N^*$) | $(a,b)=(\tfrac{17}{8},\tfrac{1}{8})$, $x_i=r_i^{16}$, $r=(10064,10000,9936)$ ($N \le 2 < 3 = N^*$) | **100% Autonomous** | [PR #84](https://github.com/google-deepmind/formal-papers-2026/pull/84) |
-| [`arXiv:2602.09073v1`](papers/formal_papers_2026/open_conjectures/arxiv_2602_09073/) | Finite Group Theory | All 3 Section 6 Questions ($4 \mid S$, $4n \mid S$, all-even parity) | $\mathrm{Dic}_{12}$ (`QuaternionGroup 3`), $m=4$: $S=126$ ($4 \nmid 126, 12 \nmid 126$) & $S+D+B=\binom{12}{4}=495$ (odd) | **100% Autonomous** | Standalone + Bridge |
-| [`arXiv:2605.01695v1`](papers/formal_papers_2026/open_conjectures/arxiv_2605_01695/) | Dynamical Systems / ODEs | All 3 Open Conjectures (Conj 7.1, Conj 7.2, Q6.2 Lyapunov) | Frozen-$\pi$ dilution ($N=23, \delta=\tfrac{1}{11}, \kappa=1, m=\tfrac{1}{11}$): $v(t) \in [\tfrac{1}{253}, 1]$, $x(t) \to +\infty$, $\kappa_c \le \tfrac{1}{11} < 1$ | **100% Autonomous** | Standalone + Bridge |
-| [`arXiv:2603.28179v2`](papers/formal_papers_2026/open_conjectures/arxiv_2603_28179/) | Energy Minimization | Even-$k$ symmetric transition ($q_6 \approx 1.1556$) | $k=6, q=\tfrac{29}{25}=1.16$, asymmetric $(0,0,0,\tfrac{3}{4},1,1)$ beats $6+9/e$ (2,048-box `Nat`/`Int` tree cert) | **100% Autonomous** | Standalone + Bridge |
-| [`arXiv:2610.11596v1`](papers/formal_papers_2026/open_conjectures/arxiv_2610_11596/) | Metric Geometry | Conjecture 4.1 ($\lvert X\rvert \in \{1,2,4\}$) | 64-point XOR metric $d(i,j)=100+(i\oplus j)$ ($\lvert C(X)\rvert=64$, $CG_X=K_{64}$) | **100% Autonomous** | Standalone + Bridge |
-| [`arXiv:2610.08599v1`](papers/formal_papers_2026/open_conjectures/arxiv_2610_08599/) | Spectral Graph Theory | Conjecture 5.5 ($\mathrm{mult}_{D^Q} \le \nabla$) | 8-vertex threshold $\mathcal{C}$-graph $C(1,\dots,1)$ ($\theta=8$: $\mathrm{mult}\ge 2 > 1=\nabla$) | **100% Autonomous** | Standalone + Bridge |
-| [`arXiv:2602.24095v1`](papers/formal_papers_2026/open_conjectures/arxiv_2602_24095/) | Tropical Geometry | Question 4.1 ($\varepsilon$-thickening convexity) | Universal 2-point `Fin 4` family $T=\{0, H+\tfrac{\varepsilon}{2}e_{02}\}$ refuting Parts 1 & 2 $\forall \varepsilon \in (0,1)$ | **100% Autonomous** | Standalone + Bridge |
+| [`arXiv:2602.09073v1`](papers/formal_papers_2026/open_conjectures/arxiv_2602_09073/) | Finite Group Theory | All 3 Section 6 Questions ($4 \mid S$, $4n \mid S$, all-even parity) | $\mathrm{Dic}_{12}$ (`QuaternionGroup 3`), $m=4$: $S=126$ ($4 \nmid 126, 12 \nmid 126$) & $S+D+B=\binom{12}{4}=495$ (odd) | **100% Autonomous** | [PR #99](https://github.com/google-deepmind/formal-papers-2026/pull/99) |
+| [`arXiv:2605.01695v1`](papers/formal_papers_2026/open_conjectures/arxiv_2605_01695/) | Dynamical Systems / ODEs | All 3 Open Conjectures (Conj 7.1, Conj 7.2, Q6.2 Lyapunov) | Frozen-$\pi$ dilution ($N=23, \delta=\tfrac{1}{11}, \kappa=1, m=\tfrac{1}{11}$): $v(t) \in [\tfrac{1}{253}, 1]$, $x(t) \to +\infty$, $\kappa_c \le \tfrac{1}{11} < 1$ | **100% Autonomous** | [PR #100](https://github.com/google-deepmind/formal-papers-2026/pull/100) |
+| [`arXiv:2603.28179v2`](papers/formal_papers_2026/open_conjectures/arxiv_2603_28179/) | Energy Minimization | Even-$k$ symmetric transition ($q_6 \approx 1.1556$) | $k=6, q=\tfrac{29}{25}=1.16$, asymmetric $(0,0,0,\tfrac{3}{4},1,1)$ beats $6+9/e$ (2,048-box `Nat`/`Int` tree cert) | **100% Autonomous** | [PR #98](https://github.com/google-deepmind/formal-papers-2026/pull/98) |
+| [`arXiv:2610.11596v1`](papers/formal_papers_2026/open_conjectures/arxiv_2610_11596/) | Metric Geometry | Conjecture 4.1 ($\lvert X\rvert \in \{1,2,4\}$) | 64-point XOR metric $d(i,j)=100+(i\oplus j)$ ($\lvert C(X)\rvert=64$, $CG_X=K_{64}$) | **100% Autonomous** | [PR #97](https://github.com/google-deepmind/formal-papers-2026/pull/97) |
+| [`arXiv:2610.08599v1`](papers/formal_papers_2026/open_conjectures/arxiv_2610_08599/) | Spectral Graph Theory | Conjecture 5.5 ($\mathrm{mult}_{D^Q} \le \nabla$) | 8-vertex threshold $\mathcal{C}$-graph $C(1,\dots,1)$ ($\theta=8$: $\mathrm{mult}\ge 2 > 1=\nabla$) | **100% Autonomous** | [PR #117](https://github.com/google-deepmind/formal-papers-2026/pull/117) |
+| [`arXiv:2602.24095v1`](papers/formal_papers_2026/open_conjectures/arxiv_2602_24095/) | Tropical Geometry | Question 4.1 ($\varepsilon$-thickening convexity) | Universal 2-point `Fin 4` family $T=\{0, H+\tfrac{\varepsilon}{2}e_{02}\}$ refuting Parts 1 & 2 $\forall \varepsilon \in (0,1)$ | **100% Autonomous** | [PR #118](https://github.com/google-deepmind/formal-papers-2026/pull/118) |
+| [`arXiv:2601.10757v1`](papers/formal_papers_2026/open_conjectures/arxiv_2601_10757/) | Number Theory / Linear Algebra | 2 modules · 456 lines · 17 decls | **100% MiniMax-M4 autonomous end-to-end (incl. `BridgeCheck`)**: minimal counterexample prime $p=23, g=5$ (driven by $h^-(\mathbb{Q}(\zeta_{23}))=3$, invariant factor $69$) proved via explicit 11-vector $\mathbb{F}_3$-kernel certificate ($\operatorname{rank}_{\mathbb{F}_3}(T_{23})\le 11 < 12$) + verbatim pure-Mathlib `BridgeCheck` refuting `smithNormalFormConjecture` |
 | [`arXiv:2601.19775v1`](papers/formal_papers_2026/open_conjectures/arxiv_2601_19775/) | Combinatorics | Section 4 conjecture (`LargeMinFortMarginalObsConjecture`) | 28-vertex connected `G28` ($\underline{f}=4, \gamma_P=3, \mathrm{maxObs}=[0,19,22,28], \mathrm{MObs}(2)=3<4$) | **100% Autonomous** | [PR #78](https://github.com/google-deepmind/formal-papers-2026/pull/78) |
 
 > [!IMPORTANT]
 > 💡 **Scope & Human-in-the-Loop**: Each counterexample tests the **literal formalized statement and its unverified upstream assumptions**, not the broader value of a manuscript. Finite witnesses typically point to an unverified open conjecture, an unstated side condition, or a definitional convention mismatch — precisely the kind of upstream detail that merits **human mathematical review** rather than a purely automated machine judgment.
 
-Below we spotlight two representative case studies (**`arXiv:2610.33653v1`** and **`arXiv:2601.19775v1`**). All 18 verified projects (11 counterexample studies + 7 pure-Mathlib forward formalizations) are cataloged in [Verified Benchmarks](#-verified-benchmarks).
+Below we spotlight two representative case studies (**`arXiv:2610.33653v1`** and **`arXiv:2601.19775v1`**). All 19 verified projects (12 counterexample studies + 7 pure-Mathlib forward formalizations) are cataloged in [Verified Benchmarks](#-verified-benchmarks).
 
 ### 🎯 Spotlight 1: `arXiv:2610.33653v1` (2006/2026 Arrangement Conjecture — 100% Autonomous · [PR #84](https://github.com/google-deepmind/formal-papers-2026/pull/84))
 
@@ -155,9 +157,9 @@ python -m pipeline tlmc solve --conjecture-id 00000009493 --github-id <your_gith
 
 🔄 *This catalog is continuously updated as new papers are audited.* Every project below passes `scripts/audit_lean.py` (`KernelCheck=OK`, `0 sorry`, standard 3 axioms, 15 official linters `0` issues) and `scripts/validate_formalization_yaml.py --all`. Full provenance is logged in each project's `formalization.yaml`.
 
-### 🧭 1. Benchmarks Against Google `formal-papers-2026` (`papers/formal_papers_2026/` — 15 Papers)
+### 🧭 1. Benchmarks Against Google `formal-papers-2026` (`papers/formal_papers_2026/` — 16 Papers)
 
-#### 💥 Unproved Open Conjectures (`papers/formal_papers_2026/open_conjectures/` — 8 Papers)
+#### 💥 Unproved Open Conjectures (`papers/formal_papers_2026/open_conjectures/` — 9 Papers)
 
 Open conjectures recorded as explicit conditional hypotheses in `google-deepmind/formal-papers-2026`, where our dual-track search produced concrete finite witnesses with verbatim compiler-checked `BridgeCheck` alignment for human review:
 

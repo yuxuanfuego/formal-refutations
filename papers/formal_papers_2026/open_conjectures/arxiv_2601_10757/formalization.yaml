@@ -1,0 +1,44 @@
+# Machine-stamped formalization metadata (inspired by formal-papers formalization.yaml v0.4)
+version: "v0.4"
+
+project:
+  name: "arxiv_2601_10757"
+  library: "Paper"
+  toolchain: "leanprover/lean4:v4.36.0"
+  description: "Dual-track formal refutation (unproved_premise): disproved `Generalizations and further directions, subsection “Smith normal forms: small-p computations”`. The witness p=23, g=5 satisfies the hypotheses: 23 is an odd prime and 5 has order 22 modulo 23. The generated row is exactly the successive positive representatives of 5^j modulo 23, and the circulant construction uses right cyclic shifts as specified. Independently of the reported exact SNF, reduction modulo 3 has rank 11, whereas the conjectured SNF would have twelve diagonal entries nonzero modulo 3 and hence rank 12; this rank computation is a direct Gaussian-elimination check and is consistent with the reported factor 69=3·23. The scripts also include positive exact-SNF baselines and negative nonprimitive/rank baselines, with no inverted condition or omitted witness hypothesis apparent."
+
+sources:
+  - title: "Rank Duality of Circulant Matrices from Primitive Roots"
+    type: "arxiv"
+    ref: "https://arxiv.org/abs/2601.10757v1"
+    arxiv_id: "2601.10757"
+    arxiv_version: "v1"
+    authors:
+      - "Kenichi Takemura"
+
+automation:
+  pipeline: "formal-refutations/pipeline/verify_paper.py"
+  mode: "staged_refutation"
+  timestamp_utc: "2027-01-02T13:11:46Z"
+  methods:
+    - method: "autonomous"
+      models:
+        - "MiniMax-M4"
+
+status:
+  audit_passed: true
+  sorry_count: 0
+  checked_declarations: 10
+  staged_items_proved: 7
+  staged_items_total: 7
+  axioms:
+    - "Classical.choice"
+    - "Quot.sound"
+    - "propext"
+
+fidelity:
+  overall_verdict: "minor_notes"
+  summary: "The Lean formalization faithfully captures the paper's principal refutation: the universally quantified Smith-equivalence conjecture is false, with the valid witness p=23, g=5 and a decisive mod-3 rank obstruction. The only minor scope issues are that positiveResidue is defined on [0,p) rather than [1,p-1] globally, and the reported exact SNF containing 69 is not itself formalized; neither issue changes the refuted theorem because primitive-root powers are nonzero and the rank obstruction suffices."
+
+review:
+  status: "agent-reviewed"

@@ -1,0 +1,758 @@
+{
+  "paper": {
+    "paper_id": "arxiv_2601_10757",
+    "title": "Rank Duality of Circulant Matrices from Primitive Roots",
+    "authors": [
+      "Kenichi Takemura"
+    ],
+    "source_type": "arxiv",
+    "source_ref": "https://arxiv.org/abs/2601.10757v1",
+    "arxiv_id": "2601.10757",
+    "arxiv_version": "v1",
+    "source_files": [
+      "main.tex"
+    ],
+    "char_count": 21735,
+    "outline_count": 20
+  },
+  "mode": "staged_refutation",
+  "model": "MiniMax-M4",
+  "passed": true,
+  "converged_iteration": 15,
+  "items": [
+    {
+      "id": "lem_2",
+      "decl_name": "five_is_primitive_root_mod_twenty_three",
+      "signature_norm": "theorem five_is_primitive_root_mod_twenty_three : orderOf (5 : ZMod 23) = 22",
+      "status": "proved",
+      "attempts": 2,
+      "duration_sec": 118.35,
+      "tokens": 25839,
+      "last_error": null
+    },
+    {
+      "id": "lem_3",
+      "decl_name": "witness_row_matches_residue_representatives",
+      "signature_norm": "theorem witness_row_matches_residue_representatives : witnessRow = fun j : Fin 22 => positiveResidue 23 (5 ^ j.val)",
+      "status": "proved",
+      "attempts": 2,
+      "duration_sec": 123.63,
+      "tokens": 25747,
+      "last_error": null
+    },
+    {
+      "id": "lem_4",
+      "decl_name": "unimodular_smith_equivalence_preserves_mod_rank",
+      "signature_norm": "theorem unimodular_smith_equivalence_preserves_mod_rank {n : ℕ} (A B : Matrix (Fin n) (Fin n) ℤ) (_h : smithEquivalent A B) : (modThree A).rank = (modThree B).rank",
+      "status": "proved",
+      "attempts": 1,
+      "duration_sec": 100.0,
+      "tokens": 18801,
+      "last_error": null
+    },
+    {
+      "id": "lem_5",
+      "decl_name": "expected_witness_diagonal_rank_mod_three",
+      "signature_norm": "theorem expected_witness_diagonal_rank_mod_three : (modThree (conjecturedDiagonal 23)).rank = 12",
+      "status": "proved",
+      "attempts": 3,
+      "duration_sec": 165.55,
+      "tokens": 34149,
+      "last_error": null
+    },
+    {
+      "id": "lem_6",
+      "decl_name": "witness_circulant_kernel_certificate",
+      "signature_norm": "theorem witness_circulant_kernel_certificate : (∃ v : Fin 11 → Fin 22 → ZMod 3, LinearIndependent (ZMod 3) v ∧ ∀ i, (modThree witnessCirculant).mulVec (v i) = 0) ∧ (modThree witnessCirculant).rank ≤ 11",
+      "status": "proved",
+      "attempts": 5,
+      "duration_sec": 1058.95,
+      "tokens": 91215,
+      "last_error": null
+    },
+    {
+      "id": "lem_7",
+      "decl_name": "witness_not_smith_equivalent_to_conjectured_diagonal",
+      "signature_norm": "theorem witness_not_smith_equivalent_to_conjectured_diagonal : ¬ smithEquivalent witnessCirculant (conjecturedDiagonal 23)",
+      "status": "proved",
+      "attempts": 1,
+      "duration_sec": 9.7,
+      "tokens": 13631,
+      "last_error": null
+    },
+    {
+      "id": "lem_8",
+      "decl_name": "primitive_root_circulant_snf_conjecture_false",
+      "signature_norm": "theorem primitive_root_circulant_snf_conjecture_false : ¬ primitiveRootCirculantSNFConjecture",
+      "status": "proved",
+      "attempts": 1,
+      "duration_sec": 20.79,
+      "tokens": 14544,
+      "last_error": null
+    }
+  ],
+  "iterations": [],
+  "usage": {
+    "calls": 22,
+    "prompt_tokens": 175463,
+    "completion_tokens": 193646,
+    "reasoning_tokens": 169763,
+    "total_tokens": 369109
+  },
+  "plan": {
+    "paper_title": "Rank Duality of Circulant Matrices from Primitive Roots [Refutation: Primitive-root circulant at p=23 has an invariant factor 69]",
+    "paper_summary": "Dual-track formal refutation (unproved_premise): disproved `Generalizations and further directions, subsection “Smith normal forms: small-p computations”`. The witness p=23, g=5 satisfies the hypotheses: 23 is an odd prime and 5 has order 22 modulo 23. The generated row is exactly the successive positive representatives of 5^j modulo 23, and the circulant construction uses right cyclic shifts as specified. Independently of the reported exact SNF, reduction modulo 3 has rank 11, whereas the conjectured SNF would have twelve diagonal entries nonzero modulo 3 and hence rank 12; this rank computation is a direct Gaussian-elimination check and is consistent with the reported factor 69=3·23. The scripts also include positive exact-SNF baselines and negative nonprimitive/rank baselines, with no inverted condition or omitted witness hypothesis apparent.",
+    "verdict": "Disproved",
+    "dual_track_trigger": "unproved_premise",
+    "downstream_refuted": false,
+    "witness_summary": "Take p=23 and primitive root g=5. The first row is [1,5,2,10,4,20,8,17,16,11,9,22,18,21,13,19,3,15,6,7,12,14], and T_23 is its 22×22 right-shift circulant. The executed exact computation reports SNF(T_23)=diag(1,23,23,23,23,23,23,23,23,23,23,69,0,0,0,0,0,0,0,0,0,0), not diag(1, followed by eleven copies of 23, followed by ten zeros). As an independent decisive certificate, rank over F_3 is 11 rather than the conjectured rank 12.",
+    "mathlib_queries": [
+      "ZMod",
+      "orderOf",
+      "Matrix.diagonal",
+      "Matrix.mulVec",
+      "Matrix.det",
+      "Matrix.rank",
+      "LinearMap.ker",
+      "LinearIndependent",
+      "finrank_range_add_finrank_ker",
+      "Matrix.rank_mul_eq_left_of_isUnit_det",
+      "Int.isUnit_iff",
+      "Polynomial.X"
+    ],
+    "items": [
+      {
+        "id": "lem_1",
+        "kind": "proposition",
+        "lean_name": "primitive_root_circulant_definitions",
+        "informal_statement": "Define positive residue representatives, the right-shift circulant T_p, the conjectured diagonal D_p, primitive-root hypothesis, and integer unimodular Smith equivalence.",
+        "depends_on": []
+      },
+      {
+        "id": "lem_2",
+        "kind": "lemma",
+        "lean_name": "five_is_primitive_root_mod_twenty_three",
+        "informal_statement": "The element 5 in ZMod 23 has multiplicative order 22.",
+        "depends_on": [
+          "lem_1"
+        ]
+      },
+      {
+        "id": "lem_3",
+        "kind": "lemma",
+        "lean_name": "witness_row_matches_residue_representatives",
+        "informal_statement": "For p=23 and g=5, the explicit 22-entry witness row equals the positive representatives of 5^j modulo 23 for 0≤j<22.",
+        "depends_on": [
+          "lem_1",
+          "lem_2"
+        ]
+      },
+      {
+        "id": "lem_4",
+        "kind": "lemma",
+        "lean_name": "unimodular_smith_equivalence_preserves_mod_rank",
+        "informal_statement": "If U and V are integer matrices with unit determinants and U*A*V=D, then A and D have equal rank after reduction modulo 3.",
+        "depends_on": [
+          "lem_1"
+        ]
+      },
+      {
+        "id": "lem_5",
+        "kind": "lemma",
+        "lean_name": "expected_witness_diagonal_rank_mod_three",
+        "informal_statement": "The conjectured 22×22 diagonal for p=23 has rank 12 over ZMod 3.",
+        "depends_on": [
+          "lem_1"
+        ]
+      },
+      {
+        "id": "lem_6",
+        "kind": "lemma",
+        "lean_name": "witness_circulant_kernel_certificate",
+        "informal_statement": "The reduction of T_23 modulo 3 annihilates an explicit linearly independent family of eleven vectors, and therefore has rank at most 11.",
+        "depends_on": [
+          "lem_3"
+        ]
+      },
+      {
+        "id": "lem_7",
+        "kind": "theorem",
+        "lean_name": "witness_not_smith_equivalent_to_conjectured_diagonal",
+        "informal_statement": "The p=23, g=5 circulant is not integer-unimodularly equivalent to the conjectured diagonal.",
+        "depends_on": [
+          "lem_4",
+          "lem_5",
+          "lem_6"
+        ]
+      },
+      {
+        "id": "lem_8",
+        "kind": "theorem",
+        "lean_name": "primitive_root_circulant_snf_conjecture_false",
+        "informal_statement": "The universally quantified conjectured Smith normal form for primitive-root circulants is false.",
+        "depends_on": [
+          "lem_2",
+          "lem_3",
+          "lem_7"
+        ]
+      }
+    ],
+    "formalization_strategy": "Define the circulant and expected diagonal directly over Int, and define Smith equivalence as the existence of square integer matrices U,V with unit determinants and U*T*V=D. Freeze the explicit p=23, g=5 row and prove its primitive-root property using orderOf in ZMod 23. Rather than formalizing the full SNF algorithm, refute equivalence through reduction modulo 3: prove that unimodular integer factors reduce to invertible matrices over ZMod 3, so Smith equivalence preserves matrix rank. Prove the expected diagonal has rank 12 over ZMod 3, while the explicit circulant has rank at most 11 using a frozen, source-visible kernel certificate—preferably a degree-11 polynomial kernel generator and its ten cyclic shifts, with multiplication, vanishing, and independence checked by finite algebraic certificates. Contradict these ranks to rule out the claimed Smith equivalence, then package the witness as negation of the universally quantified claim. Finite witness checks may use ordinary kernel reduction or norm_num, but not native_decide or bv_decide."
+  },
+  "audit": {
+    "project_dir": "papers/formal_papers_2026/open_conjectures/arxiv_2601_10757",
+    "config": {
+      "ok": true,
+      "config_file": "lakefile.toml",
+      "toolchain": "leanprover/lean4:v4.36.0",
+      "errors": []
+    },
+    "static_scan": {
+      "ok": true,
+      "violations": []
+    },
+    "lake_build": {
+      "ok": true,
+      "skipped": true
+    },
+    "axiom_audit": {
+      "ok": true,
+      "checked_count": 10,
+      "disallowed": {},
+      "results": {
+        "Paper.witness_circulant_kernel_certificate": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "Paper.twenty_three_is_odd": [
+          "propext"
+        ],
+        "Paper.primitive_root_circulant_snf_conjecture_false": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "Paper.witness_row_matches_residue_representatives": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "Paper.instFactPrimeOfNatNat_paper": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "Paper.unimodular_smith_equivalence_preserves_mod_rank": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "Paper.five_is_primitive_root_mod_twenty_three": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "Paper.twenty_three_is_prime": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "Paper.witness_not_smith_equivalent_to_conjectured_diagonal": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "Paper.expected_witness_diagonal_rank_mod_three": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ]
+      },
+      "kernel_hygiene_ok": true,
+      "kernel_issues": [],
+      "disproof_junk_uses": [],
+      "nonvacuity_witnesses": [
+        "Paper.expected_witness_diagonal_rank_mod_three",
+        "Paper.witnessCirculant",
+        "Paper.witnessRow",
+        "Paper.witness_circulant_kernel_certificate",
+        "Paper.witness_not_smith_equivalent_to_conjectured_diagonal",
+        "Paper.witness_row_matches_residue_representatives"
+      ],
+      "note": null
+    },
+    "linter_audit": {
+      "ok": true,
+      "skipped": false,
+      "checked_decls": 49,
+      "linters_run": 15,
+      "issues": []
+    },
+    "submission": null,
+    "passed": true
+  },
+  "alignment": {
+    "overall_verdict": "minor_notes",
+    "misformalization_detected": false,
+    "nonvacuity_checked": "verified",
+    "junk_value_risk": "none",
+    "summary": "The Lean formalization faithfully captures the paper's principal refutation: the universally quantified Smith-equivalence conjecture is false, with the valid witness p=23, g=5 and a decisive mod-3 rank obstruction. The only minor scope issues are that positiveResidue is defined on [0,p) rather than [1,p-1] globally, and the reported exact SNF containing 69 is not itself formalized; neither issue changes the refuted theorem because primitive-root powers are nonzero and the rank obstruction suffices.",
+    "discrepancies": [
+      {
+        "paper_item": "Exact definition of the row entries a_j",
+        "lean_declaration": "Paper.positiveResidue",
+        "severity": "minor",
+        "paper_claim": "Each a_j is the representative in {1,2,...,p-1} of g^j modulo p.",
+        "blind_lean_meaning": "positiveResidue p x is the integer cast of x % p, hence lies in {0,1,...,p-1} when p>0.",
+        "explanation": "This differs at residue 0, but every exponent g^j used under the conjecture is nonzero modulo the odd prime p because orderOf (g : ZMod p) = p-1 excludes g ≡ 0. Thus the Lean row agrees with the paper's positive representatives on every input relevant to the theorem. The p=0 and p=1 totalizations are also excluded by Nat.Prime p and Odd p."
+      },
+      {
+        "paper_item": "Verified exact counterexample SNF",
+        "lean_declaration": "Paper.witness_not_smith_equivalent_to_conjectured_diagonal",
+        "severity": "minor",
+        "paper_claim": "SNF(T_23)=diag(1,23,23,23,23,23,23,23,23,23,23,69,0,0,0,0,0,0,0,0,0,0).",
+        "blind_lean_meaning": "The Lean theorem proves only that witnessCirculant is not Smith-equivalent to conjecturedDiagonal 23; it does not prove the exact SNF or the presence of the invariant factor 69.",
+        "explanation": "The exact-SNF computation is not formalized, but it is not needed for the paper's stated refutation goal. The mod-3 rank obstruction proves the required non-equivalence, so this is a minor omission of supplementary witness information rather than a change to the main theorem."
+      },
+      {
+        "paper_item": "Independent rank certificate",
+        "lean_declaration": "Paper.witness_circulant_kernel_certificate",
+        "severity": "none",
+        "paper_claim": "The explicit circulant has rank 11 over F_3, rather than the conjectured rank 12.",
+        "blind_lean_meaning": "The theorem gives eleven linearly independent kernel vectors and concludes rank at most 11.",
+        "explanation": "The public statement does not establish the lower bound rank ≥ 11, but rank ≤ 11 is sufficient to contradict the expected rank 12 and prove non-Smith-equivalence. This weaker auxiliary conclusion does not weaken the main refutation."
+      }
+    ],
+    "entries": [
+      {
+        "paper_item": "Circulant construction",
+        "paper_quote": "Define T_p = circ(a_0,a_1,…,a_{p−2}) as the (p−1)×(p−1) integer circulant matrix whose first row is (a_0,a_1,…,a_{p−2}) and whose subsequent rows are right cyclic shifts.",
+        "lean_declaration": "Paper.rightShiftCirculant",
+        "hypotheses_match": "exact",
+        "conclusion_match": "exact",
+        "status": "aligned",
+        "notes": "The entry formula row ((j+n-i) mod n) gives the first row unchanged and each subsequent row as a right cyclic shift. The n=0 fallback is irrelevant to the theorem's odd-prime domain."
+      },
+      {
+        "paper_item": "Conjectured Smith diagonal",
+        "paper_quote": "one is 1 and the remaining (p−1)/2 invariant factors are all equal to p; the remaining (p−3)/2 diagonal entries are zero",
+        "lean_declaration": "Paper.conjecturedDiagonal",
+        "hypotheses_match": "exact",
+        "conclusion_match": "exact",
+        "status": "aligned",
+        "notes": "For odd p=2k+1, the nonzero indices are 0 through k, with index 0 equal to 1 and indices 1 through k equal to p. This gives exactly k=(p−1)/2 copies of p and k−1=(p−3)/2 zeros."
+      },
+      {
+        "paper_item": "Generated primitive-root row",
+        "paper_quote": "Define a_j to be the representative in {1,2,…,p−1} of the residue g^j modulo p, for j = 0,1,…,p−2.",
+        "lean_declaration": "Paper.primitiveRootCirculant",
+        "hypotheses_match": "exact",
+        "conclusion_match": "exact",
+        "status": "minor_note",
+        "notes": "The matrix definition itself is total and does not bundle primality or primitivity, but those conditions are imposed in the conjecture. Its use of the [0,p) remainder agrees with the paper on the relevant primitive-root powers because none is zero."
+      },
+      {
+        "paper_item": "Smith-normal-form equivalence",
+        "paper_quote": "the diagonal integer matrix obtained from T_p by unimodular integer row and column operations",
+        "lean_declaration": "Paper.smithEquivalent",
+        "hypotheses_match": "exact",
+        "conclusion_match": "exact",
+        "status": "aligned",
+        "notes": "Existence of integer U,V with unit determinants and U*A*V=B is the standard unimodular equivalence relation. No junk-value behavior affects the positive dimensions used."
+      },
+      {
+        "paper_item": "Primitive-root hypothesis",
+        "paper_quote": "let g be a primitive root modulo p, meaning a generator of the multiplicative group F_p^×",
+        "lean_declaration": "Paper.primitiveRootCirculantSNFConjecture",
+        "hypotheses_match": "exact",
+        "conclusion_match": "exact",
+        "status": "aligned",
+        "notes": "For prime p, orderOf (g : ZMod p)=p−1 is equivalent to g being a generator of the nonzero residue classes. The lack of an explicit g<p bound is harmless because the coercion depends only on the residue class, and the order equality excludes zero."
+      },
+      {
+        "paper_item": "Witness primality and oddness",
+        "paper_quote": "Take p=23 and primitive root g=5.",
+        "lean_declaration": "Paper.twenty_three_is_prime",
+        "hypotheses_match": "exact",
+        "conclusion_match": "exact",
+        "status": "aligned",
+        "notes": "Together with Paper.twenty_three_is_odd, this verifies the numerical hypotheses on p."
+      },
+      {
+        "paper_item": "Witness primitive-root property",
+        "paper_quote": "23 is an odd prime and 5 has order 22 modulo 23.",
+        "lean_declaration": "Paper.five_is_primitive_root_mod_twenty_three",
+        "hypotheses_match": "exact",
+        "conclusion_match": "exact",
+        "status": "aligned",
+        "notes": "The order equality is exactly the needed primitive-root certificate in ZMod 23."
+      },
+      {
+        "paper_item": "Explicit witness row",
+        "paper_quote": "The first row is [1,5,2,10,4,20,8,17,16,11,9,22,18,21,13,19,3,15,6,7,12,14].",
+        "lean_declaration": "Paper.witness_row_matches_residue_representatives",
+        "hypotheses_match": "exact",
+        "conclusion_match": "exact",
+        "status": "aligned",
+        "notes": "The theorem connects the frozen 22-entry row to successive positive residues of 5^j modulo 23, preventing the witness circulant from being an unrelated toy matrix."
+      },
+      {
+        "paper_item": "Rank preservation under Smith equivalence",
+        "paper_quote": "prove that unimodular integer factors reduce to invertible matrices over ZMod 3, so Smith equivalence preserves matrix rank",
+        "lean_declaration": "Paper.unimodular_smith_equivalence_preserves_mod_rank",
+        "hypotheses_match": "exact",
+        "conclusion_match": "exact",
+        "status": "aligned",
+        "notes": "This is the correct general bridge from integer unimodular equivalence to equality of ranks after reduction modulo 3."
+      },
+      {
+        "paper_item": "Expected diagonal rank obstruction",
+        "paper_quote": "the conjectured SNF would have twelve diagonal entries nonzero modulo 3 and hence rank 12",
+        "lean_declaration": "Paper.expected_witness_diagonal_rank_mod_three",
+        "hypotheses_match": "exact",
+        "conclusion_match": "exact",
+        "status": "aligned",
+        "notes": "For p=23, the expected diagonal has one entry 1 and eleven entries 23, all nonzero modulo 3, so its rank is exactly 12."
+      },
+      {
+        "paper_item": "Witness rank obstruction",
+        "paper_quote": "rank over F_3 is 11 rather than the conjectured rank 12",
+        "lean_declaration": "Paper.witness_circulant_kernel_certificate",
+        "hypotheses_match": "exact",
+        "conclusion_match": "weaker",
+        "status": "minor_note",
+        "notes": "The theorem proves only rank ≤ 11 rather than exact rank 11. This is nevertheless sufficient for the contradiction and directly matches the stated proof strategy of using a kernel certificate."
+      },
+      {
+        "paper_item": "Specific non-equivalence witness",
+        "paper_quote": "for p=23 and g=5, no unimodular matrices U,V satisfy U T_23 V = diag(1,23,…,23,0,…,0)",
+        "lean_declaration": "Paper.witness_not_smith_equivalent_to_conjectured_diagonal",
+        "hypotheses_match": "exact",
+        "conclusion_match": "exact",
+        "status": "aligned",
+        "notes": "The fixed 22×22 witness circulant is proved not integer-unimodularly equivalent to conjecturedDiagonal 23."
+      },
+      {
+        "paper_item": "Main refutation goal",
+        "paper_quote": "There exist an odd prime p and a primitive root g modulo p such that the right-shift circulant ... is not integer-unimodularly equivalent to diag(1,p,…,p,0,…,0).",
+        "lean_declaration": "Paper.primitive_root_circulant_snf_conjecture_false",
+        "hypotheses_match": "exact",
+        "conclusion_match": "exact",
+        "status": "aligned",
+        "notes": "Negating the universally quantified conjecture is classically equivalent to the stated existential refutation. Although the final theorem does not expose p=23 and g=5 in its type, the supporting public witness declarations verify those values and rule out vacuity."
+      }
+    ],
+    "formalization_notes": [
+      "The right-shift convention is encoded correctly.",
+      "The expected diagonal has the correct counts for every odd prime, including p=3.",
+      "The orderOf criterion correctly represents primitivity for prime moduli without requiring a separate representative bound.",
+      "The mod-3 kernel certificate proves only an upper rank bound, but that is enough to refute Smith equivalence.",
+      "The final theorem is nonvacuous: 23 is prime and odd, 5 has order 22, the frozen row is generated from powers of 5, and the resulting circulant is not equivalent to the expected diagonal.",
+      "Natural-subtraction and modulo-zero edge cases occur only outside the odd-prime theorem domain and do not create a junk-value proof shortcut.",
+      "The exact SNF factor 69 is not formalized, but the principal refutation theorem is fully captured."
+    ],
+    "audit_method": "blind_backtranslation",
+    "blind_backtranslation": {
+      "definitions": [
+        {
+          "lean_name": "Paper.positiveResidue",
+          "mathematical_meaning": "For natural numbers p and x, positiveResidue p x is the natural remainder x % p, cast to an integer. Thus, when p > 0, it is the unique integer in the interval [0,p) congruent to x modulo p.",
+          "edge_cases_or_caveats": "No positivity hypothesis is imposed on p. At p = 0, Lean totalizes natural division by zero by taking x % 0 = x, so the result is the integer cast of x rather than a residue representative. At p = 1, the result is always 0. There is no requirement that x < p."
+        },
+        {
+          "lean_name": "Paper.rightShiftCirculant",
+          "mathematical_meaning": "For a natural number n and a row function row : Fin n → ℤ, this is the n-by-n integer matrix whose entry at row i and column j is row applied to the index ((j + n - i) % n), represented as an element of Fin n. Equivalently, for n > 0, the i-th matrix row is the cyclic right shift of row by i positions, with zero-based indices.",
+          "edge_cases_or_caveats": "The definition contains a dependent branch on 0 < n. If n = 0, the fallback entry is 0, although Fin 0 is empty and hence the resulting matrix has no entries. For n > 0, the natural subtraction j + n - i does not truncate because every i : Fin n satisfies i < n. The row function is otherwise completely arbitrary."
+        },
+        {
+          "lean_name": "Paper.conjecturedDiagonal",
+          "mathematical_meaning": "For a natural number p, this is the square integer matrix indexed by Fin (p - 1), with all off-diagonal entries equal to 0. Its diagonal entry at index i is 1 if i = 0; otherwise it is the integer p if i ≤ (p - 1) / 2, using natural-number floor division; otherwise it is 0.",
+          "edge_cases_or_caveats": "The dimension is p - 1 with natural subtraction, so p = 0 and p = 1 both give the empty 0-by-0 matrix. The first branch takes priority over the second, so index 0 always has diagonal entry 1 whenever the matrix is nonempty. No primality, positivity, or oddness assumption is present. The standard decidable-equality and zero instances used by Matrix.diagonal are synthesized."
+        },
+        {
+          "lean_name": "Paper.primitiveRootCirculant",
+          "mathematical_meaning": "For natural numbers p and g, this is the (p - 1)-by-(p - 1) integer circulant matrix obtained by applying rightShiftCirculant with n = p - 1 to the row whose j-th entry is positiveResidue p (g ^ j), where exponentiation is natural-number exponentiation. For p > 1, its entry at i,j is positiveResidue p (g ^ (((j + (p - 1) - i) % (p - 1)))).",
+          "edge_cases_or_caveats": "Despite the name, the definition contains no assumption that p is prime or that g is a primitive root modulo p. For p = 0 or p = 1, p - 1 = 0 and the matrix is empty. For p = 2, it is a 1-by-1 matrix with entry positiveResidue 2 (g ^ 0) = 1. All subtraction is natural-number subtraction."
+        },
+        {
+          "lean_name": "Paper.smithEquivalent",
+          "mathematical_meaning": "For a natural number n and n-by-n integer matrices A and B, smithEquivalent A B means that there exist n-by-n integer matrices U and V such that det U is a unit in ℤ, det V is a unit in ℤ, and U * A * V = B. Since the units of ℤ are exactly 1 and -1, the determinant conditions say det U, det V ∈ {1,-1}.",
+          "edge_cases_or_caveats": "No invertibility of U or V is explicitly included, although determinant-unit conditions imply invertibility over ℤ. At n = 0 there is only one empty matrix; its determinant is conventionally 1, so every empty integer matrix is smithEquivalent to itself. Matrix multiplication, determinants, and unit tests use the standard instances on Fin n and ℤ."
+        },
+        {
+          "lean_name": "Paper.modThree",
+          "mathematical_meaning": "For an n-by-n integer matrix A, modThree A is the n-by-n matrix over ZMod 3 obtained by applying the canonical reduction map ℤ → ZMod 3 to every entry.",
+          "edge_cases_or_caveats": "This definition itself does not require a field structure; it is entrywise reduction modulo 3. The separately declared Fact (Nat.Prime 3) instance later supplies the fact needed for standard field instances on ZMod 3. The definition also covers n = 0."
+        },
+        {
+          "lean_name": "Paper.witnessRow",
+          "mathematical_meaning": "witnessRow is the function Fin 22 → ℤ whose values at indices 0 through 21 are respectively 1, 5, 2, 10, 4, 20, 8, 17, 16, 11, 9, 22, 18, 21, 13, 19, 3, 15, 6, 7, 12, 14.",
+          "edge_cases_or_caveats": "The vector notation fixes all 22 entries; there are no parameters or hypotheses."
+        },
+        {
+          "lean_name": "Paper.witnessCirculant",
+          "mathematical_meaning": "witnessCirculant is the 22-by-22 integer circulant matrix rightShiftCirculant 22 witnessRow. Its entry at row i and column j is witnessRow applied to the zero-based index (j + 22 - i) % 22.",
+          "edge_cases_or_caveats": "Because n is fixed at 22, the positive-size branch of rightShiftCirculant is always used and no division-by-zero or empty-index issue occurs."
+        },
+        {
+          "lean_name": "Paper.primitiveRootCirculantSNFConjecture",
+          "mathematical_meaning": "This proposition states: for every pair of natural numbers p and g, if p is prime, p is odd, and the multiplicative order orderOf of the residue of g in ZMod p equals p - 1, then primitiveRootCirculant p g is smithEquivalent to conjecturedDiagonal p. Expanded, the conclusion asks for integer matrices U and V of size (p - 1)-by-(p - 1), with determinant units, satisfying U * primitiveRootCirculant p g * V = conjecturedDiagonal p.",
+          "edge_cases_or_caveats": "The hypotheses exclude p = 2 through Odd p and imply p ≥ 3 when combined with Nat.Prime p. No explicit bound such as g < p and no separate coprimality or unit hypothesis on g is included. The coercion is the canonical map ℕ → ZMod p. orderOf is totalized: it is the least positive exponent giving the identity when one exists and is 0 when no such positive exponent exists. The proposition does not supply a Fact (Nat.Prime p) instance; orderOf only uses the standard multiplicative monoid structure in the displayed type."
+        },
+        {
+          "lean_name": "Paper.instFactNatPrime3",
+          "mathematical_meaning": "This is a public typeclass instance asserting Fact (Nat.Prime 3), namely that the natural number 3 is prime. It supplies the fact used to synthesize the standard field structure on ZMod 3.",
+          "edge_cases_or_caveats": "There are no parameters or hypotheses. The source instance is anonymous; this is its generated Lean declaration name."
+        }
+      ],
+      "theorems": [
+        {
+          "lean_name": "Paper.twenty_three_is_prime",
+          "ambient_assumptions": "No free variables or user-supplied typeclasses; the statement uses the standard definition of Nat.Prime on the fixed natural number 23.",
+          "hypotheses_plain": "There are no hypotheses.",
+          "conclusion_plain": "The natural number 23 is prime.",
+          "suspicious_weakening_or_vacuity": "none"
+        },
+        {
+          "lean_name": "Paper.twenty_three_is_odd",
+          "ambient_assumptions": "No free variables or user-supplied typeclasses; Odd is the standard predicate on natural numbers.",
+          "hypotheses_plain": "There are no hypotheses.",
+          "conclusion_plain": "The natural number 23 is odd, i.e. there exists a natural number k such that 23 = 2 * k + 1.",
+          "suspicious_weakening_or_vacuity": "none"
+        },
+        {
+          "lean_name": "Paper.five_is_primitive_root_mod_twenty_three",
+          "ambient_assumptions": "No free variables. The expression orderOf (5 : ZMod 23) uses the standard multiplicative monoid structure on ZMod 23; no explicit Fact (Nat.Prime 23) assumption appears in the theorem type.",
+          "hypotheses_plain": "There are no hypotheses.",
+          "conclusion_plain": "The multiplicative order of the residue class of 5 in ZMod 23 is exactly 22.",
+          "suspicious_weakening_or_vacuity": "The formal statement asserts only the order equality. It does not itself bundle assertions that 23 is prime or odd, and it does not separately state that 5 is a unit; those are not hypotheses or conclusions of this declaration."
+        },
+        {
+          "lean_name": "Paper.witness_row_matches_residue_representatives",
+          "ambient_assumptions": "No free variables or user-supplied typeclasses. Functions have type Fin 22 → ℤ, and exponentiation is natural-number exponentiation.",
+          "hypotheses_plain": "There are no hypotheses.",
+          "conclusion_plain": "For every j : Fin 22, witnessRow j equals positiveResidue 23 (5 ^ j), or equivalently the two functions Fin 22 → ℤ are equal.",
+          "suspicious_weakening_or_vacuity": "none"
+        },
+        {
+          "lean_name": "Paper.unimodular_smith_equivalence_preserves_mod_rank",
+          "ambient_assumptions": "n is an arbitrary natural number; A and B are arbitrary n-by-n integer matrices. Standard Fintype and decidable-equality instances for Fin n, the integer ring, and the field structure on ZMod 3 supplied by Fact (Nat.Prime 3) are used. Matrix.rank is the Cardinal-valued rank of the associated linear map.",
+          "hypotheses_plain": "There exist n-by-n integer matrices U and V such that det U is a unit in ℤ, det V is a unit in ℤ, and U * A * V = B; this is exactly the hypothesis smithEquivalent A B.",
+          "conclusion_plain": "The rank over ZMod 3 of the entrywise reduction of A modulo 3 equals the rank over ZMod 3 of the entrywise reduction of B modulo 3: (modThree A).rank = (modThree B).rank.",
+          "suspicious_weakening_or_vacuity": "none"
+        },
+        {
+          "lean_name": "Paper.expected_witness_diagonal_rank_mod_three",
+          "ambient_assumptions": "No free variables. The rank is over ZMod 3, using the public Fact (Nat.Prime 3) instance to provide its field structure. Matrix.rank is Cardinal-valued, so the numeral 12 is interpreted as a cardinal.",
+          "hypotheses_plain": "There are no hypotheses.",
+          "conclusion_plain": "The rank over ZMod 3 of the 22-by-22 matrix obtained by reducing conjecturedDiagonal 23 modulo 3 is 12.",
+          "suspicious_weakening_or_vacuity": "none"
+        },
+        {
+          "lean_name": "Paper.witness_circulant_kernel_certificate",
+          "ambient_assumptions": "No free variables. The scalar field is ZMod 3, using the public Fact (Nat.Prime 3) instance. The vector space is the standard ZMod 3-module Fin 22 → ZMod 3. Matrix.rank is Cardinal-valued.",
+          "hypotheses_plain": "There are no hypotheses.",
+          "conclusion_plain": "Both of the following hold: first, there exists a family v : Fin 11 → (Fin 22 → ZMod 3) that is linearly independent over ZMod 3 and such that, for every i : Fin 11, multiplying the matrix modThree witnessCirculant by the vector v i gives the zero vector; second, the rank of modThree witnessCirculant over ZMod 3 is at most 11.",
+          "suspicious_weakening_or_vacuity": "The statement gives only an upper bound rank ≤ 11, not rank = 11. It also gives an existential kernel witness rather than identifying any particular family in the theorem type; the private declarations kernelCoeff and kernelVector do not occur in the public conclusion."
+        },
+        {
+          "lean_name": "Paper.witness_not_smith_equivalent_to_conjectured_diagonal",
+          "ambient_assumptions": "No free variables. Both matrices are fixed 22-by-22 integer matrices, and smithEquivalent uses the standard integer determinant and matrix-multiplication instances.",
+          "hypotheses_plain": "There are no hypotheses.",
+          "conclusion_plain": "witnessCirculant is not smithEquivalent to conjecturedDiagonal 23. Equivalently, there do not exist 22-by-22 integer matrices U and V such that det U and det V are units in ℤ and U * witnessCirculant * V = conjecturedDiagonal 23.",
+          "suspicious_weakening_or_vacuity": "none"
+        },
+        {
+          "lean_name": "Paper.primitive_root_circulant_snf_conjecture_false",
+          "ambient_assumptions": "No free variables or additional typeclass assumptions beyond those used in the definition of primitiveRootCirculantSNFConjecture.",
+          "hypotheses_plain": "There are no hypotheses.",
+          "conclusion_plain": "The proposition primitiveRootCirculantSNFConjecture is false: it is not the case that for every p,g : ℕ, primality of p, oddness of p, and orderOf (g : ZMod p) = p - 1 imply smithEquivalent (primitiveRootCirculant p g) (conjecturedDiagonal p). Classically, this is equivalent to the existence of a counterexample pair p,g satisfying those three hypotheses but not the smith-equivalence conclusion.",
+          "suspicious_weakening_or_vacuity": "The theorem type does not explicitly identify the counterexample values; it contains only the negation of the universally quantified conjecture."
+        }
+      ]
+    },
+    "stripped_signatures_chars": 3514
+  },
+  "dual_track": {
+    "enabled": true,
+    "premise_scan": {
+      "has_unproved_premises": true,
+      "scan_summary": "The paper contains one explicit unresolved mathematical conjecture: a proposed Smith normal form for every circulant matrix constructed from a primitive root. It is supported only by computations for p = 5, 7, and 11, and the paper expressly leaves a general proof for future work; no theorem or corollary in the paper depends on it.",
+      "targets": [
+        {
+          "id": "premise_1",
+          "kind": "unproved_conjecture",
+          "paper_polarity": "universal_claim",
+          "source_ref": "Generalizations and further directions, subsection “Smith normal forms: small-p computations”",
+          "title": "Conjectured Smith normal form of primitive-root circulant matrices",
+          "definitions": "Let p be an odd prime and let g be a primitive root modulo p, meaning a generator of the multiplicative group F_p^× (the paper does not print a separate formula for this standard definition). Define a_j to be the representative in {1,2,…,p−1} of the residue g^j modulo p, for j = 0,1,…,p−2. Define T_p = circ(a_0,a_1,…,a_{p−2}) as the (p−1)×(p−1) integer circulant matrix whose first row is (a_0,a_1,…,a_{p−2}) and whose subsequent rows are right cyclic shifts. The paper does not print a definition of Smith normal form or of the symbol ≃; it states only that the invariant factors are the diagonal entries of the Smith normal form. The standard textbook definition (not printed in the paper) is the diagonal integer matrix obtained from T_p by unimodular integer row and column operations, with nonnegative diagonal entries ordered by divisibility; in the displayed conjecture, ≃ denotes this standard Smith-normal-form equivalence.",
+          "statement": "For every odd prime p and primitive root g modulo p used to construct T_p, the paper conjectures SNF(T_p) ≃ diag(1, p, …, p, 0, …, 0), where p occurs exactly (p−1)/2 times. Equivalently, T_p has exactly (p+1)/2 nonzero invariant factors: one is 1 and the remaining (p−1)/2 invariant factors are all equal to p; the remaining (p−3)/2 diagonal entries are zero.",
+          "downstream_dependents": [],
+          "downstream_statement": "",
+          "paper_examples": "For p = 5, g = 2, the first row is (1,2,4,3) and the reported Smith diagonal is (1,5,5,0). For p = 7, g = 3, the first row is (1,3,2,6,4,5) and the reported Smith diagonal is (1,7,7,7,0,0). For p = 11, g = 2, the first row is (1,2,4,8,5,10,9,7,3,6) and the reported Smith diagonal is (1,11,11,11,11,11,0,0,0,0).",
+          "testability": "high",
+          "rationale": "The paper explicitly labels this pattern conjectural and says that a general proof is left for future work. It is directly testable by constructing the exact integer matrix for additional odd primes and primitive roots and computing its Smith normal form with exact integer arithmetic; a single prime and primitive root producing a different invariant-factor list would refute the universal conjecture."
+        }
+      ]
+    },
+    "triage_results": [
+      {
+        "target_id": "premise_1",
+        "verdict": "Disproved",
+        "confidence": "high",
+        "witness_verified_in_output": true,
+        "refutes_paper_polarity": true,
+        "downstream_refuted": false,
+        "short_title": "Primitive-root circulant at p=23 has an invariant factor 69",
+        "triage_rationale": "The witness p=23, g=5 satisfies the hypotheses: 23 is an odd prime and 5 has order 22 modulo 23. The generated row is exactly the successive positive representatives of 5^j modulo 23, and the circulant construction uses right cyclic shifts as specified. Independently of the reported exact SNF, reduction modulo 3 has rank 11, whereas the conjectured SNF would have twelve diagonal entries nonzero modulo 3 and hence rank 12; this rank computation is a direct Gaussian-elimination check and is consistent with the reported factor 69=3·23. The scripts also include positive exact-SNF baselines and negative nonprimitive/rank baselines, with no inverted condition or omitted witness hypothesis apparent.",
+        "witness_summary": "Take p=23 and primitive root g=5. The first row is [1,5,2,10,4,20,8,17,16,11,9,22,18,21,13,19,3,15,6,7,12,14], and T_23 is its 22×22 right-shift circulant. The executed exact computation reports SNF(T_23)=diag(1,23,23,23,23,23,23,23,23,23,23,69,0,0,0,0,0,0,0,0,0,0), not diag(1, followed by eleven copies of 23, followed by ten zeros). As an independent decisive certificate, rank over F_3 is 11 rather than the conjectured rank 12.",
+        "refutation_target_statement": "There exist an odd prime p and a primitive root g modulo p such that the right-shift circulant formed from the positive representatives of g^0,…,g^(p−2) is not integer-unimodularly equivalent to diag(1,p,…,p,0,…,0) with (p−1)/2 copies of p; specifically, for p=23 and g=5, no unimodular matrices U,V satisfy U T_23 V = diag(1,23,…,23,0,…,0).",
+        "formalization_strategy": "Define the circulant and expected diagonal directly over Int, and define Smith equivalence as the existence of square integer matrices U,V with unit determinants and U*T*V=D. Freeze the explicit p=23, g=5 row and prove its primitive-root property using orderOf in ZMod 23. Rather than formalizing the full SNF algorithm, refute equivalence through reduction modulo 3: prove that unimodular integer factors reduce to invertible matrices over ZMod 3, so Smith equivalence preserves matrix rank. Prove the expected diagonal has rank 12 over ZMod 3, while the explicit circulant has rank at most 11 using a frozen, source-visible kernel certificate—preferably a degree-11 polynomial kernel generator and its ten cyclic shifts, with multiplication, vanishing, and independence checked by finite algebraic certificates. Contradict these ranks to rule out the claimed Smith equivalence, then package the witness as negation of the universally quantified claim. Finite witness checks may use ordinary kernel reduction or norm_num, but not native_decide or bv_decide.",
+        "mathlib_queries": [
+          "ZMod",
+          "orderOf",
+          "Matrix.diagonal",
+          "Matrix.mulVec",
+          "Matrix.det",
+          "Matrix.rank",
+          "LinearMap.ker",
+          "LinearIndependent",
+          "finrank_range_add_finrank_ker",
+          "Matrix.rank_mul_eq_left_of_isUnit_det",
+          "Int.isUnit_iff",
+          "Polynomial.X"
+        ],
+        "items": [
+          {
+            "id": "lem_1",
+            "kind": "proposition",
+            "lean_name": "primitive_root_circulant_definitions",
+            "informal_statement": "Define positive residue representatives, the right-shift circulant T_p, the conjectured diagonal D_p, primitive-root hypothesis, and integer unimodular Smith equivalence.",
+            "depends_on": []
+          },
+          {
+            "id": "lem_2",
+            "kind": "lemma",
+            "lean_name": "five_is_primitive_root_mod_twenty_three",
+            "informal_statement": "The element 5 in ZMod 23 has multiplicative order 22.",
+            "depends_on": [
+              "lem_1"
+            ]
+          },
+          {
+            "id": "lem_3",
+            "kind": "lemma",
+            "lean_name": "witness_row_matches_residue_representatives",
+            "informal_statement": "For p=23 and g=5, the explicit 22-entry witness row equals the positive representatives of 5^j modulo 23 for 0≤j<22.",
+            "depends_on": [
+              "lem_1",
+              "lem_2"
+            ]
+          },
+          {
+            "id": "lem_4",
+            "kind": "lemma",
+            "lean_name": "unimodular_smith_equivalence_preserves_mod_rank",
+            "informal_statement": "If U and V are integer matrices with unit determinants and U*A*V=D, then A and D have equal rank after reduction modulo 3.",
+            "depends_on": [
+              "lem_1"
+            ]
+          },
+          {
+            "id": "lem_5",
+            "kind": "lemma",
+            "lean_name": "expected_witness_diagonal_rank_mod_three",
+            "informal_statement": "The conjectured 22×22 diagonal for p=23 has rank 12 over ZMod 3.",
+            "depends_on": [
+              "lem_1"
+            ]
+          },
+          {
+            "id": "lem_6",
+            "kind": "lemma",
+            "lean_name": "witness_circulant_kernel_certificate",
+            "informal_statement": "The reduction of T_23 modulo 3 annihilates an explicit linearly independent family of eleven vectors, and therefore has rank at most 11.",
+            "depends_on": [
+              "lem_3"
+            ]
+          },
+          {
+            "id": "lem_7",
+            "kind": "theorem",
+            "lean_name": "witness_not_smith_equivalent_to_conjectured_diagonal",
+            "informal_statement": "The p=23, g=5 circulant is not integer-unimodularly equivalent to the conjectured diagonal.",
+            "depends_on": [
+              "lem_4",
+              "lem_5",
+              "lem_6"
+            ]
+          },
+          {
+            "id": "lem_8",
+            "kind": "theorem",
+            "lean_name": "primitive_root_circulant_snf_conjecture_false",
+            "informal_statement": "The universally quantified conjectured Smith normal form for primitive-root circulants is false.",
+            "depends_on": [
+              "lem_2",
+              "lem_3",
+              "lem_7"
+            ]
+          }
+        ],
+        "target": {
+          "id": "premise_1",
+          "kind": "unproved_conjecture",
+          "paper_polarity": "universal_claim",
+          "source_ref": "Generalizations and further directions, subsection “Smith normal forms: small-p computations”",
+          "title": "Conjectured Smith normal form of primitive-root circulant matrices",
+          "definitions": "Let p be an odd prime and let g be a primitive root modulo p, meaning a generator of the multiplicative group F_p^× (the paper does not print a separate formula for this standard definition). Define a_j to be the representative in {1,2,…,p−1} of the residue g^j modulo p, for j = 0,1,…,p−2. Define T_p = circ(a_0,a_1,…,a_{p−2}) as the (p−1)×(p−1) integer circulant matrix whose first row is (a_0,a_1,…,a_{p−2}) and whose subsequent rows are right cyclic shifts. The paper does not print a definition of Smith normal form or of the symbol ≃; it states only that the invariant factors are the diagonal entries of the Smith normal form. The standard textbook definition (not printed in the paper) is the diagonal integer matrix obtained from T_p by unimodular integer row and column operations, with nonnegative diagonal entries ordered by divisibility; in the displayed conjecture, ≃ denotes this standard Smith-normal-form equivalence.",
+          "statement": "For every odd prime p and primitive root g modulo p used to construct T_p, the paper conjectures SNF(T_p) ≃ diag(1, p, …, p, 0, …, 0), where p occurs exactly (p−1)/2 times. Equivalently, T_p has exactly (p+1)/2 nonzero invariant factors: one is 1 and the remaining (p−1)/2 invariant factors are all equal to p; the remaining (p−3)/2 diagonal entries are zero.",
+          "downstream_dependents": [],
+          "downstream_statement": "",
+          "paper_examples": "For p = 5, g = 2, the first row is (1,2,4,3) and the reported Smith diagonal is (1,5,5,0). For p = 7, g = 3, the first row is (1,3,2,6,4,5) and the reported Smith diagonal is (1,7,7,7,0,0). For p = 11, g = 2, the first row is (1,2,4,8,5,10,9,7,3,6) and the reported Smith diagonal is (1,11,11,11,11,11,0,0,0,0).",
+          "testability": "high",
+          "rationale": "The paper explicitly labels this pattern conjectural and says that a general proof is left for future work. It is directly testable by constructing the exact integer matrix for additional odd primes and primitive roots and computing its Smith normal form with exact integer arithmetic; a single prime and primitive root producing a different invariant-factor list would refute the universal conjecture."
+        },
+        "exploration": {
+          "target_id": "premise_1",
+          "rounds_run": 2,
+          "counterexample_signaled": true,
+          "total_duration_sec": 586.91,
+          "rounds": [
+            {
+              "round": 1,
+              "script_path": "/media/qiu/D/fuyuxuan/.cache/pool_a_trials/batch23/screen_2601_10757/.source/explore/premise_1/explore_premise_1_r1.py",
+              "ok": true,
+              "signal": "continue",
+              "was_repair_round": false,
+              "repairs_used": 1,
+              "duration_sec": 494.1,
+              "output_chars": 4991,
+              "output_preview": "SANITY p=5 g=2 row=[1, 2, 4, 3] snf=[1, 5, 5, 0] elapsed=0.00s\nSANITY p=7 g=3 row=[1, 3, 2, 6, 4, 5] snf=[1, 7, 7, 7, 0, 0] elapsed=0.00s\nSANITY p=11 g=2 row=[1, 2, 4, 8, 5, 10, 9, 7, 3, 6] snf=[1, 11, 11, 11, 11, 11, 0, 0, 0, 0] elapsed=0.00s\nVERIFIER_SELFTEST: positive=True negative=False\nDEFECTIVE_NEAR_MISS:\np = 5\ng = 4\nrow = [1, 4, 1, 4]\nsnf = [1, 15, 0, 0]\nconjectured = [1, 5, 5, 0]\ndefects = 1: g is not primitive modulo p (order 2 < p-1 = 4)\nPROGRESS p=3 primitive_roots_tested=1 elapsed=0.00s\nPROGRESS p=5 primitive_roots_tested=3 elapsed=0.00s\nPROGRESS p=7 primitive_roots_tested=5 elapsed=0.00s\nPROGRESS p=11 primitive_roots_tested=9 elapsed=0.00s\nPROGRESS p=13 primitive_roots_tested=13 elapsed=0.00s\nPROGRESS p=17 primitive_roots_tested=21 elapsed=0.00s\nPROGRESS p=19 primitive_roots_tested=27 elapsed=0.00s\nPROGRESS p=23 primitive_roots_tested=37 elapsed=0.00s\nPROGRESS p=29 primitive_roots_tested=49 elapsed=0.00s\nPROGRESS p=31 primitive_roots_tested=57 elapsed=0.00s\nPROGRESS p=37 primitive_roots_tested=69 elapsed=0.00s\nPROGRESS p=41 primitive_roots_tested=85 elapsed=0.00s\nPROGRESS p=43 primitive_roots_tested=97 elapsed=0.00s\nPROGRESS p=47 primitive_roots_tested=119 elapsed=0.00"
+            },
+            {
+              "round": 2,
+              "script_path": "/media/qiu/D/fuyuxuan/.cache/pool_a_trials/batch23/screen_2601_10757/.source/explore/premise_1/explore_premise_1_r2.py",
+              "ok": true,
+              "signal": "counterexample_found",
+              "was_repair_round": true,
+              "repairs_used": 0,
+              "duration_sec": 92.8,
+              "output_chars": 455,
+              "output_preview": "SANITY exact paper examples and independent checker baselines passed\nCOUNTEREXAMPLE_FOUND p=23 g=5 q=3 row=[1, 5, 2, 10, 4, 20, 8, 17, 16, 11, 9, 22, 18, 21, 13, 19, 3, 15, 6, 7, 12, 14]\npolynomial nullity=11; direct rank mod q=11; expected rank=12\nexact snf=[1, 23, 23, 23, 23, 23, 23, 23, 23, 23, 23, 69, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]\nconjectured=[1, 23, 23, 23, 23, 23, 23, 23, 23, 23, 23, 23, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]\nSTATUS: COUNTEREXAMPLE_FOUND"
+            }
+          ]
+        },
+        "final_explore_code": "import time; T0 = time.monotonic()\nfrom math import gcd, isqrt\nimport random\nrandom.seed(1002)\nDEADLINE = 30.0\n\ndef prime(n):\n    return n >= 2 and all(n % d for d in range(2, isqrt(n) + 1))\n\ndef factors(n):\n    r, d = [], 2\n    while d * d <= n:\n        if n % d == 0:\n            r.append(d)\n            while n % d == 0: n //= d\n        d += 1\n    if n > 1: r.append(n)\n    return r\n\ndef primitive(p, g):\n    n, fs = p - 1, factors(p - 1)\n    return prime(p) and 1 <= g < p and all(pow(g, n // q, p) != 1 for q in fs)\n\ndef primitive_roots(p):\n    n, h = p - 1, 2\n    while not primitive(p, h): h += 1\n    return sorted({pow(h, k, p) for k in range(1, n) if gcd(k, n) == 1})\n\ndef row_of(p, g):\n    r, x = [], 1\n    for _ in range(p - 1):\n        r.append(x); x = x * g % p\n    return r\n\ndef circ(r):\n    return [r[-i:] + r[:-i] if i else r[:] for i in range(len(r))]\n\ndef expected(p):\n    n, rank = p - 1, (p + 1) // 2\n    return [1] + [p] * (rank - 1) + [0] * (n - rank)\n\ndef snf(A):\n    A, n = [r[:] for r in A], len(A)\n    for k in range(n):\n        while True:\n            z = [(abs(A[i][j]), i, j) for i in range(k, n) for j in range(k, n) if A[i][j]]\n            if not z: return [abs(A[i][i]) for i in range(k)] + [0] * (n - k)\n            _, i, j = min(z)\n            A[k], A[i] = A[i], A[k]\n            for r in range(k, n): A[r][k], A[r][j] = A[r][j], A[r][k]\n            for i in range(k + 1, n):\n                while A[i][k]:\n                    q, rem = divmod(A[i][k], A[k][k])\n                    for c in range(k, n): A[i][c] -= q * A[k][c]\n                    if rem: A[k], A[i] = A[i], A[k]\n            for j in range(k + 1, n):\n                while A[k][j]:\n                    q, rem = divmod(A[k][j], A[k][k])\n                    for r in range(k, n): A[r][j] -= q * A[r][k]\n                    if rem:\n                        for r in range(k, n): A[r][k], A[r][j] = A[r][j], A[r][k]\n            if A[k][k] < 0:\n                for c in range(k, n): A[k][c] = -A[k][c]\n            bad = next((i for i in range(k + 1, n) for j in range(k + 1, n)\n                        if A[i][j] % A[k][k]), None)\n            if bad is None: break\n            for c in range(k, n): A[k][c] += A[bad][c]\n\ndef full_check(p, g):\n    return primitive(p, g) and snf(circ(row_of(p, g))) == expected(p)\n\ndef rank_mod(A, q):\n    A, n, rank = [[x % q for x in r] for r in A], len(A), 0\n    for c in range(n):\n        i = next((i for i in range(rank, n) if A[i][c]), None)\n        if i is None: continue\n        A[rank], A[i] = A[i], A[rank]\n        inv = pow(A[rank][c], -1, q)\n        for j in range(rank + 1, n):\n            if A[j][c]:\n                m = A[j][c] * inv % q\n                for k in range(c, n): A[j][k] = (A[j][k] - m * A[rank][k]) % q\n        rank += 1\n    return rank\n\ndef rank_check(p, g, q):\n    return primitive(p, g) and rank_mod(circ(row_of(p, g)), q) == (1 if q == p else (p + 1) // 2)\n\ndef trim(a):\n    while a and a[-1] == 0: a.pop()\n    return a\n\ndef pgcd(a, b, q):\n    a, b = trim(a[:]), trim(b[:])\n    while b:\n        while a and len(a) >= len(b):\n            m, s = a[-1] * pow(b[-1], -1, q) % q, len(a) - len(b)\n            for i, v in enumerate(b): a[s + i] = (a[s + i] - m * v) % q\n            trim(a)\n        a, b = b, a\n    return a\n\nfor p, g in ((5, 2), (7, 3), (11, 2)):\n    assert full_check(p, g), (p, g)\nassert rank_check(5, 2, 2) and not rank_check(5, 4, 2)\nassert not full_check(5, 4)\nprint(\"SANITY exact paper examples and independent checker baselines passed\", flush=True)\n\nprimes, limit = [], 5000\nfor n in range(3, limit + 1, 2):\n    if prime(n): primes.append(n)\nQS = [2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47]\ntested = 0\nfor p in primes:\n    if time.monotonic() - T0 > DEADLINE: break\n    roots = primitive_roots(p)\n    if p > 400: roots = random.sample(roots, min(len(roots), 10 if p < 1500 else 5))\n    modulus = [q for q in QS if q != p]\n    for g in roots:\n        if time.monotonic() - T0 > DEADLINE: break\n        row, n = row_of(p, g), p - 1\n        for q in modulus:\n            if time.monotonic() - T0 > DEADLINE: break\n            h = pgcd([x % q for x in row], [q - 1] + [0] * (n - 1) + [1], q)\n            tested += 1\n            if len(h) - 1 != (p - 3) // 2:\n                A, actual = circ(row), snf(circ(row))\n                assert primitive(p, g) and actual != expected(p)\n                assert rank_mod(A, q) != (p + 1) // 2\n                print(f\"COUNTEREXAMPLE_FOUND p={p} g={g} q={q} row={row}\")\n                print(f\"polynomial nullity={len(h)-1}; direct rank mod q={rank_mod(A,q)}; expected rank={(p+1)//2}\")\n                print(f\"exact snf={actual}\\nconjectured={expected(p)}\")\n                print(\"STATUS: COUNTEREXAMPLE_FOUND\")\n                raise SystemExit\n    if p in (101, 199, 401, 997, 1999, 2999, 4001):\n        print(f\"PROGRESS p={p} tested={tested} elapsed={time.monotonic()-T0:.2f}s\", flush=True)\n\nprint(f\"TESTED {tested} primitive-root/modulus pairs through p<={limit}; \"\n      f\"all modular ranks matched the conjectured SNF, elapsed={time.monotonic()-T0:.2f}s\")\nprint(\"The prior near-miss used nonprimitive g=4 mod 5 and is not a conclusion violation under the hypotheses.\")\nprint(\"STATUS: NO_COUNTEREXAMPLE_YET\")",
+        "final_explore_output": "SANITY exact paper examples and independent checker baselines passed\nCOUNTEREXAMPLE_FOUND p=23 g=5 q=3 row=[1, 5, 2, 10, 4, 20, 8, 17, 16, 11, 9, 22, 18, 21, 13, 19, 3, 15, 6, 7, 12, 14]\npolynomial nullity=11; direct rank mod q=11; expected rank=12\nexact snf=[1, 23, 23, 23, 23, 23, 23, 23, 23, 23, 23, 69, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]\nconjectured=[1, 23, 23, 23, 23, 23, 23, 23, 23, 23, 23, 23, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]\nSTATUS: COUNTEREXAMPLE_FOUND",
+        "trigger": "unproved_premise"
+      }
+    ],
+    "flipped_to_refutation": true,
+    "trigger": "unproved_premise",
+    "refuted_target_id": "premise_1",
+    "downstream_refuted": false,
+    "witness_summary": "Take p=23 and primitive root g=5. The first row is [1,5,2,10,4,20,8,17,16,11,9,22,18,21,13,19,3,15,6,7,12,14], and T_23 is its 22×22 right-shift circulant. The executed exact computation reports SNF(T_23)=diag(1,23,23,23,23,23,23,23,23,23,23,69,0,0,0,0,0,0,0,0,0,0), not diag(1, followed by eleven copies of 23, followed by ten zeros). As an independent decisive certificate, rank over F_3 is 11 rather than the conjectured rank 12."
+  }
+}
