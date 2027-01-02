@@ -10,7 +10,7 @@
 [![Mathlib](https://img.shields.io/badge/Mathlib-Pure-141414?style=flat-square)](templates/lean4-mathlib/lakefile.toml)
 [![Python](https://img.shields.io/badge/Python-3.10%2B-141414?style=flat-square)](pyproject.toml)
 [![Refutations](https://img.shields.io/badge/Refutations-9%20Open%20Conjectures%20%2B%203%20Boundaries-FF4D00?style=flat-square)](papers/formal_papers_2026/open_conjectures/)
-[![Upstream PRs](https://img.shields.io/badge/formal--papers--2026-8%20Live%20PRs-141414?style=flat-square)](https://github.com/google-deepmind/formal-papers-2026/pulls/yuxuanfuego)
+[![Upstream PRs](https://img.shields.io/badge/formal--papers--2026-9%20Live%20PRs-141414?style=flat-square)](https://github.com/google-deepmind/formal-papers-2026/pulls/yuxuanfuego)
 
 **[🇬🇧 English](README.md) | [🇨🇳 简体中文](README_ZH.md)**
 
@@ -33,7 +33,7 @@
 
 - 💥 **8 篇横跨 8 大数学领域的未证开放猜想与相变分支反例——全部 8/8 由 MiniMax-M4 100% 全自动完成（`Main.lean` 与 `BridgeCheck.lean` 均 0 行手写 Lean 证明）** → [`papers/formal_papers_2026/open_conjectures/`](papers/formal_papers_2026/open_conjectures/)
 - 🔍 **3 篇收紧至最小阶的字面前提与记号约定边界见证——同样 3/3 由 MiniMax-M4 100% 全自动完成（全仓库 11/11 反例研究均 0 行手写 Lean 证明）** → [`papers/formal_papers_2026/premise_and_errata/`](papers/formal_papers_2026/premise_and_errata/)（`arXiv:2606.16571v2`、`arXiv:2603.05809v1`、`arXiv:2609.06531v1`）
-- 🚀 **上游社区贡献**：8 个已提交且 CI 全绿的 [`google-deepmind/formal-papers-2026`](https://github.com/google-deepmind/formal-papers-2026/pulls/yuxuanfuego) 上游 PR（[PR #78](https://github.com/google-deepmind/formal-papers-2026/pull/78)、[PR #84](https://github.com/google-deepmind/formal-papers-2026/pull/84)、[PR #97](https://github.com/google-deepmind/formal-papers-2026/pull/97)–[#100](https://github.com/google-deepmind/formal-papers-2026/pull/100)、[PR #117](https://github.com/google-deepmind/formal-papers-2026/pull/117)、[PR #118](https://github.com/google-deepmind/formal-papers-2026/pull/118)），以及向 `RSI-Labs/The-Last-Math-Competition` 提交的 6 个参考 PR（`#1354`–`#1359`）
+- 🚀 **上游社区贡献**：9 个已提交的 [`google-deepmind/formal-papers-2026`](https://github.com/google-deepmind/formal-papers-2026/pulls/yuxuanfuego) 上游 PR（[PR #78](https://github.com/google-deepmind/formal-papers-2026/pull/78)、[PR #84](https://github.com/google-deepmind/formal-papers-2026/pull/84)、[PR #97](https://github.com/google-deepmind/formal-papers-2026/pull/97)–[#100](https://github.com/google-deepmind/formal-papers-2026/pull/100)、[PR #117](https://github.com/google-deepmind/formal-papers-2026/pull/117)–[#119](https://github.com/google-deepmind/formal-papers-2026/pull/119)），以及向 `RSI-Labs/The-Last-Math-Competition` 提交的 6 个参考 PR（`#1354`–`#1359`）
 
 | 论文 | 数学领域 | 检验的开放命题 | 显式 Lean 4 反例见证 | 自动化程度 | 上游 PR |
 |---|---|---|---|---|---|
