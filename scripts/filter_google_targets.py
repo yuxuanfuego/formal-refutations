@@ -71,10 +71,24 @@ _HYP_DECL_RE = re.compile(
 _POOL_C_DECL_RE = re.compile(
     r"(?m)^(?:@\[[^\]]*\]\s*)*(?:(?:public|private|protected|noncomputable|unsafe)\s+)*"
     r"(def|abbrev)\s+"
-    r"([A-Za-z_][A-Za-z0-9_'.]*(?:Conjecture|Question|OpenProblem)[A-Za-z0-9_'.]*)\b"
+    r"([A-Za-z_][A-Za-z0-9_'.]*(?:Conjecture|Question|OpenProblem|Problem)[A-Za-z0-9_'.]*)\b"
 )
 _POOL_C_EXCLUDE_NAME_RE = re.compile(
-    r"(?:^(?:Has|Is)[A-Z]|Literal|Erratum|Counterexample|Disprov|Refut|Toy|Dummy|Aux|Spec|Data|Params|Config)",
+    r"(?:^(?:Has|Is|Solves|Satisfies|DcOpf|LinearProgram|Optimization|BVP|IVP|SafetyVerification|Control|Tracking|Scheduling|Routing|Search|Decision|Sub|Dual|Primal|Relaxed|Auxiliary)[A-Z]"
+    r"|Literal|Erratum|Counterexample|Disprov|Refut|Toy|Dummy|Aux|Spec|Data|Params|Config"
+    r"|ProblemSpace|ProblemClass|ProblemSize|ProblemSet|ProblemData|ProblemDef|Instance|Solver|Algorithm|Oracle|Feasib|NPComplete|NPHard)",
+    re.IGNORECASE,
+)
+_README_OPEN_PROB_A_RE = re.compile(
+    r"(?:open\s+problems?|open\s+questions?|further\s+questions?|conjectures?\s+[0-9A-Za-z.]+|questions?\s+[0-9]+|problems?\s+[0-9]+\.[0-9]+)"
+    r".{0,110}"
+    r"(?:not\s+formalized|outside.{0,25}scope|left\s+open|remains?\s+open|unproved|unproven|future\s+(?:work|investigation)|posed\s+for\s+future|not\s+formalized\s+as\s+a\s+(?:proved\s+)?theorem)",
+    re.IGNORECASE,
+)
+_README_OPEN_PROB_B_RE = re.compile(
+    r"(?:not\s+formalized|outside.{0,25}scope|left\s+open|remains?\s+open|unproved|unproven)"
+    r".{0,110}"
+    r"(?:open\s+problems?|open\s+questions?|further\s+questions?|conjectures?\s+[0-9A-Za-z.]+|questions?\s+[0-9]+|problems?\s+[0-9]+\.[0-9]+)",
     re.IGNORECASE,
 )
 _THEOREM_HEADER_RE = re.compile(
@@ -232,7 +246,7 @@ def classify_conjecture_novelty(
     return "unknown", 0.0
 
 _FAST_HYP_HINT_RE = re.compile(
-    r"(?:Hypothesis|Conjecture|Question|Assumption|Postulate|OpenProblem)"
+    r"(?:Hypothesis|Conjecture|Question|Assumption|Postulate|OpenProblem|Problem)"
 )
 _REFUTE_THM_NAME_RE = re.compile(
     r"(?:counterexample|disprov|refut|not_|_not\b|false_|_false\b|erratum|fails|violation)",
@@ -393,6 +407,17 @@ def _split_top_level(expr: str, sep: str) -> list[str]:
     return parts
 
 
+def _is_definitional_prop_eq(short_name: str, typ: str) -> bool:
+    """Return True iff `typ` is a top-level definitional Prop equality `short_name ... = ...` (not `short_name → a = b`)."""
+    if len(_split_top_level(typ, "→")) > 1:
+        return False
+    eq_segs = _split_top_level(typ, "=")
+    if len(eq_segs) < 2:
+        return False
+    lhs = eq_segs[0].strip()
+    return bool(re.match(rf"^(?:[A-Za-z0-9_'.]+\.)?{re.escape(short_name)}\b", lhs))
+
+
 def is_hyp_assumed_in_theorem(short_name: str, thm_name: str, hdr: str) -> bool:
     """Return True iff `short_name` is genuinely passed as a hypothesis/antecedent to `thm_name`.
 
@@ -414,8 +439,8 @@ def is_hyp_assumed_in_theorem(short_name: str, thm_name: str, hdr: str) -> bool:
         return True
 
     if typ and pat.search(typ):
-        # Reject top-level biconditional (`H ↔ ...` or `... ↔ H`)
-        if len(_split_top_level(typ, "↔")) > 1:
+        # Reject top-level biconditional or definitional equality (`H ↔ ...` / `H = ...`)
+        if len(_split_top_level(typ, "↔")) > 1 or _is_definitional_prop_eq(short_name, typ):
             return False
         arrow_segs = _split_top_level(typ, "→")
         if len(arrow_segs) >= 2:
@@ -455,15 +480,16 @@ def is_hyp_disproved_in_theorem(short_name: str, thm_name: str, hdr: str) -> boo
     return False
 
 
-def is_hyp_proved_unconditionally(short_name: str, hdr: str) -> bool:
+def is_hyp_proved_unconditionally(short_name: str, hdr: str, thm_name: str = "") -> bool:
     """Return True if a theorem unconditionally proves `short_name` itself (`theorem ... : H`)."""
-    pat = re.compile(rf"\b{re.escape(short_name)}\b")
+    if thm_name and _DEFINITIONAL_THM_SUFFIX_RE.search(thm_name):
+        return False
     binders, typ = split_theorem_binders_and_type(hdr)
     if not typ:
         return False
     if _FAST_HYP_HINT_RE.search(binders):
         return False
-    if len(_split_top_level(typ, "↔")) > 1:
+    if len(_split_top_level(typ, "↔")) > 1 or _is_definitional_prop_eq(short_name, typ):
         return False
     arrow_segs = _split_top_level(typ, "→")
     if any(_FAST_HYP_HINT_RE.search(s) for s in arrow_segs[:-1]):
@@ -563,34 +589,36 @@ def classify_conjecture_resolution(
         if not typ:
             continue
         is_iff = len(_split_top_level(typ, "↔")) > 1
+        is_eq = _is_definitional_prop_eq(short_name, typ)
+        if _DEFINITIONAL_THM_SUFFIX_RE.search(tn) or is_iff or is_eq:
+            continue
         arrow_segs = _split_top_level(typ, "→")
         concl = arrow_segs[-1].strip() if arrow_segs else typ.strip()
+
+        # Conditional theorems assuming H (e.g. `not_isPerfectCuboid_of_basisBlockerConjecture`)
+        # must be classified as `assumed`, NOT misread as disproofs of H due to `not_` in their name.
+        if is_hyp_assumed_in_theorem(short_name, tn, th):
+            assumed_refs.append(tn)
+            continue
 
         # Check parametrized/existential disproofs (e.g. `∃ n, ¬ FooConjecture n` or counterexample thm name)
         other_hyp_assumed = bool(
             (_FAST_HYP_HINT_RE.search(binders) and not pat.search(binders))
             or any(_FAST_HYP_HINT_RE.search(s) and not pat.search(s) for s in arrow_segs[:-1])
         )
-        if not is_iff and not other_hyp_assumed:
+        if not other_hyp_assumed:
             if neg_in_concl_re.search(concl):
                 disproof_refs.append(tn)
                 continue
-            if _REFUTE_THM_NAME_RE.search(tn) and not _DEFINITIONAL_THM_SUFFIX_RE.search(tn):
+            if _REFUTE_THM_NAME_RE.search(tn) and pat.search(concl):
                 disproof_refs.append(tn)
                 continue
 
-        if is_hyp_proved_unconditionally(short_name, th):
+        if is_hyp_proved_unconditionally(short_name, th, tn):
             if _PARTIAL_PROOF_NAME_RE.search(tn):
                 partial_proof_refs.append(tn)
             else:
                 full_proof_refs.append(tn)
-            continue
-
-        if _DEFINITIONAL_THM_SUFFIX_RE.search(tn) or is_iff:
-            continue
-
-        if is_hyp_assumed_in_theorem(short_name, tn, th):
-            assumed_refs.append(tn)
             continue
 
         if pat.search(concl) and not other_hyp_assumed:
@@ -788,6 +816,34 @@ def extract_readme_conditional_section(readme_text: str) -> str:
     return body_clean
 
 
+_README_OPEN_PROB_BOILERPLATE_RE = re.compile(
+    r"(?:not\s+formalized[^\n]{0,40}:\s*None\b"
+    r"|(?:zero|no|without)\s+(?:any\s+)?(?:custom|external|unprov(?:ed|en)|conditional)[^\n]{0,45}(?:conjecture|hypothesis|assumption|axiom)"
+    r"|unprov(?:ed|en)\s+conjecture\s+(?:hypotheses|assumptions)\s+(?:are\s+used|remain)"
+    r"|or\s+unprov(?:ed|en)\s+conjecture\s+hypotheses"
+    r"|standard\s+lean\s+axioms[^\n]{0,90}unprov(?:ed|en))",
+    re.IGNORECASE,
+)
+
+
+def extract_readme_open_problems(readme_text: str) -> list[str]:
+    """Extract README lines explicitly noting unformalized/open problems, conjectures, or questions."""
+    if not readme_text:
+        return []
+    hits: list[str] = []
+    for raw_line in readme_text.splitlines():
+        line = raw_line.strip()
+        if not line:
+            continue
+        if _README_OPEN_PROB_BOILERPLATE_RE.search(line):
+            continue
+        if _README_OPEN_PROB_A_RE.search(line) or _README_OPEN_PROB_B_RE.search(line):
+            hits.append(line[:280])
+            if len(hits) >= 4:
+                break
+    return hits
+
+
 def extract_paper_title(paper_dir: Path, readme_text: str) -> str:
     """Extract concise paper title from README H1 or formalization.yaml."""
     if readme_text:
@@ -889,6 +945,8 @@ def build_google_target_queues(
     pool_c: list[dict[str, Any]] = []
     pool_c_excluded_famous: list[dict[str, Any]] = []
     pool_c_resolved_skipped: dict[str, int] = {"proved": 0, "disproved": 0, "assumed": 0}
+    pool_d: list[dict[str, Any]] = []
+    pool_d_excluded_famous: list[dict[str, Any]] = []
     axiom_mod_papers: dict[str, list[str]] = defaultdict(list)
     plib_hyp_ref_papers: dict[str, set[str]] = defaultdict(set)
     plib_pool_c_ref_papers: dict[str, set[str]] = defaultdict(set)
@@ -984,7 +1042,7 @@ def build_google_target_queues(
                 if any(is_hyp_disproved_in_theorem(short, tn, th) for tn, th in theorem_headers):
                     disproved_count += 1
                     continue
-                if any(is_hyp_proved_unconditionally(short, th) for _, th in theorem_headers):
+                if any(is_hyp_proved_unconditionally(short, th, tn) for tn, th in theorem_headers):
                     continue
                 consumers = [
                     tname
@@ -1216,6 +1274,51 @@ def build_google_target_queues(
                         }
                     )
 
+        # ---- Pool D Evaluation (README-only unformalized Open Problems/Conjectures outside A & C) ----
+        in_pool_c = bool(pool_c and pool_c[-1]["paper_key"] == pkey)
+        if not in_pool_a and not in_pool_c:
+            rd_open_hits = extract_readme_open_problems(readme_text)
+            if rd_open_hits:
+                d_blob = title + "\n" + "\n".join(rd_open_hits)
+                famous_d = sorted({m.group(0) for m in FAMOUS_OPEN_PROBLEM_RE.finditer(d_blob)})
+                if famous_d:
+                    pool_d_excluded_famous.append(
+                        {
+                            "paper_key": pkey,
+                            "arxiv_id": arxiv_id,
+                            "title": title,
+                            "famous_matches": famous_d,
+                        }
+                    )
+                else:
+                    dscore, dpos, dneg = score_computability(d_blob, is_conjecture=True)
+                    if total_lines <= 4000:
+                        dscore = round(dscore + 2.0, 2)
+                    elif total_lines <= 8000:
+                        dscore = round(dscore + 1.0, 2)
+                    d_rec_cmd = (
+                        f"python3 -m pipeline paper --paper-id screen_{pkey.replace('.', '_')} "
+                        f"--arxiv {arxiv_id} --triage-only --conjectures-only --max-explore-rounds 3 --explore-timeout 45 --max-total-tokens 250000"
+                        if arxiv_id
+                        else ""
+                    )
+                    pool_d.append(
+                        {
+                            "paper_key": pkey,
+                            "source_bucket": bucket,
+                            "arxiv_id": arxiv_id,
+                            "title": title,
+                            "already_in_repo": in_repo,
+                            "computable_score": dscore,
+                            "positive_signals": dpos,
+                            "penalty_signals": dneg,
+                            "lean_file_count": lean_file_count,
+                            "lean_lines": total_lines,
+                            "readme_open_excerpts": rd_open_hits,
+                            "recommended_command": d_rec_cmd,
+                        }
+                    )
+
         # ---- Pool B Evaluation (Transitive PaperLib megatheorem dependency) ----
         direct_ax_mods = sorted(m for m in imported_plib_mods if m in megas_by_mod)
         trans_ax_mods_set: set[str] = set()
@@ -1348,6 +1451,29 @@ def build_google_target_queues(
         )
     )
 
+    pool_d.sort(
+        key=lambda x: (
+            -float(x["computable_score"]),
+            1 if x["already_in_repo"] else 0,
+            int(x["lean_lines"]),
+            x["paper_key"],
+        )
+    )
+
+    unsharp_megatheorems = sorted(
+        [
+            m
+            for m in plib["megatheorems"]
+            if not m["sharp"] and not FAMOUS_OPEN_PROBLEM_RE.search(f"{m['module']} {m['name']}")
+        ],
+        key=lambda m: (
+            -float(m["computable_score"]),
+            1 if _ASYMPTOTIC_ESCAPE_RE.search(m["signature_preview"]) else 0,
+            m["module"],
+            m["name"],
+        ),
+    )
+
     axiom_modules_summary = sorted(
         [
             {
@@ -1411,20 +1537,26 @@ def build_google_target_queues(
             "pool_c_exact_non_asymptotic_count": pool_c_exact_count,
             "pool_c_excluded_famous_count": len(pool_c_excluded_famous),
             "pool_c_resolved_skipped_decls": pool_c_resolved_skipped,
+            "pool_d_total_count": len(pool_d),
+            "pool_d_excluded_famous_count": len(pool_d_excluded_famous),
+            "paperlib_non_famous_unsharp_megatheorem_count": len(unsharp_megatheorems),
             "overlap_a_and_b_count": len(overlap_keys),
             "overlap_keys": overlap_keys,
         },
         "paperlib_unsharp_modules": plib["unsharp_modules"],
+        "paperlib_unsharp_megatheorems": unsharp_megatheorems,
         "pool_b_axiom_modules_summary": axiom_modules_summary,
         "pool_a": pool_a,
         "pool_b": pool_b,
         "pool_c": pool_c,
+        "pool_d": pool_d,
         "pool_a_excluded_famous": pool_a_excluded_famous,
         "pool_c_excluded_famous": pool_c_excluded_famous,
+        "pool_d_excluded_famous": pool_d_excluded_famous,
     }
 
 
-def _print_summary(data: dict[str, Any], top_a: int, top_b: int, top_c: int = 25) -> None:
+def _print_summary(data: dict[str, Any], top_a: int, top_b: int, top_c: int = 25, top_d: int = 20) -> None:
     s = data["summary"]
     print(f"=== Google formal-papers-2026 Target Filter ({data['duration_sec']}s) ===")
     print(f"Scanned papers          : {s['total_papers_scanned']}")
@@ -1452,6 +1584,10 @@ def _print_summary(data: dict[str, Any], top_a: int, top_b: int, top_c: int = 25
         f"{s['pool_c_original_2026_count']} original-2026 vs {s['pool_c_older_literature_count']} older-lit; "
         f"{s['pool_c_universal_count']} universal; excluded {s['pool_c_excluded_famous_count']} famous; "
         f"skipped resolved decls: {skipped_c})"
+    )
+    print(
+        f"Pool D (README Open)    : {s.get('pool_d_total_count', 0)} papers outside Pool A & C "
+        f"(excluded {s.get('pool_d_excluded_famous_count', 0)} famous)"
     )
     print(f"Overlap (A ∩ B)         : {s['overlap_a_and_b_count']} {s['overlap_keys']}")
 
@@ -1505,6 +1641,18 @@ def _print_summary(data: dict[str, Any], top_a: int, top_b: int, top_c: int = 25
             )
             print(f"       title: {item['title'][:96]}")
 
+    pool_d = data.get("pool_d", [])
+    if top_d > 0 and pool_d:
+        print(f"\n--- Pool D Top {min(top_d, len(pool_d))} (README-only Unformalized Open Problems Outside Pool A & C) ---")
+        for idx, item in enumerate(pool_d[:top_d], start=1):
+            done_tag = " [IN-REPO]" if item["already_in_repo"] else ""
+            print(
+                f"  D{idx:02d}. {item['paper_key']:12s} | score={item['computable_score']:5.1f} | "
+                f"LOC={item['lean_lines']:5d} ({item['lean_file_count']:2d}f){done_tag}"
+            )
+            print(f"       title: {item['title'][:96]}")
+            print(f"       note : {item['readme_open_excerpts'][0][:110]}")
+
 
 def main(argv: list[str] | None = None) -> int:
     cache_root = Path(os.environ.get("XDG_CACHE_HOME") or (Path.home() / ".cache"))
@@ -1535,6 +1683,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--top-a", type=int, default=30, help="Number of Pool A entries to print")
     parser.add_argument("--top-b", type=int, default=25, help="Number of Pool B entries to print")
     parser.add_argument("--top-c", type=int, default=25, help="Number of Pool C entries to print")
+    parser.add_argument("--top-d", type=int, default=20, help="Number of Pool D entries to print")
     args = parser.parse_args(argv)
 
     data = build_google_target_queues(
@@ -1543,7 +1692,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
-    _print_summary(data, top_a=args.top_a, top_b=args.top_b, top_c=args.top_c)
+    _print_summary(data, top_a=args.top_a, top_b=args.top_b, top_c=args.top_c, top_d=args.top_d)
     print(f"\nWrote complete JSON queue -> {args.out}")
     return 0
 

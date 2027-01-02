@@ -476,5 +476,73 @@ class TestBuildGoogleTargetQueuesSynthetic(unittest.TestCase):
             )
         )
 
+    def test_def_equality_and_conditional_not_theorem_not_misclassified(self) -> None:
+        # 1. `theorem foo_def : FooConjecture = ...` must NOT mark FooConjecture as proved
+        ths = [
+            ("bellCramerConjecture_def", " : BellCramerConjecture = ∀ n : ℕ, n ≥ 0"),
+            ("not_isPerfectCuboid_of_basisBlockerConjecture", " (h : BasisBlockerConjecture) : ¬ IsPerfectCuboid"),
+        ]
+        st1, _ = fgt.classify_conjecture_resolution("BellCramerConjecture", ths)
+        self.assertEqual(st1, "open_standalone")
+        self.assertFalse(
+            fgt.is_hyp_proved_unconditionally(
+                "BellCramerConjecture",
+                " : BellCramerConjecture = ∀ n : ℕ, n ≥ 0",
+                "bellCramerConjecture_def",
+            )
+        )
+        # 2. Conditional theorem named `not_X_of_H` assuming H must be `assumed`, NOT `disproved`
+        st2, refs2 = fgt.classify_conjecture_resolution("BasisBlockerConjecture", ths)
+        self.assertEqual(st2, "assumed")
+        self.assertEqual(refs2, ["not_isPerfectCuboid_of_basisBlockerConjecture"])
+
+    def test_pool_d_readme_open_problems_and_pool_c_problem_defs(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            gfp = root / "gfp2026"
+            plib = root / "PaperLib"
+            repo_papers = root / "repo_papers"
+            (plib / "Dummy").mkdir(parents=True)
+            (plib / "Dummy" / "Ax.lean").write_text("megatheorem dummy_ax (n : ℕ) : n = n\n", encoding="utf-8")
+            repo_papers.mkdir(parents=True)
+
+            # Paper 1: *Problem Prop def captured in Pool C (not excluded modeling problem)
+            p1 = gfp / "arxiv" / "2609.90001"
+            (p1 / "Papers").mkdir(parents=True)
+            (p1 / "README.md").write_text("# Graph Rank Bound\n", encoding="utf-8")
+            (p1 / "Papers" / "Open.lean").write_text(
+                "def RankBoundProblem : Prop := ∀ (n : ℕ) (G : SimpleGraph (Fin n)), True\n"
+                "theorem rankBoundProblem_def : RankBoundProblem = (∀ (n : ℕ) (G : SimpleGraph (Fin n)), True) := rfl\n"
+                "def DcOpfProblem : Prop := True\n",
+                encoding="utf-8",
+            )
+
+            # Paper 2: README-only unformalized open problem captured in Pool D
+            p2 = gfp / "arxiv" / "2609.90002"
+            (p2 / "Papers").mkdir(parents=True)
+            (p2 / "README.md").write_text(
+                "# Cographs and Diamond Sets in Boolean Lattices\n"
+                "- Section 8 poses Open Problem 8.1 on finite graphs, which is not formalized as a theorem.\n",
+                encoding="utf-8",
+            )
+            (p2 / "Papers" / "Main.lean").write_text("theorem ok : True := trivial\n", encoding="utf-8")
+
+            data = fgt.build_google_target_queues(
+                gfp2026_dir=gfp, paperlib_dir=plib, repo_papers_dir=repo_papers
+            )
+            self.assertEqual([x["paper_key"] for x in data["pool_c"]], ["2609.90001"])
+            self.assertEqual(
+                [c["name"] for c in data["pool_c"][0]["open_conjectures"]],
+                ["RankBoundProblem"],
+            )
+            self.assertEqual([x["paper_key"] for x in data["pool_d"]], ["2609.90002"])
+            self.assertEqual(data["summary"]["pool_d_total_count"], 1)
+            self.assertEqual(
+                fgt.extract_readme_open_problems("Standard Lean axioms, zero unproven conjecture hypotheses."),
+                [],
+            )
+            self.assertEqual(data["summary"]["paperlib_non_famous_unsharp_megatheorem_count"], 1)
+
+
 if __name__ == "__main__":
     unittest.main()
